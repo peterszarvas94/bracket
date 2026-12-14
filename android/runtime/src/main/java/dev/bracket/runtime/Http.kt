@@ -29,13 +29,13 @@ private fun connect(url: URL, accept: String): HttpURLConnection {
     }
 }
 
-internal suspend fun fetch(url: URL, fields: Map<String, String>? = null, json: String? = null) = withContext(Dispatchers.IO) {
+internal suspend fun fetch(url: URL, fields: List<Pair<String, String>>? = null, json: String? = null) = withContext(Dispatchers.IO) {
     val expected = if (fields == null) DOCUMENT else FRAGMENT
     val connection = connect(url, expected)
     try {
         if (fields != null) {
             fun encode(s: String) = URLEncoder.encode(s, "UTF-8")
-            val body = (json ?: fields.entries.joinToString("&") { "${encode(it.key)}=${encode(it.value)}" }).toByteArray()
+            val body = (json ?: fields.joinToString("&") { (key, value) -> "${encode(key)}=${encode(value)}" }).toByteArray()
             connection.requestMethod = "POST"
             connection.doOutput = true
             connection.setFixedLengthStreamingMode(body.size)

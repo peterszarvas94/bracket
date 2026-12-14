@@ -127,7 +127,10 @@ open class Runtime(origin: String, val registry: Registry = Registry(), private 
                         val region = plugin?.receive(event, data) ?: return@subscribe
                         val next = document?.replace(region["id"], region)
                         if (next === document) Log.w("Bracket", "Missing patch target ${region["id"]}")
-                        else document = next
+                        else {
+                            drafts.resetVisibility(region)
+                            document = next
+                        }
                     } catch (e: Exception) {
                         Log.w("Bracket", "Skipping invalid $event patch", e)
                     }
@@ -162,9 +165,7 @@ open class Runtime(origin: String, val registry: Registry = Registry(), private 
         saving = true
         viewModelScope.launch {
             try {
-                val fields = if (form == null) emptyMap() else form.children
-                    .filter { it.tag == "text-field" || it.tag == "picker-field" }
-                    .associate { it["name"] to (registry.properties(it).input ?: drafts.value(form, it)) }
+                val fields = form?.let { drafts.fields(it, registry) }.orEmpty()
                 val replacement = fetch(path.resolve(link["href"]), fields, plugin?.body(link))
                 val target = link["target"]
                 require(replacement["id"] == target)
@@ -172,6 +173,7 @@ open class Runtime(origin: String, val registry: Registry = Registry(), private 
                 if (next === document) return@launch
                 document = next
                 drafts.clear(target)
+                drafts.resetVisibility(replacement)
                 plugin?.submitted(replacement)
                 if (replacement.children.any {
                     it.tag == "behavior" && it["trigger"] == "load" && it["action"] == "back"

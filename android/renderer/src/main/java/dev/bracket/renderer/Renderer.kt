@@ -3,12 +3,19 @@ package dev.bracket.renderer
 import android.util.Log
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -46,11 +53,74 @@ class Registry {
 }
 
 class Drafts {
-    private val edits = mutableStateMapOf<Pair<String, String>, String>()
+    private val edits = mutableStateMapOf<Pair<String, String>, List<String>>()
+    private val hidden = mutableStateMapOf<String, Boolean>()
     fun clear(id: String) { edits.keys.removeAll { it.first == id } }
-    fun value(form: Element?, field: Element) = edits[form?.get("id").orEmpty() to field["name"]] ?: field["value"]
+
+    internal fun isHidden(node: Element) = hidden[node["id"]] ?: (node["hide"] == "true")
+
+    fun resetVisibility(node: Element) {
+        if (hidden.isEmpty()) return
+        hidden.remove(node["id"])
+        node.children.forEach(::resetVisibility)
+    }
+
+    internal fun applyAction(action: Element, node: Element, form: Element?, registry: Registry) {
+        when (action["action"]) {
+            "show" -> hidden[node["id"]] = false
+            "hide" -> hidden[node["id"]] = true
+            "toggle" -> hidden[node["id"]] = !isHidden(node)
+            "set-value" -> {
+                val value = action.attributes["new-value"] ?: return
+                if (node["name"].isEmpty()) return
+                when (node.tag) {
+                    "select-single" -> select(form, node, listOf(value))
+                    "text-field", "picker-field", "switch" ->
+                        registry.properties(node).edit?.invoke(value) ?: edit(form, node, value)
+                }
+            }
+            "select-all" -> if (node.tag == "select-multiple") {
+                select(form, node, node.children.filter { it.tag == "option" }.map { it["value"] })
+            }
+            "unselect-all" -> if (node.tag == "select-single" || node.tag == "select-multiple") {
+                select(form, node, emptyList())
+            }
+        }
+    }
+
+    private fun key(form: Element?, field: Element) = form?.get("id").orEmpty() to field["name"]
+    fun value(form: Element?, field: Element) = edits[key(form, field)]?.firstOrNull() ?: field["value"]
     fun edit(form: Element?, field: Element, value: String) {
-        edits[form?.get("id").orEmpty() to field["name"]] = value
+        edits[key(form, field)] = listOf(value)
+    }
+
+    internal fun selection(form: Element?, field: Element): List<String> {
+        val edited = edits[key(form, field)]
+        val selected = field.children.filter {
+            it.tag == "option" && (edited?.contains(it["value"]) ?: (it["selected"] == "true"))
+        }.map { it["value"] }
+        return if (field.tag == "select-single") selected.take(1) else selected
+    }
+
+    internal fun select(form: Element?, field: Element, values: List<String>) {
+        edits[key(form, field)] = values
+    }
+
+    fun fields(form: Element, registry: Registry): List<Pair<String, String>> = buildList {
+        fun collect(node: Element) {
+            val name = node["name"]
+            when (node.tag) {
+                "view", "list", "item", "header" -> node.children.forEach(::collect)
+                "select-single", "select-multiple" -> if (name.isNotEmpty()) {
+                    for (value in selection(form, node)) add(name to value)
+                }
+                "text-field", "picker-field", "switch" -> if (name.isNotEmpty()) {
+                    val input = registry.properties(node).input ?: value(form, node)
+                    add(name to if (node.tag == "switch" && input != "on") "off" else input)
+                }
+            }
+        }
+        form.children.forEach(::collect)
     }
 }
 
@@ -58,6 +128,7 @@ class RenderContext internal constructor(
     val registry: Registry,
     val drafts: Drafts,
     val form: Element?,
+    private val root: Element,
     private val styles: Map<String, Element>,
     private val follow: (Element, Element?) -> Unit,
     val enabled: Boolean,
@@ -65,11 +136,28 @@ class RenderContext internal constructor(
     fun send(action: Element) {
         if (!enabled) return
         val run = registry.behaviors[action["action"]]
-        if (run != null) run(action) else follow(action, form)
+        if (run != null) return run(action)
+        when (action["action"]) {
+            "show", "hide", "toggle", "set-value", "select-all", "unselect-all" -> {
+                val id = action["target"]
+                if (id.isEmpty()) return
+                // Look up the target's form, which may differ from the sender's.
+                fun visit(node: Element, form: Element?): Boolean {
+                    if (node["id"] == id) {
+                        drafts.applyAction(action, node, form, registry)
+                        return true
+                    }
+                    val owner = if (node.tag == "form") node else form
+                    return node.children.any { visit(it, owner) }
+                }
+                visit(root, null)
+            }
+            else -> follow(action, form)
+        }
     }
 
     @Composable fun Children(node: Element) {
-        val next = if (node.tag == "form") RenderContext(registry, drafts, node, styles, follow, enabled) else this
+        val next = if (node.tag == "form") RenderContext(registry, drafts, node, root, styles, follow, enabled) else this
         for ((i, child) in node.children.withIndex()) {
             key(child.attributes["id"] ?: child.attributes["key"] ?: i) { next.Render(child) }
         }
@@ -78,7 +166,7 @@ class RenderContext internal constructor(
     @Composable fun Render(node: Element) {
         if (node.tag in listOf("styles", "style", "behavior")) return
         val props = registry.properties(node)
-        if (!props.visible) return
+        if (!props.visible || drafts.isHidden(node)) return
         val custom = registry.elements[node.tag]
         if (custom != null) {
             custom(this, node)
@@ -88,6 +176,7 @@ class RenderContext internal constructor(
             for (id in node["style"].split(' ')) styles[id]?.let { putAll(it.attributes) }
         }
         val enabled = this.enabled && !props.disabled
+        val context = if (enabled == this.enabled) this else RenderContext(registry, drafts, form, root, styles, follow, enabled)
         val focus = LocalFocusManager.current
         val action = node.press
         var confirming by remember(action) { mutableStateOf(false) }
@@ -114,9 +203,18 @@ class RenderContext internal constructor(
         Surface(color = color(style["backgroundColor"], Color.Transparent), contentColor = LocalContentColor.current) {
             when (node.tag) {
                 "text-field" -> OutlinedTextField(value, edit, modifier.fillMaxWidth(), enabled = enabled,
-                    label = { Text(node["placeholder"]) }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType =
-                        if (node["keyboard-type"] == "number-pad") KeyboardType.Number else KeyboardType.Text))
+                    label = { Text(node["placeholder"]) }, singleLine = node["multiline"] != "true",
+                    keyboardOptions = KeyboardOptions(keyboardType = when (node["keyboard-type"]) {
+                        "number-pad" -> KeyboardType.Number
+                        "decimal-pad" -> KeyboardType.Decimal
+                        "phone-pad" -> KeyboardType.Phone
+                        "email-address" -> KeyboardType.Email
+                        "url" -> KeyboardType.Uri
+                        else -> KeyboardType.Text
+                    }))
+                "switch" -> Switch(value == "on", { edit(if (it) "on" else "off") },
+                    modifier.semantics { contentDescription = node["name"] }, enabled = enabled)
+                "select-single", "select-multiple" -> context.Choices(node, modifier, style["flexDirection"] == "row")
                 "picker-field" -> Picker(node, value, edit, modifier, enabled)
                 "text" -> {
                     val label: @Composable () -> Unit = {
@@ -129,12 +227,43 @@ class RenderContext internal constructor(
                 }
                 "screen", "body", "view", "list", "item", "form", "header" -> {
                     val box = if (action != null) modifier.clickable(enabled = enabled, onClick = ::press).padding(12.dp) else modifier
-                    if (style["flexDirection"] == "row") Row(box, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Children(node) }
-                    else Column(box, verticalArrangement = Arrangement.spacedBy(12.dp)) { Children(node) }
+                    if (style["flexDirection"] == "row") Row(box, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically) { context.Children(node) }
+                    else Column(box, verticalArrangement = Arrangement.spacedBy(12.dp)) { context.Children(node) }
                 }
                 else -> LaunchedEffect(node.tag) { Log.w("Bracket", "Unsupported HXML element: ${node.tag}") }
             }
         }
+    }
+
+    @Composable private fun Choices(node: Element, modifier: Modifier, horizontal: Boolean) {
+        val multiple = node.tag == "select-multiple"
+        val selected = drafts.selection(form, node)
+        val group = if (multiple) modifier else modifier.selectableGroup()
+        val choices: @Composable () -> Unit = {
+            for (option in node.children) {
+                if (option.tag != "option" || drafts.isHidden(option)) continue
+                val props = registry.properties(option)
+                if (!props.visible) continue
+                val value = option["value"]
+                val checked = value in selected
+                val active = enabled && !props.disabled
+                val press = if (multiple) Modifier.toggleable(checked, active, Role.Checkbox) {
+                    drafts.select(form, node, if (it) selected + value else selected - value)
+                } else Modifier.selectable(checked, active, Role.RadioButton) {
+                    val clear = checked && node["allow-deselect"] == "true"
+                    drafts.select(form, node, if (clear) emptyList() else listOf(value))
+                }
+                Row(press.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (multiple) Checkbox(checked, null, enabled = active)
+                    else RadioButton(checked, null, enabled = active)
+                    Column { Children(option) }
+                }
+            }
+        }
+        if (horizontal) Row(group, horizontalArrangement = Arrangement.spacedBy(20.dp)) { choices() }
+        else Column(group) { choices() }
     }
 }
 
@@ -174,5 +303,5 @@ private fun color(hex: String?, fallback: Color): Color {
 ) {
     val screen = if (root.tag == "doc") root.children.firstOrNull { it.tag == "screen" } ?: return else root
     val styles = screen.children.find { it.tag == "styles" }?.children.orEmpty().associateBy { it["id"] }
-    RenderContext(registry, drafts, null, styles, follow, enabled).Render(screen)
+    RenderContext(registry, drafts, null, screen, styles, follow, enabled).Render(screen)
 }

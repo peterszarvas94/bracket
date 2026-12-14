@@ -16,9 +16,15 @@ No DTDs. The parser limits nesting to 128 elements.
 | `text` | Text or button | Text or button | Renderer |
 | `list`, `item` | Lazy vertical stack | Vertical column | Renderer |
 | `styles`, `style`, `style="a b"` | Named rules | Named rules | Renderer |
-| `form`, `text-field` | Single-line text field | Outlined text field | Renderer |
+| `form`, `text-field` | Single-line or multiline text field | Single-line or multiline outlined field | Renderer |
 | `picker-field`, `picker-item` | Picker | Dropdown | Renderer |
-| `behavior`, press attributes | Host callback | Host callback | Renderer |
+| `switch` | Toggle | Switch | Renderer |
+| `select-single`, `option` | Single-choice buttons | Radio buttons | Renderer |
+| `select-multiple`, `option` | Checkable buttons | Checkboxes | Renderer |
+| `behavior`, press attributes | Local action or host callback | Same | Renderer |
+| `show`, `hide`, `toggle` | Target visibility | Same | Renderer |
+| `set-value` | Text, picker, switch, single choice | Same | Renderer |
+| `select-all`, `unselect-all` | Bulk selection | Same | Renderer |
 | `alert` with cancel and confirm options | Confirmation dialog | Alert dialog | Renderer |
 | `push`, `back`, `navigate`, `replace` | Yes | Yes | Runtime |
 | `menu`, `sheet` in `urn:bracket:controls` | Menu, sheet | Dropdown, bottom sheet | Controls |
@@ -31,15 +37,38 @@ No DTDs. The parser limits nesting to 128 elements.
   (default column), numeric `padding`, `fontSize`, `fontWeight="bold"`, and
   `color`/`backgroundColor` in `#RRGGBB`. Text properties apply to text.
   Layout uses platform spacing, not a full flexbox engine.
-- Forms use a unique `id` and direct fields with unique `name`, `value` and
-  `placeholder`. Use `keyboard-type="number-pad"` for numeric input and
-  `label`/`value` on picker options. Without the runtime, edits are local.
+- Give each form a unique `id` and each field a unique `name` within that form.
+  Fields can be direct children or inside `view`, `header`, `list` and `item`.
+  Submission skips unnamed fields, nested forms and custom elements.
+  `hide="true"` hides a field or option without removing its value.
+- Set `value` and `placeholder` on text fields and pickers. Use `multiline="true"`
+  for line breaks. Keyboard hints: `default`, `number-pad`, `decimal-pad`,
+  `phone-pad`, `email-address` and `url`. Picker items use `label` and `value`.
+- A switch sends `on` or `off` (default). Use direct `option` children with
+  distinct `value` attributes and a `text` label. `selected="true"` sets the
+  initial selection. To clear a single choice by tapping it again, set
+  `allow-deselect="true"` on `select-single`.
+- Each selected option sends one entry under the field name, in document order.
+  An empty selection sends no entry. Without the runtime, edits stay local.
+  Input change triggers and selected style modifiers are unsupported.
+  See the [Book club form](examples/plain/shelf.templ).
 - A press uses the element's `action` or its first matching `behavior` child.
   The default trigger is `press`. The alert namespace is
   `https://hyperview.org/hyperview-alert`; see [the payment action](ui/native.templ).
+- Local actions require an explicit `target` matching an `id` within the
+  rendered screen or subtree. Missing targets do nothing. No `href` is needed.
+  `show`, `hide` and `toggle` override `hide` without changing field values.
+  A false `ds:show` still hides the element. Replacing a region restores
+  the visibility declared in the incoming markup.
+- `set-value` requires `new-value`. An empty string clears a text field.
+  For pickers and single choices, use an option value; for switches, use
+  `on` or `off`. `select-all` targets `select-multiple`. `unselect-all`
+  clears either selection type. These actions update the target's draft,
+  even from outside the form. See [Reading list](examples/offline/reading.hxml).
 - `RemoteScreen` uses a runtime. `push` opens `href="#id"` in the current
   document, `back` pops it and `navigate` fetches a new document. A
   `verb="post"` action with `action="replace"` submits URL-encoded fields
+  (`application/x-www-form-urlencoded`, not multipart)
   and replaces `target` with a fragment of the same ID. A direct
   `<behavior trigger="load" action="back"/>` in that response pops the screen.
   General load triggers and remote navigation stacks are outside this subset.
@@ -131,7 +160,7 @@ scoped to the loaded document and shared across local screens.
 | `datastar-patch-elements` | One HXML root by ID | Same | Datastar |
 | `datastar-patch-signals` | JSON object merge | Same | Datastar |
 | `ds:text`, `ds:show`, `ds:disabled` | Text and Boolean state | Same | Datastar |
-| `ds:bind` | Two-way string binding | Same | Datastar |
+| `ds:bind` | String binding for text fields, pickers and switches | Same | Datastar |
 | `ds:send` | Explicit JSON POST fields | Same | Datastar |
 | Scripts, expressions, computed signals, CSS selectors, DOM operations | Unsupported | Unsupported | — |
 

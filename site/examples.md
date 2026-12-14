@@ -1,6 +1,6 @@
 ## Reading list
 
-One [bundled document](examples/offline/reading.hxml) renders three books, a notes field and a status picker. Try typing a note and changing the status in airplane mode.
+Open the [bundled document](examples/offline/reading.hxml) in airplane mode. Type a note, choose **Finished** and turn on **Share at book club**. Tap **Writing prompt** twice. **Clear note** clears just the text.
 
 ### Android emulator
 
@@ -50,7 +50,11 @@ xcrun simctl install booted ios/build/Bandcash.app
 xcrun simctl launch booted demo.club
 ```
 
-Choose **Solaris**, open **Next meeting**, then try **Suggest a title**. Confirm an empty preview to see server validation. Enter **Dune**, tap **Preview** and cancel. Confirm the next preview to update the form. Only confirmed previews appear in the server log.
+Choose **Solaris**, open **Next meeting**, then try **Suggest a title**.
+
+1. Select **Audio**, tap **All** and turn on **Bring a copy**. Open the **Discussion guide**. Confirm a preview without a title. The server returns an error, closes the guide and keeps your choices.
+2. Enter **Dune**, tap **Preview** and cancel. Only confirmed previews appear in the server log.
+3. Confirm the next preview. Tap **None**, turn off **Bring a copy** and preview again. The summary now shows only **Audio**.
 
 Source: [HXML template](examples/plain/shelf.templ), [SwiftUI](examples/plain/Club.swift) and [Compose](android/plain/src/main/java/demo/club/Club.kt).
 
