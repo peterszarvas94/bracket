@@ -19,6 +19,8 @@ internal fun URL.resolve(path: String): URL {
 
 data class HttpResponse(val url: URL, val status: Int, val contentType: String?, val redirect: URL?)
 
+internal class HttpFailure(val response: HttpResponse) : java.io.IOException("HTTP ${response.status}")
+
 internal class Http(
     val headers: (URL, String) -> Map<String, String>,
     val onResponse: (HttpResponse) -> Unit
@@ -47,7 +49,7 @@ private suspend fun Http.checkResponse(connection: HttpURLConnection, expected: 
         runCatching { connection.url.resolve(location) }.getOrNull() else null
     val response = HttpResponse(connection.url, status, type, redirect)
     withContext(Dispatchers.Main) { onResponse(response) }
-    check(status == 200) { "HTTP $status" }
+    if (status != 200) throw HttpFailure(response)
     check(type.equals(expected, ignoreCase = true))
 }
 

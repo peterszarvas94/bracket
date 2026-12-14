@@ -6,13 +6,13 @@ case "${1:-}" in
     offline) name=Reading; products="Bracket" ;;
     plain) name=Club; products="Bracket BracketRuntime BracketControls" ;;
     live) name=Live; products="BracketRuntime BracketDatastar" ;;
-    session) name=Sessions; products="BracketRuntime BracketDatastar" ;;
+    session) name=Sessions; products="Bracket BracketRuntime BracketDatastar" ;;
     *) echo "Usage: bash ios/host.sh offline|plain|live|session" >&2; exit 2 ;;
 esac
 host=$(mktemp -d)
 trap 'rm -rf "$host"' EXIT
 mkdir -p "$host/Sources/$name"
-cp "examples/$1/$name.swift" "$host/Sources/$name/"
+cp "examples/$1/"*.swift "$host/Sources/$name/"
 export BRACKET_ROOT="$PWD" HOST_NAME="$name" HOST_PRODUCTS="$products"
 cp ios/Host.swift "$host/Package.swift"
 sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)

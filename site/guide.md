@@ -205,6 +205,8 @@ Entering **Dune** and tapping **Preview** posts `title=Dune`. Return a standalon
 </form>
 ```
 
+To show a new page after saving, return `303 See Other` with a same-origin `Location`. Bracket requests that document with a GET.
+
 For local navigation, use `action="push" href="#details"` with a sibling screen named `details` and `action="back"` to return. Use `action="navigate"` for a fresh document. See [Book club](/examples/book-club) for a working server.
 
 ### Submit multiple choices
@@ -230,7 +232,8 @@ Selecting both sends `topic=Story&topic=Characters`. Clearing both omits `topic`
 `RemoteScreen` shows recovery actions. In a custom host, add `RuntimeNotice(runtime)` or switch on `runtime.issue`.
 
 - **Retry** repeats the failed GET. The current page keeps its drafts and relative links until a valid document arrives.
-- **Dismiss** clears an unconfirmed POST notice. Check the server’s state before submitting again. For validation, return a matching form fragment with the draft and error message.
+- **Not saved** means the server rejected the POST with `422`. Correct the draft and submit again. For field errors, return a `200` form fragment with the draft and messages instead.
+- **Dismiss** clears a write notice without resubmitting. If the result is unknown, check the server’s state first.
 - **Reconnecting** means the stream will reopen automatically. Send the latest shared state on connect and leave draft fields out of background updates.
 
 ## Live updates

@@ -24,6 +24,7 @@ interface RuntimePlugin {
 
 enum class RuntimeIssue(val message: String) {
     Navigation("Couldn’t load the screen."),
+    UpdateRejected("Not saved. Check the form and try again."),
     UpdateUnconfirmed("Check whether your changes were saved before submitting again."),
     Reconnecting("Reconnecting…")
 }
@@ -51,11 +52,10 @@ open class Runtime(
     var saving by mutableStateOf(false)
         private set
     private var navigationFailed by mutableStateOf(false)
-    private var updateUnconfirmed by mutableStateOf(false)
+    private var updateIssue by mutableStateOf<RuntimeIssue?>(null)
     var reconnecting by mutableStateOf(false)
         private set
-    val issue get() = when {
-        updateUnconfirmed -> RuntimeIssue.UpdateUnconfirmed
+    val issue get() = updateIssue ?: when {
         navigationFailed -> RuntimeIssue.Navigation
         reconnecting -> RuntimeIssue.Reconnecting
         else -> null
@@ -80,7 +80,7 @@ open class Runtime(
         loading = false
         saving = false
         navigationFailed = false
-        updateUnconfirmed = false
+        updateIssue = null
         reconnecting = false
     }
 
@@ -101,11 +101,15 @@ open class Runtime(
     }
 
     fun dismissUpdateNotice() {
-        updateUnconfirmed = false
+        updateIssue = null
     }
 
     private fun navigate(url: URL) {
         if (!viewModelScope.isActive || saving || loading) return
+        startNavigation(url)
+    }
+
+    private fun startNavigation(url: URL) {
         destination = url
         navigationFailed = false
         loading = true
@@ -119,7 +123,7 @@ open class Runtime(
                 subscription?.cancel()
                 reconnecting = false
                 path = url
-                updateUnconfirmed = false
+                updateIssue = null
                 stack.clear()
                 drafts = Drafts()
                 val live = plugin?.begin(doc)
@@ -203,7 +207,13 @@ open class Runtime(
                 } && canGoBack) stack.removeAt(stack.lastIndex)
             } catch (e: Exception) {
                 ensureActive()
-                updateUnconfirmed = true
+                val response = (e as? HttpFailure)?.response
+                when {
+                    response?.status == 422 -> updateIssue = RuntimeIssue.UpdateRejected
+                    // Retry only the GET if the next document fails.
+                    response?.status == 303 && response.redirect != null -> startNavigation(response.redirect)
+                    else -> updateIssue = RuntimeIssue.UpdateUnconfirmed
+                }
             } finally {
                 saving = false
             }
@@ -219,7 +229,8 @@ open class Runtime(
             contentColor = foreground, disabledContentColor = foreground.copy(alpha = 0.6f))
         when (issue) {
             RuntimeIssue.Navigation -> TextButton(onClick = runtime::retryNavigation, enabled = !runtime.saving, colors = colors) { Text("Retry") }
-            RuntimeIssue.UpdateUnconfirmed -> TextButton(onClick = runtime::dismissUpdateNotice, colors = colors) { Text("Dismiss") }
+            RuntimeIssue.UpdateRejected, RuntimeIssue.UpdateUnconfirmed ->
+                TextButton(onClick = runtime::dismissUpdateNotice, colors = colors) { Text("Dismiss") }
             RuntimeIssue.Reconnecting -> Unit
         }
     }) { Text(issue.message) }

@@ -5,11 +5,12 @@ private let hxml = "application/vnd.hyperview+xml"
 private let fragmentType = "application/vnd.hyperview_fragment+xml"
 
 public enum RuntimeIssue {
-    case navigation, updateUnconfirmed, reconnecting
+    case navigation, updateRejected, updateUnconfirmed, reconnecting
 
     public var message: String {
         switch self {
         case .navigation: return "Couldn’t load the screen."
+        case .updateRejected: return "Not saved. Check the form and try again."
         case .updateUnconfirmed: return "Check whether your changes were saved before submitting again."
         case .reconnecting: return "Reconnecting…"
         }
@@ -44,9 +45,9 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     @Published public private(set) var loading = true
     @Published public private(set) var reconnecting = false
     @Published private var navigationFailed = false
-    @Published private var updateUnconfirmed = false
+    @Published private var updateIssue: RuntimeIssue?
     public var issue: RuntimeIssue? {
-        if updateUnconfirmed { return .updateUnconfirmed }
+        if let updateIssue { return updateIssue }
         if navigationFailed { return .navigation }
         return reconnecting ? .reconnecting : nil
     }
@@ -95,7 +96,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         saving = false
         loading = false
         navigationFailed = false
-        updateUnconfirmed = false
+        updateIssue = nil
         reconnecting = false
     }
 
@@ -119,13 +120,20 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         return result
     }
 
+    private enum HTTPFailure: Error {
+        case rejected, seeOther(URL)
+    }
+
     private func check(_ response: URLResponse, _ type: String) throws {
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         var redirect: URL?
         if (300..<400).contains(http.statusCode), let location = http.value(forHTTPHeaderField: "Location"),
            !location.isEmpty { redirect = try? resolve(location, relativeTo: http.url) }
         onResponse(http, redirect)
-        guard !closed, http.statusCode == 200, response.mimeType?.lowercased() == type
+        guard !closed else { throw CancellationError() }
+        if http.statusCode == 422 { throw HTTPFailure.rejected }
+        if http.statusCode == 303, let redirect { throw HTTPFailure.seeOther(redirect) }
+        guard http.statusCode == 200, response.mimeType?.lowercased() == type
         else { throw URLError(.badServerResponse) }
     }
 
@@ -138,6 +146,10 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         } else if !navigationFailed {
             destination = page
         }
+        startNavigation()
+    }
+
+    private func startNavigation() {
         navigationFailed = false
         loading = true
         revision = UUID()
@@ -148,7 +160,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     }
 
     public func dismissUpdateNotice() {
-        updateUnconfirmed = false
+        updateIssue = nil
     }
 
     public func back() {
@@ -187,7 +199,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
                     throw URLError(.cannotParseResponse)
                 }
                 page = target
-                updateUnconfirmed = false
+                updateIssue = nil
                 drafts = Drafts()
                 stack = []
                 document = doc
@@ -256,7 +268,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
 
     private func submit(_ action: Element, items: [URLQueryItem]) async -> Bool {
         guard !closed, action["action"] == "replace", action["verb"] == "post", !saving, !loading else { return false }
-        updateUnconfirmed = false
+        updateIssue = nil
         saving = true
         defer { saving = false }
         do {
@@ -285,8 +297,16 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
             return fragment.children.contains {
                 $0.tag == "behavior" && $0["trigger"] == "load" && $0["action"] == "back"
             }
+        } catch HTTPFailure.rejected {
+            updateIssue = .updateRejected
+            return false
+        } catch HTTPFailure.seeOther(let target) {
+            // Only the GET can be retried if the next document fails.
+            destination = target
+            startNavigation()
+            return false
         } catch {
-            if !closed { updateUnconfirmed = true }
+            if !closed { updateIssue = .updateUnconfirmed }
             return false
         }
     }
@@ -301,7 +321,7 @@ public struct RuntimeNotice: View {
                 Text(issue.message)
                 switch issue {
                 case .navigation: Button("Retry") { runtime.retryNavigation() }.disabled(runtime.saving)
-                case .updateUnconfirmed: Button("Dismiss") { runtime.dismissUpdateNotice() }
+                case .updateRejected, .updateUnconfirmed: Button("Dismiss") { runtime.dismissUpdateNotice() }
                 case .reconnecting: ProgressView()
                 }
             }

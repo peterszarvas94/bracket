@@ -1,4 +1,5 @@
 import SwiftUI
+import Bracket
 import BracketRuntime
 import BracketDatastar
 
@@ -28,8 +29,11 @@ private final class StopRedirects: NSObject, URLSessionTaskDelegate {
     func openGroups() {
         message = ""
         denied = false
+        let registry = Registry()
+        let plugin = Datastar()
+        registry.installEditors(plugin.signals)
         runtime = Runtime(
-            origin: origin.appending(path: "groups"), plugin: Datastar(), configuration: configuration,
+            origin: origin.appending(path: "groups"), registry: registry, plugin: plugin, configuration: configuration,
             headers: { [weak self] _, method in method == "POST" ? self?.writeHeaders ?? [:] : [:] }
         ) { [weak self] response, redirect in
             guard let self else { return }
