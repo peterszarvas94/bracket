@@ -67,6 +67,77 @@ figcaption { margin-top: .9rem; color: var(--muted); font-size: .85rem; text-ali
 .prose .table-wrap { overflow-wrap: normal }
 .prose td:first-child { white-space: normal }
 .prose table { min-width: 34rem }
+.recipe, #matrix strong {
+  font-size: .75rem;
+  font-weight: 650;
+  color: var(--muted);
+}
+.recipe {
+  padding: .08rem .3rem;
+  border-radius: 4px;
+  background: var(--subtle-bg);
+}
+#filters:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: .75rem;
+  padding-block: .5rem;
+  font-size: .86rem;
+}
+#filters label { font-weight: 600 }
+#filters :is(input, select) {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: .25rem;
+  padding: .5rem;
+  border-radius: 8px;
+  border: 1px solid var(--card-border);
+  color: var(--text);
+  background-color: var(--card-bg);
+  font: 400 .93rem system-ui;
+}
+#filters div { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; color: var(--muted) }
+#filters button {
+  background: none;
+  border: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  padding: .4rem;
+  cursor: pointer;
+}
+#matrix { container-type: inline-size }
+#matrix table { table-layout: fixed; min-width: 0; margin-bottom: 2rem }
+#matrix caption { text-align: left; font-weight: 650; font-size: 1.2rem; margin-block: .75rem }
+#matrix thead { position: sticky; top: 55px }
+#matrix thead th:last-child { width: 22% }
+#matrix :is(th, td) { padding: .65rem .5rem; line-height: 1.45 }
+#matrix tbody th { background: none; color: inherit; font-size: inherit }
+#matrix tr:last-child td { border-bottom: 1px solid var(--card-border) }
+#matrix strong { display: block }
+#matrix :is([data-support="Core"], [data-support="Runtime"], [data-support="Controls"]) strong { color: var(--accent) }
+#scope { scroll-margin-top: 7rem }
+@media (max-width: 860px) {
+  #matrix thead { top: 101px }
+  #filters :is(input, select) { font-size: 1rem }
+}
+@container (width < 44rem) {
+  #matrix :is(table, caption, tbody, tr, th) { display: block }
+  #matrix thead { display: none }
+  #matrix tr {
+    border: 1px solid var(--card-border);
+    border-radius: 10px;
+    background: var(--card-bg);
+    margin-bottom: .75rem;
+    padding: .75rem;
+  }
+  #matrix tbody th { font-size: 1rem; padding: 0 0 .45rem; margin-bottom: .35rem }
+  #matrix tbody tr td { display: grid; grid-template-columns: 5rem 1fr; border: 0; padding: .3rem 0 }
+  #matrix td::before { content: attr(data-label); color: var(--muted); font-weight: 600 }
+  #matrix strong { display: inline }
+}
+#matrix [hidden] { display: none }
 .prose .code-block pre { white-space: pre-wrap; overflow-wrap: anywhere }
 .prose .tk-t { color: var(--accent) }
 .prose .tk-a { color: light-dark(#79440a, #ffc982) }

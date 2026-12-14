@@ -112,7 +112,9 @@ public final class Registry {
         var result: [URLQueryItem] = []
         func collect(_ node: Element) {
             switch node.tag {
-            case "view", "list", "item", "header":
+            case "list", "section-list":
+                node.listRows.forEach(collect)
+            case "view", "section-title", "item", "header":
                 node.children.forEach(collect)
             case "select-single", "select-multiple":
                 guard !node["name"].isEmpty else { return }
@@ -131,6 +133,18 @@ public final class Registry {
     }
 }
 
+private struct ListRow: Identifiable {
+    let node: Element
+    let id: String
+
+    init(index: Int, node: Element) {
+        self.node = node
+        if node.tag == "item", !node["key"].isEmpty { id = "key:" + node["key"] }
+        else if !node["id"].isEmpty { id = "id:" + node["id"] }
+        else { id = "index:\(index)" }
+    }
+}
+
 public struct RenderContext {
     public let registry: Registry
     public let drafts: Drafts
@@ -138,6 +152,7 @@ public struct RenderContext {
     fileprivate let root: Element
     fileprivate let styles: [Element]
     fileprivate let follow: (Element, Element?) -> Void
+    fileprivate var inSectionTitle = false
 
     public func send(_ action: Element) {
         registry.dispatch(action) {
@@ -164,12 +179,23 @@ public struct RenderContext {
         Node(node: node, context: self)
     }
 
-    public func children(_ node: Element) -> some View {
+    @ViewBuilder public func children(_ node: Element) -> some View {
+        if node.tag == "list" || node.tag == "section-list" {
+            let rows = node.listRows.enumerated().map { ListRow(index: $0.offset, node: $0.element) }
+            ForEach(rows) { row in Node(node: row.node, context: self) }
+        } else {
+            let next = childContext(node)
+            ForEach(node.children.indices, id: \.self) { i in
+                Node(node: node.children[i], context: next)
+            }
+        }
+    }
+
+    private func childContext(_ node: Element) -> RenderContext {
         var next = self
         if node.tag == "form" { next.form = node }
-        return ForEach(node.children.indices, id: \.self) { i in
-            Node(node: node.children[i], context: next)
-        }
+        next.inSectionTitle = node.tag == "section-title"
+        return next
     }
 }
 
@@ -248,7 +274,9 @@ private struct Node: View {
                 }
                 .pickerStyle(.menu)
                 .buttonStyle(.borderless)
-            case "form", "view", "header", "item", "text", "image", "screen", "body", "list":
+            case "section-list":
+                LazyVStack(alignment: .leading) { context.children(node) }
+            case "form", "view", "header", "section-title", "item", "text", "image", "screen", "body", "list":
                 if let action = node.press {
                     Button {
                         if action["action"] == "alert" { confirming = true } else { context.send(action) }
@@ -332,6 +360,7 @@ private struct Node: View {
                 .font(size.map { .system(size: CGFloat($0)) } ?? .body)
                 .fontWeight(rule["fontWeight"] == "bold" ? .bold : nil)
                 .foregroundColor(color(rule["color"]))
+                .accessibilityAddTraits(context.inSectionTitle && node.press == nil ? .isHeader : [])
         } else if rule["flexDirection"] == "row" {
             HStack { context.children(node) }
         } else if node.tag == "list" {

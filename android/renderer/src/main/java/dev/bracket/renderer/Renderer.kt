@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -110,7 +111,8 @@ class Drafts {
         fun collect(node: Element) {
             val name = node["name"]
             when (node.tag) {
-                "view", "list", "item", "header" -> node.children.forEach(::collect)
+                "list", "section-list" -> node.listRows().forEach(::collect)
+                "view", "section-title", "item", "header" -> node.children.forEach(::collect)
                 "select-single", "select-multiple" -> if (name.isNotEmpty()) {
                     for (value in selection(form, node)) add(name to value)
                 }
@@ -157,6 +159,17 @@ class RenderContext internal constructor(
     }
 
     @Composable fun Children(node: Element) {
+        if (node.tag == "list" || node.tag == "section-list") {
+            for ((i, row) in node.listRows().withIndex()) {
+                val identity = when {
+                    row.tag == "item" && row["key"].isNotEmpty() -> "key:${row["key"]}"
+                    row["id"].isNotEmpty() -> "id:${row["id"]}"
+                    else -> "index:$i"
+                }
+                key(identity) { Render(row) }
+            }
+            return
+        }
         val next = if (node.tag == "form") RenderContext(registry, drafts, node, root, styles, follow, enabled) else this
         for ((i, child) in node.children.withIndex()) {
             key(child.attributes["id"] ?: child.attributes["key"] ?: i) { next.Render(child) }
@@ -226,8 +239,13 @@ class RenderContext internal constructor(
                     if (action != null) Button(onClick = ::press, modifier = modifier, enabled = enabled) { label() }
                     else Box(modifier) { label() }
                 }
-                "screen", "body", "view", "list", "item", "form", "header" -> {
-                    val box = if (action != null) modifier.clickable(enabled = enabled, onClick = ::press).padding(12.dp) else modifier
+                "section-list" -> Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    context.Children(node)
+                }
+                "screen", "body", "view", "list", "item", "section-title", "form", "header" -> {
+                    val layout = if (node.tag == "section-title") modifier.semantics(mergeDescendants = true) { heading() }
+                        else modifier
+                    val box = if (action != null) layout.clickable(enabled = enabled, onClick = ::press).padding(12.dp) else layout
                     if (style["flexDirection"] == "row") Row(box, horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically) { context.Children(node) }
                     else Column(box, verticalArrangement = Arrangement.spacedBy(12.dp)) { context.Children(node) }

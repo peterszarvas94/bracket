@@ -18,6 +18,18 @@ data class Element(
     val press: Element? get() = if (this["action"].isNotEmpty() && this["trigger"] in listOf("", "press")) this
         else children.find { it.tag == "behavior" && it["trigger"] in listOf("", "press") }
 
+    // Keep the parsed tree intact for replacements. An items wrapper adds
+    // neither a layout container nor a separate key scope.
+    internal fun listRows(): List<Element> = buildList {
+        fun appendRow(child: Element) {
+            if (child.tag == "item" || (tag == "section-list" && child.tag == "section-title")) add(child)
+        }
+        for (child in children) {
+            if (child.tag == "items") child.children.forEach(::appendRow)
+            else appendRow(child)
+        }
+    }
+
     fun replace(target: String, node: Element): Element {
         require(target.isNotBlank())
         if (this["id"] == target) return node

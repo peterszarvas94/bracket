@@ -49,7 +49,7 @@ For a small image that changes with the document, send a base64 data URI in `sou
 | Add menus and sheets | `BracketControls` | `:controls` |
 | Subscribe to live updates | `BracketDatastar` | `:datastar` |
 
-Controls depend only on the renderer. Datastar uses the HTTP runtime. Neither requires the other. See [HXML](/reference) for the supported elements and platform differences.
+Controls depend only on the renderer. Datastar uses the HTTP runtime. Neither requires the other. Compare controls in the [component matrix](/reference/components) or check the [HXML reference](/reference).
 
 ### When do I rebuild?
 

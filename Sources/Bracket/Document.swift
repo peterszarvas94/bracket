@@ -18,6 +18,22 @@ public struct Element: Identifiable {
     public var id: String { attributes["id"] ?? attributes["href"] ?? attributes["name"] ?? attributes["value"] ?? tag }
     public var destination: String { String(self["href"].dropFirst()) }
     public func child(_ tag: String) -> Element? { children.first { $0.tag == tag } }
+    // Keep the parsed tree intact for ID-based replacements. An items wrapper
+    // contributes rows, not another layout container or a new key scope.
+    var listRows: [Element] {
+        var rows: [Element] = []
+        func appendRow(_ child: Element) {
+            if child.tag == "item" || (tag == "section-list" && child.tag == "section-title") {
+                rows.append(child)
+            }
+        }
+        for child in children {
+            if child.tag == "items" { child.children.forEach(appendRow) }
+            else { appendRow(child) }
+        }
+        return rows
+    }
+
     public func body(_ id: String) -> Element? { children.first { $0["id"] == id }?.child("body") }
     public var press: Element? {
         if !self["action"].isEmpty && ["", "press"].contains(self["trigger"]) { return self }

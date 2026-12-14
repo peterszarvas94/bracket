@@ -15,7 +15,8 @@ No DTDs. The parser limits nesting to 128 elements.
 | `doc`, `screen`, `body`, `header`, `view` | Stacks | Columns and rows | Renderer |
 | `text` | Text or button | Text or button | Renderer |
 | `image` | App bundle or data URI | App assets or data URI | Renderer |
-| `list`, `item` | Lazy vertical stack | Vertical column | Renderer |
+| `list`, `item`, `items` | Lazy vertical stack | Vertical column | Renderer |
+| `section-list`, `section-title` | Inline headings and keyed rows | Inline headings and keyed rows | Renderer |
 | `styles`, `style`, `style="a b"` | Named rules | Named rules | Renderer |
 | `form`, `text-field` | Single-line or multiline text field | Single-line or multiline outlined field | Renderer |
 | `picker-field`, `picker-item` | Picker | Dropdown | Renderer |
@@ -32,7 +33,15 @@ No DTDs. The parser limits nesting to 128 elements.
 
 - `HXMLView` accepts a document, screen or subtree. A document starts at its
   first screen. The host supplies scrolling and safe-area layout. Use plain text
-  inside `text`, direct `item` children in lists and unique IDs for targets.
+  inside `text` and unique IDs for targets.
+- Use `item` rows in `list`. In `section-list`, interleave `section-title` and
+  `item` directly. Put heading text directly inside a title as a `text` child.
+  Both lists also accept one level of `items` as a nonvisual group. Other
+  direct children are ignored, including the deprecated `section` wrapper.
+- Give each `item` a stable `key`, unique across the list, including groups.
+  Without a key, rows use `id`, then position. A key does not replace an
+  action target ID or a field name. Titles scroll with the rows. Sticky
+  titles, independent scrolling and pagination are unsupported.
 - Put `styles` directly inside `screen`. Rules are matched by `id` and applied
   in reference order, last property wins. Supported: `flexDirection="row"`
   (default column), numeric `padding`, `fontSize`, `fontWeight="bold"`, and
@@ -48,7 +57,8 @@ No DTDs. The parser limits nesting to 128 elements.
   Missing dimensions skip the image. An unavailable or unsupported source
   leaves the specified space empty. The renderer never fetches image URLs.
 - Give each form a unique `id` and each field a unique `name` within that form.
-  Fields can be direct children or inside `view`, `header`, `list` and `item`.
+  Fields can be direct children or inside `view`, `header`, list rows and
+  section titles. Both lists collect fields in display order through `items`.
   Submission skips unnamed fields, nested forms and custom elements.
   `hide="true"` hides a field or option without removing its value.
 - Set `value` and `placeholder` on text fields and pickers. Use `multiline="true"`

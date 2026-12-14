@@ -21,9 +21,9 @@ templ shelf(solaris bool) {
 				<header><text style="title">Book club</text></header>
 				<books:featured>
 					if solaris {
-					@featuredBook("Solaris", "Stanisław Lem", examples.SolarisCover)
-				} else {
-					@featuredBook("Kindred", "Octavia E. Butler", examples.KindredCover)
+						@featuredBook("Solaris", "Stanisław Lem", examples.SolarisCover)
+					} else {
+						@featuredBook("Kindred", "Octavia E. Butler", examples.KindredCover)
 					}
 				</books:featured>
 				<controls:menu label="Choose a book">
@@ -70,36 +70,42 @@ templ preview(pick suggestion, submitted bool) {
 				<text>Enter a book title.</text>
 			}
 		</view>
-		<view>
-			<text style="label">Format</text>
-			<select-single name="format" style="row">
-				for _, format := range []string{"Print", "Audio"} {
-					<option value={ format } selected={ strconv.FormatBool(pick.format == format) }><text>{ format }</text></option>
-				}
-			</select-single>
-		</view>
-		<view>
-			<view style="row">
+		<section-list sticky-section-titles="false">
+			<section-title id="format-heading"><text style="label">Format</text></section-title>
+			<item key="format">
+				<select-single name="format" style="row">
+					for _, format := range []string{"Print", "Audio"} {
+						<option value={ format } selected={ strconv.FormatBool(pick.format == format) }><text>{ format }</text></option>
+					}
+				</select-single>
+			</item>
+			<section-title id="topics-heading" style="row">
 				<text style="label">Discuss</text>
 				<text action="select-all" target="topics">All</text>
 				<text action="unselect-all" target="topics">None</text>
-			</view>
-			<select-multiple id="topics" name="topic" style="row">
-				for _, topic := range topics {
-					<option value={ topic } selected={ strconv.FormatBool(slices.Contains(pick.topics, topic)) }><text>{ topic }</text></option>
-				}
-			</select-multiple>
-			<text action="show" target="guide">Discussion guide</text>
-			<view id="guide" hide="true">
-				<text>Which choice changed the story?</text>
-				<text>Whose perspective was missing?</text>
-				<text action="hide" target="guide">Close guide</text>
-			</view>
-		</view>
-		<view style="row">
-			<text>Bring a copy</text>
-			<switch name="bring" value={ map[bool]string{true: "on", false: "off"}[pick.bring] }></switch>
-		</view>
+			</section-title>
+			<items>
+				<item key="topics">
+					<select-multiple id="topics" name="topic" style="row">
+						for _, topic := range topics {
+							<option value={ topic } selected={ strconv.FormatBool(slices.Contains(pick.topics, topic)) }><text>{ topic }</text></option>
+						}
+					</select-multiple>
+				</item>
+				<item key="bring" style="row">
+					<text>Bring a copy</text>
+					<switch name="bring" value={ map[bool]string{true: "on", false: "off"}[pick.bring] }></switch>
+				</item>
+			</items>
+		</section-list>
+		<text action="show" target="guide">Discussion guide</text>
+		<list id="guide" hide="true">
+			<items>
+				<item key="story"><text>Which choice changed the story?</text></item>
+				<item key="characters"><text>Whose perspective was missing?</text></item>
+			</items>
+			<item key="close"><text action="hide" target="guide">Close guide</text></item>
+		</list>
 		if submitted && pick.title != "" {
 			<view>
 				<text style="label">{ "Next pick: " + pick.title }</text>
