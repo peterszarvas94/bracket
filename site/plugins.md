@@ -1,0 +1,266 @@
+## Built-in plugins
+
+Bracket ships two optional plugins. Enable either, both or neither. The renderer handles bundled screens and local edits on its own. The HTTP runtime adds navigation, form submissions and fragment replacement without plugins.
+
+| Plugin | Adds | Requires |
+| --- | --- | --- |
+| [Controls](/plugins/controls) | Native menus and sheets | Renderer |
+| [Datastar](/plugins/datastar) | Signals, JSON submissions and live updates | HTTP runtime |
+
+### How HXML extensions work
+
+The app registers the behavior. The document names it with an XML namespace.
+
+```xml
+<doc xmlns="https://hyperview.org/hyperview"
+     xmlns:ui="urn:bracket:controls">
+  <screen><body>
+    <text>Book club</text>
+    <ui:sheet label="Next meeting">
+      <text>Thursday at 6 pm</text>
+    </ui:sheet>
+  </body></screen>
+</doc>
+```
+
+`text` is part of the renderer. `ui:sheet` comes from Controls. Declaring `xmlns:ui` identifies the extension; it doesn’t install it. Without Controls the title still renders, but the sheet and its children are skipped.
+
+Your app can use the same [extension points](/plugins/custom-plugins) to add its own elements, attributes and actions.
+
+## Controls
+
+This built-in renderer plugin adds menus and sheets. It works offline and needs no HTTP runtime.
+
+### SwiftUI
+
+Link `Bracket` and `BracketControls`. Create the registry once in the host.
+
+```swift
+import Bracket
+import BracketControls
+
+let registry = Registry()
+registry.installControls()
+```
+
+### Compose
+
+Add `implementation("dev.bracket:controls:0.1.0-local")` using the [local Maven setup](/docs/compose). For source builds include `:renderer` and `:controls`.
+
+```kotlin
+import dev.bracket.renderer.Registry
+import dev.bracket.controls.installControls
+
+val registry = Registry().apply { installControls() }
+```
+
+Pass the registry to `HXMLView` or `Runtime` before rendering.
+
+### Elements
+
+Declare `xmlns:ui="urn:bracket:controls"` on the document. A menu turns direct text actions into menu items. A sheet renders its children when opened.
+
+```xml
+<ui:menu label="Reading notes">
+  <text action="show" target="note">Show note</text>
+  <text action="hide" target="note">Hide note</text>
+</ui:menu>
+<text id="note">Read chapter three.</text>
+<ui:sheet label="Next meeting">
+  <text>Thursday at 6 pm</text>
+</ui:sheet>
+```
+
+See [Book club](/examples/book-club) for a menu that opens remote screens.
+
+## Datastar
+
+Datastar is an **optional runtime plugin**. Use it for reactive values, JSON submissions or [live updates](/plugins/live-updates). For ordinary HTTP forms, use the [runtime alone](/docs/navigation-and-forms).
+
+The Swift and Kotlin plugins implement a subset of the Datastar protocol. They read HXML and never run JavaScript. A web app can independently use stock Datastar JS with HTML.
+
+### SwiftUI
+
+Link `BracketRuntime` and `BracketDatastar`. In your host view:
+
+```swift
+import SwiftUI
+import BracketRuntime
+import BracketDatastar
+
+struct Shelf: View {
+    @StateObject private var runtime = Runtime(
+        origin: URL(string: "https://example.org/books")!,
+        plugin: Datastar()
+    )
+    var body: some View { RemoteScreen(runtime) }
+}
+```
+
+### Compose
+
+Add `implementation("dev.bracket:datastar:0.1.0-local")` using the [local Maven setup](/docs/compose). For source builds include `:renderer`, `:runtime` and `:datastar`.
+
+```kotlin
+import dev.bracket.datastar.Datastar
+import dev.bracket.runtime.Runtime
+
+class ShelfRuntime : Runtime(
+    "https://example.org/books", plugin = Datastar()
+)
+```
+
+### Bind and submit a value
+
+```xml
+<doc xmlns="https://hyperview.org/hyperview"
+     xmlns:ds="urn:bracket:datastar"
+     ds:signals='{"draft":{"edition":2,"published":true}}'>
+  <screen><body>
+    <form id="edit">
+      <text-field name="title" value="Dune" ds:bind="$draft.title"/>
+      <text ds:text="$draft.title">Title</text>
+      <text action="replace" target="edit" verb="put" href="/books/42"
+            ds:send="$draft" ds:disabled="$saving">Save</text>
+    </form>
+  </body></screen>
+</doc>
+```
+
+Save sends `{"draft":{"edition":2,"published":true,"title":"Dune"}}`. A Go handler can read it with `datastar.ReadSignals`. Without `ds:send`, the runtime submits `title=Dune` as URL-encoded form data. Neither case needs a stream.
+
+| Attribute | Behavior |
+| --- | --- |
+| `ds:signals` | Initialize a JSON object on `doc` before applying bindings. An invalid seed fails navigation and preserves the current draft. |
+| `ds:bind` | Bind a text field, picker or switch to a string. The field’s `value` initializes it on document load and explicit form responses. |
+| `ds:text` | Display a value, falling back to the original text if missing. |
+| `ds:show`, `ds:disabled` | Read a Boolean. Missing values are false. A false `ds:show` keeps an element hidden even after a local `show` action. |
+| `ds:send` | Select space-separated paths for a JSON POST or PUT. |
+| `ds:stream` | Open an event stream from the URL on `doc`. |
+
+Use direct paths like `$draft.title`. Expressions, computed signals and scripts are unsupported. Custom views can keep the plugin instance and read or write `plugin.signals["$draft.title"]` (escape `$` in Kotlin). Swift Observation and Compose state track changes. Local screens share the store. A new document or `runtime.close()` clears it.
+
+## Live updates
+
+The [Datastar plugin](/plugins/datastar) can subscribe to server-sent events. Set `ds:stream` on the document and give replaceable regions stable IDs.
+
+```xml
+<doc xmlns="https://hyperview.org/hyperview"
+     xmlns:ds="urn:bracket:datastar" ds:stream="/live">
+  <screen><body>
+    <text ds:text="$count">0</text>
+    <text id="book">Kindred</text>
+  </body></screen>
+</doc>
+```
+
+Respond to `/live` with `text/event-stream`. Separate events with a blank line.
+
+```text
+event: datastar-patch-signals
+data: signals {"count":3}
+
+event: datastar-patch-elements
+data: elements <text xmlns="https://hyperview.org/hyperview" id="book">Dune</text>
+
+```
+
+The count now reads **3** and the book is **Dune**.
+
+- **Signals** use JSON. Nested objects merge, arrays replace, `null` deletes keys and `onlyIfMissing true` preserves existing values.
+- **Elements** replace one subtree by ID in `outer` mode. Multiline `elements` rows are joined. Other modes, selectors, missing targets and scripts are skipped. Background updates leave unrelated drafts alone.
+
+### Go and templ
+
+Use separate HTML and HXML fragments for the same data. The native stream request also advertises `application/vnd.hyperview+xml`. Set `Vary` before starting SSE.
+
+```go
+views := brackethttp.Views{HTML: WebBook(book), HXML: NativeBook(book)}
+w.Header().Add("Vary", "Accept")
+sse := datastar.NewSSE(w, r)
+if err := sse.MarshalAndPatchSignals(map[string]int{"count": count}); err != nil {
+    return err
+}
+return sse.PatchElementTempl(views.Select(r))
+```
+
+### Reconnection
+
+Send current shared state on every connection and keep draft fields out of background updates. There is no replay. Send periodic comments to keep idle streams open. The Android stream read timeout and iOS request timeout are both 35 seconds.
+
+**Reconnecting** means the runtime will retry after two seconds. `runtime.reconnecting` stays observable even when another notice is visible. The host supplies headers on each connection. After a failed navigation iOS resubscribes to the displayed page. Android keeps the old stream until the new page loads.
+
+Try [Live books](/plugins/live-books) or see the [Datastar event reference](https://data-star.dev/reference/sse_events).
+
+## Live books
+
+This example uses the **Datastar plugin** on iOS and Android and stock Datastar JS in the browser. The server renders [separate HTML and HXML templates](examples/live/live.templ) from shared data.
+
+Start the server with `go run ./examples/live`. Open `http://localhost:8791/books/a` in a browser. Install either standalone host in another terminal.
+
+### Android
+
+```sh
+make publish-android
+mise x java@21 gradle@8.13.0 android-sdk@22.0 -- bash android/host.sh live
+adb -e install -r android/build/live.apk
+adb -e shell am start -n demo.live/.Live
+```
+
+### iOS
+
+```sh
+bash ios/host.sh live
+xcrun simctl install booted ios/build/Live.app
+xcrun simctl launch booted demo.live
+```
+
+### Try a signal
+
+Type a different title on each client. Click **Pause previews** in the browser. **Preview** becomes unavailable everywhere. Click **Resume**, then preview one title. Only that client sees its result.
+
+Stop and restart the server. The native apps reconnect and keep their drafts. The [walkthrough](examples/live/README.md) also covers failed navigation, malformed responses and dropped submissions.
+
+Source: [Go handlers](examples/live/main.go), [SwiftUI](examples/live/Live.swift) and [Compose](examples/live/Live.kt).
+
+## Custom plugins
+
+Built-in and app-defined plugins use the same extension points. Register each name once before rendering. XML elements and attributes match by namespace URI and local name, regardless of prefix.
+
+### Add a native element
+
+```xml
+<doc xmlns="https://hyperview.org/hyperview" xmlns:books="urn:example:shelf">
+  <screen><body>
+    <books:featured><text>Kindred</text></books:featured>
+  </body></screen>
+</doc>
+```
+
+**SwiftUI**
+
+```swift
+let registry = Registry()
+registry.element("urn:example:shelf", "featured") { node, context in
+    AnyView(GroupBox { context.children(node) })
+}
+```
+
+**Compose**
+
+```kotlin
+val registry = Registry().apply {
+    element("urn:example:shelf", "featured") { node ->
+        Card { Children(node) }
+    }
+}
+```
+
+Pass the registry to `HXMLView` or `Runtime`. The children inherit the current form, styles and action dispatcher. See the [Swift](examples/plain/Club.swift) and [Kotlin](android/plain/src/main/java/demo/club/Club.kt) hosts.
+
+### Choose an extension point
+
+- `Registry.element` supplies a native view for a tag.
+- `Registry.attribute` changes presentation or input bindings.
+- `Registry.behavior` handles an action by name.
+- `RuntimePlugin` handles document setup, events, request bodies and submission results. Pass one instance to `Runtime` alongside any registry extensions.

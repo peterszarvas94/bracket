@@ -46,14 +46,12 @@ For a small image that changes with the document, send a base64 data URI in `sou
 | --- | --- | --- |
 | Parse HXML and render native views | `Bracket` | `:renderer` |
 | Fetch screens and submit forms | `BracketRuntime` | `:runtime` |
-| Add menus and sheets | `BracketControls` | `:controls` |
-| Subscribe to live updates | `BracketDatastar` | `:datastar` |
 
-Controls depend only on the renderer. Datastar uses the HTTP runtime. Neither requires the other. Compare controls in the [component matrix](/reference/components) or check the [HXML reference](/reference).
+Both work without plugins. See the [HXML reference](/reference) for supported elements or [built-in plugins](/plugins) for optional extensions.
 
 ### When do I rebuild?
 
-For remote screens, change the HXML or server logic and reload the screen. A live patch can update an open screen immediately. With Go and templ, run `make generate` after template edits and restart the server.
+For remote screens, change the HXML or server logic and reload the screen. With Go and templ, run `make generate` after template edits and restart the server.
 
 Rebuild the affected app when you change bundled files, the native shell, or the renderer and its plugins. Ship support for new elements before serving them to clients that need them.
 
@@ -129,7 +127,7 @@ setContent {
 }
 ```
 
-Use `runtime`, `controls` or `datastar` in place of `renderer` for optional libraries. Gradle resolves their dependencies. See [Reading.kt](android/offline/src/main/java/demo/reading/Reading.kt) for a complete activity.
+For HTTP, use `runtime` in place of `renderer`. Gradle includes the renderer automatically. See [Reading.kt](android/offline/src/main/java/demo/reading/Reading.kt) for a complete activity.
 
 To upgrade, publish a new version with `ORG_GRADLE_PROJECT_bracketVersion=0.1.0-local.2 make publish-android`, then update the app’s coordinates.
 
@@ -243,35 +241,3 @@ Selecting both sends `topic=Story&topic=Characters`. Clearing both omits `topic`
 - **Retry** repeats the failed GET. The current page keeps its drafts and relative links until a valid document arrives.
 - **Not saved** means the server rejected the write with `422`. Correct the draft and submit again. For field errors, return a `200` form fragment with the draft and messages instead.
 - **Dismiss** clears a write notice without resubmitting. If the result is unknown, check the server’s state first.
-- **Reconnecting** means the stream will reopen automatically. Send the latest shared state on connect and leave draft fields out of background updates.
-
-## Live updates
-
-Add `BracketDatastar` or `:datastar`. Pass `plugin: Datastar()` in Swift or `plugin = Datastar()` in Kotlin when creating your runtime.
-
-Declare the stream on the root document. Give replaceable regions stable IDs.
-
-```xml
-<doc xmlns="https://hyperview.org/hyperview"
-     xmlns:ds="urn:bracket:datastar" ds:stream="/live">
-  <screen><body>
-    <text ds:text="$count">0</text>
-    <text id="book">Kindred</text>
-  </body></screen>
-</doc>
-```
-
-Respond to `/live` with `text/event-stream`. Send the current state on each connection. Separate events with a blank line.
-
-```text
-event: datastar-patch-signals
-data: signals {"count":3}
-
-event: datastar-patch-elements
-data: elements <text xmlns="https://hyperview.org/hyperview" id="book">Dune</text>
-
-```
-
-The label now reads **3** and the book is **Dune**. Native clients observe values directly. They never evaluate JavaScript. See the [Datastar reference](/reference/datastar) for binding, submission and merge rules.
-
-Try [Live books](/examples/live-books) to see all three clients respond to one signal.

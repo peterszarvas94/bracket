@@ -69,7 +69,17 @@ func main() {
 	pages = append(pages, chapters("Reference", "/reference", "COMPATIBILITY.md")...)
 	pages = append(pages, page{Section: "Reference", Title: "Component matrix", Path: "/reference/components"})
 	pages = append(pages, chapters("Examples", "/examples", "site/examples.md")...)
+	plugins := chapters("Plugins", "/plugins", "site/plugins.md")
+	pages = append(pages, plugins...)
 	mux := http.NewServeMux()
+	for old, current := range map[string]string{
+		"/reference/extensions": "/plugins/custom-plugins",
+		"/reference/datastar":   "/plugins/datastar",
+		"/docs/live-updates":    "/plugins/live-updates",
+		"/examples/live-books":  "/plugins/live-books",
+	} {
+		mux.Handle("GET "+old, http.RedirectHandler(current, http.StatusMovedPermanently))
+	}
 	render := func(path string, data view) {
 		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -84,10 +94,11 @@ func main() {
 		if p.Path == "/reference/components" {
 			data.Matrix = components
 		}
-		if i > 0 {
+		// The core walkthrough and optional plugins have separate reading paths.
+		if i > 0 && p.Path != "/plugins" {
 			data.Prev = &pages[i-1]
 		}
-		if i+1 < len(pages) {
+		if i+1 < len(pages) && pages[i+1].Path != "/plugins" {
 			data.Next = &pages[i+1]
 		}
 		render(p.Path, data)
