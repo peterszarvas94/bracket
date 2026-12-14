@@ -32,45 +32,52 @@ if (filters) {
     if (initial.has(field.name)) field.value = initial.get(field.name)
     if (field.selectedIndex === -1) field.selectedIndex = 0
   }
-  function filterComponents() {
+  const platformMap = filters.hasAttribute("data-platform-map")
+  function filterMatrix() {
     const params = new URLSearchParams(new FormData(filters))
     for (const [key, value] of [...params]) if (!value) params.delete(key)
     const { q = "", family, platforms, support } = Object.fromEntries(params)
     const query = q.trim().toLowerCase()
-    let total = 0, visible = 0, supported = 0
+    let total = 0, visible = 0, supported = 0, missing = 0, partial = 0
     for (const table of tables) {
       const category = table.caption.textContent
       const start = visible
       for (const row of table.tBodies[0].rows) {
         const { platforms: match, support: status } = row.dataset
         const available = ["Core", "Controls", "Runtime"].includes(status)
+        const gap = status === "Partial" || status === "Gap"
+        const matchesStatus = !support || support === status
+          || (support === "available" && available) || (support === "work" && gap)
         row.hidden = (family && family !== category)
           || (platforms && platforms !== match && Number(platforms) !== match.length)
-          || (support && (support === "available" ? !available : support !== status))
+          || !matchesStatus
           || !row.textContent.toLowerCase().includes(query)
         total++
         if (!row.hidden) {
           visible++
           if (available) supported++
+          if (status === "Gap") missing++
+          if (status === "Partial") partial++
         }
       }
       table.hidden = visible === start
     }
-    filters.querySelector("output").textContent = visible
-      ? `${visible} of ${total} · ${supported} supported by Bracket`
-      : "No matching components"
+    let summary = `${visible} of ${total}`
+    if (!platformMap) summary += ` · ${supported} supported by Bracket`
+    else if (!support || support === "work") summary += ` · ${missing} missing · ${partial} partial`
+    filters.querySelector("output").textContent = visible ? summary : "No matches"
     const url = new URL(location.href)
     url.search = params
     history.replaceState(null, "", url)
   }
-  filters.addEventListener("input", filterComponents)
+  filters.addEventListener("input", filterMatrix)
   filters.querySelector("button").addEventListener("click", () => {
     filters.reset()
-    filterComponents()
+    filterMatrix()
   })
   filters.addEventListener("submit", event => event.preventDefault())
   filters.hidden = false
-  filterComponents()
+  filterMatrix()
 }
 
 for (const block of document.querySelectorAll(".code-block")) {

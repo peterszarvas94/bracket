@@ -9,19 +9,19 @@ type equivalent string
 func (e equivalent) Recipe() bool  { return strings.HasPrefix(string(e), "+") }
 func (e equivalent) Label() string { return strings.TrimPrefix(string(e), "+") }
 
-type component struct {
-	Name                string
-	Swift, Compose, Web equivalent
-	Support, Detail     string
+type matrixRow struct {
+	Name              string
+	IOS, Android, Web equivalent
+	Support, Detail   string
 }
 
 type family struct {
 	Name string
-	Rows []component
+	Rows []matrixRow
 }
 
 var components = []family{
-	{"Buttons and choices", []component{
+	{"Buttons and choices", []matrixRow{
 		{"Button", "Button", "Button", "<button>", "Core", "text with a press action"},
 		{"Image button", "Button with Image", "IconButton", "<input type=image> (submit)", "Core", "image with a press action"},
 		{"Toggle button", "Toggle with .button style", "IconToggleButton", "+button, aria-pressed", "Gap", "Pressed state"},
@@ -38,7 +38,7 @@ var components = []family{
 		{"Range slider", "+Two coordinated sliders", "RangeSlider", "+two range inputs", "Gap", "Lower and upper bounds"},
 		{"Stepper", "Stepper", "+Buttons and value", "<input type=number>", "Gap", "Increment and decrement"},
 	}},
-	{"Forms and pickers", []component{
+	{"Forms and pickers", []matrixRow{
 		{"Form", "Form", "+Column with field state", "<form>", "Core", "form collects fields; Runtime submits"},
 		{"Text field", "TextField", "OutlinedTextField", "<input type=text>", "Core", "text-field"},
 		{"Multiline text", "TextField, vertical axis", "TextField, multiline", "<textarea>", "Core", "multiline=true"},
@@ -54,7 +54,7 @@ var components = []family{
 		{"Photo picker", "PhotosPicker", "PickVisualMedia", "+file input, accept image/*", "Gap", "Media access"},
 		{"Field error", "+Text beside field", "TextField.isError", "setCustomValidity()", "Partial", "Server returns text in form"},
 	}},
-	{"Menus and pop-ups", []component{
+	{"Menus and pop-ups", []matrixRow{
 		{"Dropdown menu", "Menu", "DropdownMenu", "+popover with menu behavior", "Controls", "controls:menu"},
 		{"Context menu", "contextMenu", "+Long press and DropdownMenu", "+contextmenu event and popup", "Gap", "Custom contextual actions"},
 		{"Submenu", "Nested Menu", "+Linked dropdown menus", "+nested popovers", "Gap", "Nested actions"},
@@ -66,7 +66,7 @@ var components = []family{
 		{"Tooltip", "+Overlay with help text", "TooltipBox", "title (limited input support)", "Gap", "Focus and touch help"},
 		{"Snackbar", "+Overlay with action", "Snackbar", "+status region with action", "Gap", "Transient feedback"},
 	}},
-	{"Disclosure and scrolling", []component{
+	{"Disclosure and scrolling", []matrixRow{
 		{"Disclosure", "DisclosureGroup", "+Button and conditional content", "<details> and <summary>", "Partial", "toggle changes visibility only"},
 		{"Accordion (one open)", "+Linked DisclosureGroups", "+Shared expanded row state", "<details name> group", "Gap", "Exclusive expansion and state"},
 		{"Vertical scroller", "ScrollView", "verticalScroll", "overflow-y: auto", "Host", "Host scrolls the screen"},
@@ -77,7 +77,7 @@ var components = []family{
 		{"Carousel", "+ScrollView with snapping", "HorizontalMultiBrowseCarousel", "+scroll snap and controls", "Gap", "Browse items"},
 		{"Scroll to item", "ScrollViewReader", "scrollToItem", "scrollIntoView()", "Gap", "Scroll target"},
 	}},
-	{"Lists and data", []component{
+	{"Lists and data", []matrixRow{
 		{"List", "List", "LazyColumn", "<ul> or <ol>", "Core", "list, item, items"},
 		{"Sectioned list", "List with Section", "+LazyColumn with headings", "+sections with headings and lists", "Core", "section-list, section-title"},
 		{"List row", "+Stack in List", "ListItem", "<li>", "Core", "item with key"},
@@ -89,7 +89,7 @@ var components = []family{
 		{"Data table", "Table", "+Grid with row semantics", "<table>", "Gap", "Column headers and cells"},
 		{"Pagination", "+Page buttons", "+Page buttons", "+navigation links", "Partial", "navigate replaces the document"},
 	}},
-	{"Layout", []component{
+	{"Layout", []matrixRow{
 		{"Vertical stack", "VStack", "Column", "flex-direction: column", "Core", "view"},
 		{"Horizontal stack", "HStack", "Row", "flex-direction: row", "Core", "view with flexDirection=row"},
 		{"Overlay stack", "ZStack", "Box", "+overlapping grid items", "Gap", "Layering"},
@@ -101,7 +101,7 @@ var components = []family{
 		{"Split view", "NavigationSplitView", "ListDetailPaneScaffold", "+responsive grid", "Gap", "List and detail panes"},
 		{"Safe area", "safeAreaInset", "safeDrawingPadding", "env(safe-area-inset-*)", "Host", "Host handles insets"},
 	}},
-	{"Navigation", []component{
+	{"Navigation", []matrixRow{
 		{"Link to screen", "NavigationLink", "NavController.navigate", "<a href>", "Runtime", "push or navigate"},
 		{"Back", "dismiss", "popBackStack", "history.back()", "Runtime", "back pops a local screen"},
 		{"External link", "Link", "UriHandler.openUri", "<a href>", "Gap", "Runtime stays on origin"},
@@ -113,7 +113,7 @@ var components = []family{
 		{"Breadcrumbs", "+Row of links", "+Row of actions", "+nav with ordered list", "Gap", "Location trail"},
 		{"Share", "ShareLink", "+ACTION_SEND intent", "navigator.share()", "Gap", "System share sheet"},
 	}},
-	{"Content and feedback", []component{
+	{"Content and feedback", []matrixRow{
 		{"Plain text", "Text", "Text", "Text node", "Core", "text"},
 		{"Heading", "accessibilityAddTraits(.isHeader)", "heading()", "<h1> to <h6>", "Partial", "Section titles only"},
 		{"Rich text", "AttributedString", "AnnotatedString", "Inline HTML", "Gap", "Inline spans"},
