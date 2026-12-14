@@ -131,7 +131,7 @@ Save sends `{"draft":{"edition":2,"published":true,"title":"Dune"}}`. A Go handl
 
 | Attribute | Behavior |
 | --- | --- |
-| `ds:signals` | Initialize a JSON object on `doc` before applying bindings. An invalid seed fails navigation and preserves the current draft. |
+| `ds:signals` | Initialize the document’s signals or merge a JSON object from the root of a form response. |
 | `ds:bind` | Bind a text field, picker or switch to a string. The field’s `value` initializes it on document load and explicit form responses. |
 | `ds:text` | Display a value, falling back to the original text if missing. |
 | `ds:show`, `ds:disabled` | Read a Boolean. Missing values are false. A false `ds:show` keeps an element hidden even after a local `show` action. |
@@ -139,6 +139,22 @@ Save sends `{"draft":{"edition":2,"published":true,"title":"Dune"}}`. A Go handl
 | `ds:stream` | Open an event stream from the URL on `doc`. |
 
 Use direct paths like `$draft.title`. Expressions, computed signals and scripts are unsupported. Custom views can keep the plugin instance and read or write `plugin.signals["$draft.title"]` (escape `$` in Kotlin). Swift Observation and Compose state track changes. Local screens share the store. A new document or `runtime.close()` clears it.
+
+### Update a draft
+
+When a POST or PUT replaces a form, the server can return updated signals with the new fields. For example, removing a book can change the reading order and drop its draft:
+
+```xml
+<form xmlns="https://hyperview.org/hyperview"
+      xmlns:ds="urn:bracket:datastar" id="shelf"
+      ds:signals='{"order":["a"],"books":{"b":null}}'>
+  <text-field name="title" value="Dune" ds:bind="$books.a.title"/>
+  <text action="replace" verb="put" href="/shelf" target="shelf"
+        ds:send="$order $books">Save</text>
+</form>
+```
+
+The plugin replaces `order`, removes `books.b`, then applies the field’s `value` to `books.a.title`. Other signals survive. An invalid signal object on a new document or form response leaves the current screen and draft intact.
 
 ## Live updates
 

@@ -220,10 +220,10 @@ open class Runtime(
                 require(replacement["id"] == target)
                 val next = document?.replace(target, replacement)
                 if (next === document) return@launch
+                plugin?.submitted(replacement)
                 document = next
                 drafts.clear(target)
                 drafts.resetVisibility(replacement)
-                plugin?.submitted(replacement)
                 if (replacement.children.any {
                     it.tag == "behavior" && it["trigger"] == "load" && it["action"] == "back"
                 }) {

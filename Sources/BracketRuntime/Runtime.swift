@@ -22,7 +22,7 @@ public enum RuntimeIssue {
     func begin(_ document: Element) throws -> String?
     func receive(event: String, data: [String]) throws -> Element?
     func body(for action: Element) throws -> Data?
-    func submitted(_ fragment: Element)
+    func submitted(_ fragment: Element) throws
     func clear()
 }
 
@@ -330,10 +330,11 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
                 throw URLError(.cannotParseResponse)
             }
             // A filtered stream can remove the target before its write returns.
-            guard document?.replace(fragment) == true else { return false }
+            guard var next = document, next.replace(fragment) else { return false }
+            try plugin?.submitted(fragment)
+            document = next
             drafts.clear(fragment["id"])
             drafts.resetVisibility(in: fragment)
-            plugin?.submitted(fragment)
             return fragment.children.contains {
                 $0.tag == "behavior" && $0["trigger"] == "load" && $0["action"] == "back"
             }
