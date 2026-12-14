@@ -202,6 +202,7 @@ class RenderContext internal constructor(
         val edit = props.edit ?: { text: String -> drafts.edit(form, node, text) }
         Surface(color = color(style["backgroundColor"], Color.Transparent), contentColor = LocalContentColor.current) {
             when (node.tag) {
+                "image" -> HXMLImage(node, style, modifier, enabled, if (action == null) null else ::press)
                 "text-field" -> OutlinedTextField(value, edit, modifier.fillMaxWidth(), enabled = enabled,
                     label = { Text(node["placeholder"]) }, singleLine = node["multiline"] != "true",
                     keyboardOptions = KeyboardOptions(keyboardType = when (node["keyboard-type"]) {

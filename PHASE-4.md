@@ -24,8 +24,8 @@ The server logged four POSTs: one per confirmed preview, two per platform.
 
 | Platform | Reading list | Book club |
 | --- | --- | --- |
-| SwiftUI | <img src="site/reading-ios.png" width="260" alt="Writing prompt and two-line note in SwiftUI"> | <img src="assets/phase-4/club-ios.png" width="260" alt="SwiftUI discussion guide with both topics selected"> |
-| Compose | <img src="site/reading-android.png" width="260" alt="Writing prompt and two-line note in airplane mode"> | <img src="assets/phase-4/club-android.png" width="260" alt="Compose discussion guide with both topics selected"> |
+| SwiftUI | <img src="assets/phase-4/reading-ios.png" width="260" alt="Writing prompt and two-line note in SwiftUI"> | <img src="assets/phase-4/club-ios.png" width="260" alt="SwiftUI discussion guide with both topics selected"> |
+| Compose | <img src="assets/phase-4/reading-android.png" width="260" alt="Writing prompt and two-line note in airplane mode"> | <img src="assets/phase-4/club-android.png" width="260" alt="Compose discussion guide with both topics selected"> |
 
 Revyl iOS builds: Reading list `e9dd6d05-9a3b-4c39-acbc-937dffb55b2c`,
 Book club `2a59d7e9-d0cb-4184-a231-606eb1e0a7dc`. Android `assembleDebug`

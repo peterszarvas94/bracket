@@ -18,7 +18,7 @@ if [[ ${EXAMPLE:-} == plain ]]; then
     plutil -replace CFBundleIdentifier -string demo.club "$app/Info.plist"
 elif [[ ${EXAMPLE:-} == offline ]]; then
     sources=(examples/offline/Reading.swift)
-    cp examples/offline/reading.hxml "$app/"
+    cp -R examples/offline/{reading.hxml,covers} "$app/"
     plutil -replace CFBundleDisplayName -string Reading "$app/Info.plist"
     plutil -replace CFBundleIdentifier -string demo.reading "$app/Info.plist"
 else

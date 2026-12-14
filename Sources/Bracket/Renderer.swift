@@ -248,11 +248,12 @@ private struct Node: View {
                 }
                 .pickerStyle(.menu)
                 .buttonStyle(.borderless)
-            case "form", "view", "header", "item", "text", "screen", "body", "list":
+            case "form", "view", "header", "item", "text", "image", "screen", "body", "list":
                 if let action = node.press {
                     Button {
                         if action["action"] == "alert" { confirming = true } else { context.send(action) }
                     } label: { label(props, rule) }
+                    .disabled(node.tag == "image" && node["disabled"] == "true")
                     .confirmationDialog(action[alertNamespace, "title"], isPresented: $confirming, titleVisibility: .visible) {
                         ForEach(action.children.indices, id: \.self) { i in
                             let option = action.children[i]
@@ -320,7 +321,12 @@ private struct Node: View {
     }
 
     @ViewBuilder private func label(_ props: Properties, _ rule: [String: String]) -> some View {
-        if node.tag == "text" {
+        if node.tag == "image" {
+            HXMLImage(source: node["source"], style: rule)
+                .id(node["source"])
+                .accessibilityLabel(node.id)
+                .accessibilityHidden(node.press == nil)
+        } else if node.tag == "text" {
             let size = Double(rule["fontSize"] ?? "")
             Text(props.text)
                 .font(size.map { .system(size: CGFloat($0)) } ?? .body)

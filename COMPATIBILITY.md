@@ -14,6 +14,7 @@ No DTDs. The parser limits nesting to 128 elements.
 | --- | --- | --- | --- |
 | `doc`, `screen`, `body`, `header`, `view` | Stacks | Columns and rows | Renderer |
 | `text` | Text or button | Text or button | Renderer |
+| `image` | App bundle or data URI | App assets or data URI | Renderer |
 | `list`, `item` | Lazy vertical stack | Vertical column | Renderer |
 | `styles`, `style`, `style="a b"` | Named rules | Named rules | Renderer |
 | `form`, `text-field` | Single-line or multiline text field | Single-line or multiline outlined field | Renderer |
@@ -37,6 +38,15 @@ No DTDs. The parser limits nesting to 128 elements.
   (default column), numeric `padding`, `fontSize`, `fontWeight="bold"`, and
   `color`/`backgroundColor` in `#RRGGBB`. Text properties apply to text.
   Layout uses platform spacing, not a full flexbox engine.
+- `image` accepts `source="./covers/solaris.png"` or a standard base64
+  `data:image/png` or `data:image/jpeg` URI. Use `.png`, `.jpg` or `.jpeg`
+  for bundled files. Supply positive numeric `width` and `height` in a named
+  style (points or dp, up to 2048 each). `resizeMode` supports `cover`
+  (default), `contain` and `stretch`. Images support press actions and
+  `disabled="true"`. Give interactive images a descriptive `id`.
+- Use upright, static PNG or JPEG files up to 1 MiB and 2048 pixels per side.
+  Missing dimensions skip the image. An unavailable or unsupported source
+  leaves the specified space empty. The renderer never fetches image URLs.
 - Give each form a unique `id` and each field a unique `name` within that form.
   Fields can be direct children or inside `view`, `header`, `list` and `item`.
   Submission skips unnamed fields, nested forms and custom elements.
@@ -75,7 +85,7 @@ No DTDs. The parser limits nesting to 128 elements.
 - HTTP links resolve against the active page and must stay on the original
   origin. Redirects are disabled. Use HTTPS beyond local development.
 
-Images, web views, custom JavaScript, arbitrary style properties and other
+Remote image URLs, web views, custom JavaScript, arbitrary style properties and other
 Hyperview actions are outside this subset. Unknown elements are skipped with
 their children. Unsupported attributes have no default behavior.
 

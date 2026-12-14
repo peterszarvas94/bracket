@@ -3,6 +3,8 @@ package main
 import (
 	"slices"
 	"strconv"
+
+	"github.com/peterszarvas94/bracket/examples"
 )
 
 var topics = []string{"Story", "Characters"}
@@ -12,16 +14,16 @@ templ shelf(solaris bool) {
 		<screen id="shelf">
 			<styles>
 				<style id="title" fontSize="30" fontWeight="bold"></style>
+				<style id="row" flexDirection="row"></style>
+				<style id="cover" width="80" height="112" resizeMode="contain"></style>
 			</styles>
 			<body>
 				<header><text style="title">Book club</text></header>
 				<books:featured>
 					if solaris {
-						<text>Solaris</text>
-						<text>Stanisław Lem</text>
-					} else {
-						<text>Kindred</text>
-						<text>Octavia E. Butler</text>
+					@featuredBook("Solaris", "Stanisław Lem", examples.SolarisCover)
+				} else {
+					@featuredBook("Kindred", "Octavia E. Butler", examples.KindredCover)
 					}
 				</books:featured>
 				<controls:menu label="Choose a book">
@@ -48,6 +50,16 @@ templ shelf(solaris bool) {
 			</body>
 		</screen>
 	</doc>
+}
+
+templ featuredBook(title, author, cover string) {
+	<view style="row">
+		<image style="cover" source={ cover }></image>
+		<view>
+			<text>{ title }</text>
+			<text>{ author }</text>
+		</view>
+	</view>
 }
 
 templ preview(pick suggestion, submitted bool) {

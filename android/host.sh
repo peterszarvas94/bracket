@@ -11,7 +11,7 @@ case "${1:-}" in
         name=reading
         cp -R android/offline/src "$host/"
         mkdir -p "$host/src/main/assets"
-        cp examples/offline/reading.hxml "$host/src/main/assets/"
+        cp -R examples/offline/{reading.hxml,covers} "$host/src/main/assets/"
         ;;
     plain)
         name=club
