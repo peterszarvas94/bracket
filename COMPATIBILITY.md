@@ -20,8 +20,8 @@ No DTDs. The parser limits nesting to 128 elements.
 | `form`, `text-field` | Single-line or multiline text field | Single-line or multiline outlined field | Renderer |
 | `picker-field`, `picker-item` | Picker | Dropdown | Renderer |
 | `switch` | Toggle | Switch | Renderer |
-| `select-single`, `option` | Single-choice buttons | Radio buttons | Renderer |
-| `select-multiple`, `option` | Checkable buttons | Checkboxes | Renderer |
+| `select-single`, `option` | Segmented picker or toggles | Radio buttons | Renderer |
+| `select-multiple`, `option` | Toggles | Checkboxes | Renderer |
 | `behavior`, press attributes | Local action or host callback | Same | Renderer |
 | `show`, `hide`, `toggle` | Target visibility | Same | Renderer |
 | `set-value` | Text, picker, switch, single choice | Same | Renderer |

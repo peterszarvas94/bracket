@@ -349,42 +349,43 @@ private struct Node: View {
         }
     }
 
-    private func choices(_ rule: [String: String]) -> some View {
+    @ViewBuilder private func choices(_ rule: [String: String]) -> some View {
         let selection = context.drafts.selection(context.form, node)
         let selected = selection.wrappedValue
         let multiple = node.tag == "select-multiple"
-        let layout = rule["flexDirection"] == "row"
-            ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-        return layout {
-            ForEach(node.children.filter { $0.tag == "option" }) { option in
-                let value = option["value"]
-                let checked = selected.contains(value)
-                let props = context.registry.properties(option)
-                if props.visible && !context.drafts.isHidden(option) {
-                    Button {
-                        if checked {
-                            if multiple || node["allow-deselect"] == "true" {
-                                selection.wrappedValue = selected.filter { $0 != value }
-                            }
-                        } else {
-                            selection.wrappedValue = multiple ? selected + [value] : [value]
-                        }
-                    } label: {
-                        HStack {
-                            Image(systemName: multiple ? (checked ? "checkmark.square.fill" : "square")
-                                : (checked ? "largecircle.fill.circle" : "circle"))
-                                .foregroundStyle(.tint)
-                                .accessibilityHidden(true)
-                            VStack(alignment: .leading) { context.children(option) }
-                        }
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
+        let options = node.children.filter {
+            $0.tag == "option" && context.registry.properties($0).visible && !context.drafts.isHidden($0)
+        }
+        let horizontal = rule["flexDirection"] == "row"
+        if !multiple && node["allow-deselect"] != "true" && horizontal &&
+            options.allSatisfy({ $0.children.count == 1 && $0.child("text") != nil && !context.registry.properties($0).disabled }) {
+            Picker(node["name"], selection: Binding<String?>(get: { selection.wrappedValue.first },
+                set: { if let value = $0 { selection.wrappedValue = [value] } })) {
+                ForEach(options) { option in
+                    if let text = option.child("text") {
+                        Text(context.binding(text["bind"])?.wrappedValue ?? context.registry.properties(text).text)
+                            .tag(Optional(option["value"]))
                     }
-                    .buttonStyle(.plain)
-                    .disabled(props.disabled)
-                    .accessibilityAddTraits(checked ? .isSelected : [])
                 }
             }
+            .pickerStyle(.segmented)
+        } else {
+            let layout = horizontal ? AnyLayout(HStackLayout()) : AnyLayout(VStackLayout(alignment: .leading))
+            layout {
+                ForEach(options) { option in
+                    let value = option["value"]
+                    Toggle(isOn: Binding(get: { selection.wrappedValue.contains(value) }, set: { on in
+                        if on { selection.wrappedValue = multiple ? selected + [value] : [value] }
+                        else if multiple || node["allow-deselect"] == "true" {
+                            selection.wrappedValue = selected.filter { $0 != value }
+                        }
+                    })) {
+                        VStack(alignment: .leading) { context.children(option) }
+                    }
+                    .disabled(context.registry.properties(option).disabled)
+                }
+            }
+            .toggleStyle(.button)
         }
     }
 
