@@ -3,9 +3,9 @@ import Bracket
 import BracketRuntime
 import BracketDatastar
 
-private let origin = URL(string: "http://localhost:8792")!
+let origin = URL(string: "http://localhost:8792")!
 
-private final class StopRedirects: NSObject, URLSessionTaskDelegate {
+final class StopRedirects: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask,
                     willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
@@ -32,6 +32,7 @@ private final class StopRedirects: NSObject, URLSessionTaskDelegate {
         let registry = Registry()
         let plugin = Datastar()
         registry.installEditors(plugin.signals)
+        registry.installFiles { [weak self] in self?.writeHeaders ?? [:] }
         runtime = Runtime(
             origin: origin.appending(path: "groups"), registry: registry, plugin: plugin, configuration: configuration,
             headers: { [weak self] _, method in method == "GET" ? [:] : self?.writeHeaders ?? [:] }
