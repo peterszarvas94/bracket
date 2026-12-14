@@ -31,7 +31,7 @@ final class StopRedirects: NSObject, URLSessionTaskDelegate {
         denied = false
         let registry = Registry()
         let plugin = Datastar()
-        registry.installEditors(plugin.signals)
+        registry.installEditors(plugin)
         registry.installFiles { [weak self] in self?.writeHeaders ?? [:] }
         runtime = Runtime(
             origin: origin.appending(path: "groups"), registry: registry, plugin: plugin, configuration: configuration,
@@ -125,45 +125,64 @@ final class StopRedirects: NSObject, URLSessionTaskDelegate {
 
     var body: some Scene {
         WindowGroup {
-            NavigationStack {
-                VStack(spacing: 16) {
-                    if let runtime = account.runtime {
-                        RemoteScreen(runtime).id(ObjectIdentifier(runtime))
-                    } else if account.busy {
-                        ProgressView()
-                    } else {
-                        if !account.message.isEmpty { Text(account.message) }
-                        if account.denied {
-                            Text("Access denied.")
-                            Button("Bands") { account.openGroups() }
-                        } else if account.verifying {
-                            Text(account.email)
-                            SecureField("Email code", text: $account.code)
-                                .textContentType(.oneTimeCode).keyboardType(.numberPad)
-                            Button("Sign in") { Task { await account.perform(.verify) } }
-                                .bandcashPrimaryButton().disabled(account.code.count != 6)
-                            Button("Start over") { account.resetForm() }
-                        } else {
-                            TextField("Email", text: $account.email)
-                                .textContentType(.emailAddress).keyboardType(.emailAddress)
-                                .textInputAutocapitalization(.never).autocorrectionDisabled()
-                            Button("Send code") { Task { await account.perform(.sendCode) } }
-                                .bandcashPrimaryButton().disabled(account.email.isEmpty)
+            Group {
+                if let runtime = account.runtime {
+                    VStack {
+                        HStack {
+                            Text("Bandcash").font(.title.bold())
+                            Spacer()
+                            Button("Sign out") { Task { await account.perform(.signOut) } }
                         }
+                        .padding(.horizontal)
+                        RemoteScreen(runtime)
+                            .contentMargins(.horizontal, 16, for: .scrollContent)
+                            .id(ObjectIdentifier(runtime))
                     }
-                }
-                .padding()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .bandcashPage()
-                .textFieldStyle(.roundedBorder)
-                .navigationTitle("Bandcash")
-                .toolbar {
-                    if account.runtime != nil || account.denied {
-                        Button("Sign out") { Task { await account.perform(.signOut) } }
-                    }
+                    .bandcashPage()
+                } else {
+                    signIn
                 }
             }
             .tint(BandcashTheme.accent)
+        }
+    }
+
+    private var signIn: some View {
+        NavigationStack {
+            VStack(spacing: 16) {
+                if account.busy {
+                    ProgressView()
+                } else {
+                    if !account.message.isEmpty { Text(account.message) }
+                    if account.denied {
+                        Text("Access denied.")
+                        Button("Bands") { account.openGroups() }
+                    } else if account.verifying {
+                        Text(account.email)
+                        SecureField("Email code", text: $account.code)
+                            .textContentType(.oneTimeCode).keyboardType(.numberPad)
+                        Button("Sign in") { Task { await account.perform(.verify) } }
+                            .bandcashPrimaryButton().disabled(account.code.count != 6)
+                        Button("Start over") { account.resetForm() }
+                    } else {
+                        TextField("Email", text: $account.email)
+                            .textContentType(.emailAddress).keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        Button("Send code") { Task { await account.perform(.sendCode) } }
+                            .bandcashPrimaryButton().disabled(account.email.isEmpty)
+                    }
+                }
+            }
+            .padding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .bandcashPage()
+            .textFieldStyle(.roundedBorder)
+            .navigationTitle("Bandcash")
+            .toolbar {
+                if account.denied {
+                    Button("Sign out") { Task { await account.perform(.signOut) } }
+                }
+            }
         }
     }
 }

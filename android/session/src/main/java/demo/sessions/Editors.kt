@@ -7,12 +7,12 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import demo.fields.installDateField
-import dev.bracket.datastar.Signals
+import dev.bracket.datastar.Datastar
 import dev.bracket.renderer.Registry
 
 private const val FIELDS = "urn:example:fields"
 
-fun Registry.installEditors(signals: Signals) {
+fun Registry.installEditors(signals: Datastar) {
     element(FIELDS, "integer") { node ->
         // Start empty and store a number so ds:send preserves the JSON type.
         val path = node["signal"]

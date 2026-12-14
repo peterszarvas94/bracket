@@ -24,11 +24,12 @@ private func merge(_ delta: Object, into old: Object, missing: Bool) -> Object {
     return result
 }
 
-@Observable public final class Signals {
+/// The plugin owns only values explicitly addressed by ds:* attributes.
+@MainActor @Observable public final class Datastar: RuntimePlugin {
     private var values: Object = [:]
     public init() {}
 
-    public func patch(_ delta: [String: Any], onlyIfMissing: Bool = false) {
+    private func patch(_ delta: Object, onlyIfMissing: Bool = false) {
         values = merge(delta, into: values, missing: onlyIfMissing)
     }
 
@@ -51,7 +52,9 @@ private func merge(_ delta: Object, into old: Object, missing: Bool) -> Object {
         return result
     }
 
-    fileprivate func select(_ names: String) throws -> Data {
+    public func body(for action: Element) throws -> Data? {
+        let names = action[datastarNamespace, "send"]
+        guard !names.isEmpty else { return nil }
         var result: Object = [:]
         for name in names.split(separator: " ").map(String.init) {
             guard let keys = path(name) else { throw URLError(.badURL) }
@@ -60,15 +63,10 @@ private func merge(_ delta: Object, into old: Object, missing: Bool) -> Object {
         return try JSONSerialization.data(withJSONObject: result)
     }
 
-    fileprivate func clear() { values = [:] }
-}
-
-public final class Datastar: RuntimePlugin {
-    public let signals = Signals()
-    public init() {}
+    public func clear() { values = [:] }
 
     public func install(in registry: Registry) {
-        let state = signals
+        let state = self
         registry.attribute(datastarNamespace, "text") { ref, props in
             if let value = state[ref] { props.text = String(describing: value) }
         }
@@ -79,8 +77,6 @@ public final class Datastar: RuntimePlugin {
         }
     }
 
-    public func clear() { signals.clear() }
-
     private func apply(_ root: Element, reset: Bool) throws {
         let seed = root[datastarNamespace, "signals"]
         var delta: Object = [:]
@@ -89,8 +85,8 @@ public final class Datastar: RuntimePlugin {
             else { throw URLError(.cannotParseResponse) }
             delta = object
         }
-        if reset { signals.clear() }
-        signals.patch(delta)
+        if reset { clear() }
+        patch(delta)
         bind(root)
     }
 
@@ -106,13 +102,8 @@ public final class Datastar: RuntimePlugin {
 
     private func bind(_ fragment: Element) {
         let ref = fragment[datastarNamespace, "bind"]
-        if !ref.isEmpty { signals[ref] = fragment["value"] }
+        if !ref.isEmpty { self[ref] = fragment["value"] }
         for child in fragment.children { bind(child) }
-    }
-
-    public func body(for action: Element) throws -> Data? {
-        let names = action[datastarNamespace, "send"]
-        return names.isEmpty ? nil : try signals.select(names)
     }
 
     public func receive(event: String, data: [String]) throws -> Element? {
@@ -120,6 +111,7 @@ public final class Datastar: RuntimePlugin {
         var missing = false
         for row in data {
             let pair = row.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: false)
+            guard !pair[0].isEmpty else { throw URLError(.cannotParseResponse) }
             let value = pair.count == 2 ? String(pair[1]) : ""
             switch (event, pair[0]) {
             case ("datastar-patch-elements", "elements"), ("datastar-patch-signals", "signals"):
@@ -134,7 +126,7 @@ public final class Datastar: RuntimePlugin {
             guard let delta = try JSONSerialization.jsonObject(with: payload) as? Object else {
                 throw URLError(.cannotParseResponse)
             }
-            signals.patch(delta, onlyIfMissing: missing)
+            patch(delta, onlyIfMissing: missing)
             return nil
         }
         let node = try Document.parse(payload)

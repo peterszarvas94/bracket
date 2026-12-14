@@ -64,7 +64,6 @@ private fun App(runtime: Runtime) {
     val home = tabs.firstOrNull()
     val enabled = !runtime.loading && !runtime.saving
     BackHandler(enabled = home != null && !home.selected && drawerState.isClosed) { home?.let { runtime.follow(it) } }
-    BackHandler(enabled = runtime.canGoBack) { runtime.back() }
 
     ModalNavigationDrawer(
         drawerState = drawerState,
@@ -110,7 +109,7 @@ private fun App(runtime: Runtime) {
                                 selectedIconColor = MaterialTheme.colorScheme.primary,
                                 selectedTextColor = MaterialTheme.colorScheme.primary),
                             enabled = enabled,
-                            onClick = { if (!link.selected) runtime.selectTab(link) },
+                            onClick = { if (!link.selected) runtime.follow(link) },
                             icon = { Glyph(link.role) },
                             label = { Text(link.text, style = MaterialTheme.typography.labelSmall) }
                         )

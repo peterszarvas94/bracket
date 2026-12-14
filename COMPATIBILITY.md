@@ -14,14 +14,14 @@ No DTDs. The parser limits nesting to 128 elements.
 | `doc`, `screen`, `body`, `header`, `view` | Stacks | Columns and rows | Renderer |
 | `text` | Text or button | Text or button | Renderer |
 | `image` | App bundle or data URI | App assets or data URI | Renderer |
-| `list`, `item`, `items` | Lazy vertical stack | Vertical column | Renderer |
+| `list`, `item`, `items` | List or lazy stack | LazyColumn or column | Renderer |
 | `section-list`, `section-title` | Inline headings and keyed rows | Inline headings and keyed rows | Renderer |
 | `styles`, `style`, `style="a b"` | Named rules | Named rules | Renderer |
 | `form`, `text-field` | Single-line or multiline text field | Single-line or multiline outlined field | Renderer |
 | `picker-field`, `picker-item` | Picker | Dropdown | Renderer |
 | `switch` | Toggle | Switch | Renderer |
-| `select-single`, `option` | Single-choice buttons | Radio buttons | Renderer |
-| `select-multiple`, `option` | Checkable buttons | Checkboxes | Renderer |
+| `select-single`, `option` | Segmented picker or toggles | Radio buttons | Renderer |
+| `select-multiple`, `option` | Toggles | Checkboxes | Renderer |
 | `behavior`, press attributes | Local action or host callback | Same | Renderer |
 | `show`, `hide`, `toggle` | Target visibility | Same | Renderer |
 | `set-value` | Text, picker, switch, single choice | Same | Renderer |
@@ -40,11 +40,19 @@ No DTDs. The parser limits nesting to 128 elements.
   Without a key, rows use `id`, then position. A key does not replace an
   action target ID or a field name. Titles scroll with the rows. Sticky
   titles, independent scrolling and pagination are unsupported.
+- `RemoteScreen` uses one native scrolling list for plain lists directly
+  under an unstyled `body`. Headers and footers scroll with the rows.
+  Nested and styled groups keep their layout. For standalone `HXMLView`,
+  pass `scrollable: true` (Swift) or `scrollable = true` (Kotlin) instead
+  of wrapping the screen in another scroll view.
 - Put `styles` directly inside `screen`. Rules are matched by `id` and applied
   in reference order, last property wins. Supported: `flexDirection="row"`
   (default column), numeric `padding`, `fontSize`, `fontWeight="bold"`, and
   `color`/`backgroundColor` in `#RRGGBB`. Text properties apply to text.
   Layout uses platform spacing, not a full flexbox engine.
+- Prefer `fontRole="largeTitle"`, `title`, `headline` or `caption` for text.
+  Roles use SwiftUI text styles and Material typography, taking precedence
+  over a numeric `fontSize`.
 - `image` accepts `source="./covers/solaris.png"` or a standard base64
   `data:image/png` or `data:image/jpeg` URI. Use `.png`, `.jpg` or `.jpeg`
   for bundled files. Supply positive numeric `width` and `height` in a named
@@ -98,9 +106,10 @@ No DTDs. The parser limits nesting to 128 elements.
 - `push` opens `href="#id"` in the current document, sharing its drafts.
   With a same-origin URL it loads a new document and remembers the previous
   URL, including its query. `navigate` replaces the current entry.
-  `back` pops a local screen first, then fetches the previous URL.
-  `RemoteScreen` restores the scroll offset, limited by the new content.
-  History is in memory and holds no documents. `close()` clears it.
+  `RemoteScreen` uses SwiftUI’s `NavigationStack` or Navigation Compose.
+  System Back and `back` pop the top entry. Local screens share the
+  document. Returning to a remote entry starts a GET after the pop.
+  Scroll behavior is platform-specific. `close()` clears navigation state.
   Custom hosts can use `runtime.canGoBack` and `runtime.back()`.
 - `action="replace"` with `verb="post"` or `verb="put"` submits URL-encoded fields
   (`application/x-www-form-urlencoded`, not multipart)
@@ -149,10 +158,11 @@ Reference: https://hyperview.org/docs/reference_index
 Use `RemoteScreen` for the default UI, or `RuntimeNotice(runtime)` in a
 custom shell. `runtime.issue` exposes a `RuntimeIssue` without parsing text.
 
-- **Failed GET** (`.navigation` in Swift, `Navigation` in Kotlin). Keep the
-  screen, local stack, drafts and base URL. `retryNavigation()` retries
-  the failed destination, including after a `303`. It sends only a GET.
-  The history change commits once the new document loads.
+- **Failed GET** (`.navigation` in Swift, `Navigation` in Kotlin). A failed
+  push or replacement keeps the current screen, drafts and base URL.
+  Back takes effect immediately. If reloading the previous URL fails,
+  Retry belongs to that entry. `retryNavigation()` sends only a GET,
+  including after a `303`.
 - **Rejected write** (`.updateRejected`, `UpdateRejected`). Return `422` when
   the server rejected the input without saving. The runtime keeps the draft
   and shows a dismissible notice. It does not render the response body.
@@ -168,8 +178,9 @@ For a fresh document, return `303` instead. A missing or off-origin `Location`,
 other redirects and lost responses leave the write unconfirmed. The runtime
 never replays it.
 
-On iOS, attach `runtime.connect()` to `.task(id: runtime.revision)` in a
-custom shell. Navigation restarts that task. Android uses a `ViewModel`.
+On iOS, use `.bracketTasks(runtime)` on a view observing the runtime in a
+custom shell. It runs the document request and optional subscription as
+separate tasks. Android uses separate jobs in a `ViewModel`.
 Both reset drafts on successful navigation. Android uses a 10-second HTTP
 read timeout; iOS uses a 35-second request timeout.
 

@@ -3,6 +3,10 @@ package dev.bracket.renderer
 import android.util.Log
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -100,8 +104,7 @@ class Drafts {
                 val value = action.attributes["new-value"] ?: return
                 when {
                     node.tag == "select-single" && node["name"].isNotEmpty() -> select(form, node, listOf(value))
-                    registry.isField(node.tag) ->
-                        registry.properties(node).edit?.invoke(value) ?: edit(form, node, value)
+                    registry.isField(node.tag) -> binding(form, node, registry.properties(node)).edit(value)
                 }
             }
             "select-all" -> if (node.tag == "select-multiple") {
@@ -120,6 +123,9 @@ class Drafts {
         if (field["name"].isEmpty()) return
         edits[key(form, field)] = listOf(value)
     }
+
+    internal fun binding(form: Element?, node: Element, props: Properties) =
+        BoundValue(props.input ?: value(form, node), props.edit ?: { edit(form, node, it) })
 
     internal fun selection(form: Element?, field: Element): List<String> {
         val edited = edits[key(form, field)]
@@ -141,13 +147,22 @@ class Drafts {
                     for (value in selection(form, node)) add(name to value)
                 }
                 else -> {
-                    val input = registry.properties(node).input ?: value(form, node)
+                    val input = binding(form, node, registry.properties(node)).value
                     add(name to if (node.tag == "switch" && input != "on") "off" else input)
                 }
             }
         }
     }
 }
+
+private fun Element.rowKey(index: Int) = when {
+    tag == "item" && this["key"].isNotEmpty() -> "key:${this["key"]}"
+    this["id"].isNotEmpty() -> "id:${this["id"]}"
+    else -> "index:$index"
+}
+
+private val Element.plainContainer get() = attributes.keys.all { it == "id" } && press == null
+private val Element.plainList get() = (tag == "list" || tag == "section-list") && plainContainer
 
 class RenderContext internal constructor(
     val registry: Registry,
@@ -162,9 +177,7 @@ class RenderContext internal constructor(
     /** Resolve a field name in this form for custom elements and adapters. */
     fun binding(name: String): BoundValue? {
         val field = formFields[name] ?: return null
-        val props = registry.properties(field)
-        return BoundValue(props.input ?: drafts.value(form, field),
-            props.edit ?: { text -> drafts.edit(form, field, text) })
+        return drafts.binding(form, field, registry.properties(field))
     }
 
     fun attribute(node: Element, name: String): String =
@@ -196,12 +209,7 @@ class RenderContext internal constructor(
     @Composable fun Children(node: Element) {
         if (node.tag == "list" || node.tag == "section-list") {
             for ((i, row) in node.listRows().withIndex()) {
-                val identity = when {
-                    row.tag == "item" && row["key"].isNotEmpty() -> "key:${row["key"]}"
-                    row["id"].isNotEmpty() -> "id:${row["id"]}"
-                    else -> "index:$i"
-                }
-                key(identity) { Render(row) }
+                key(row.rowKey(i)) { Render(row) }
             }
             return
         }
@@ -231,9 +239,8 @@ class RenderContext internal constructor(
             custom(context, node)
             return
         }
-        val bound = if (node.tag == "text" || node["name"].isEmpty()) binding(node["bind"]) else null
-        val value = props.input ?: bound?.value ?: drafts.value(form, node)
-        val edit = props.edit ?: bound?.edit ?: { text: String -> drafts.edit(form, node, text) }
+        val alias = if (props.input == null && node["name"].isEmpty()) binding(node["bind"]) else null
+        val (value, edit) = alias ?: drafts.binding(form, node, props)
         val field = registry.fields[node.tag]
         if (field != null) {
             field(context, node, value, edit)
@@ -282,8 +289,16 @@ class RenderContext internal constructor(
                 "picker-field" -> Picker(node, value, edit, modifier, enabled)
                 "text" -> {
                     val label: @Composable () -> Unit = {
-                        Text(bound?.value ?: props.text, color = color(style["color"], Color.Unspecified),
-                            fontSize = style["fontSize"]?.toFloatOrNull()?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,
+                        Text(alias?.value ?: props.text, color = color(style["color"], Color.Unspecified),
+                            style = when (style["fontRole"]) {
+                                "largeTitle" -> MaterialTheme.typography.displaySmall
+                                "title" -> MaterialTheme.typography.headlineMedium
+                                "headline" -> MaterialTheme.typography.titleMedium
+                                "caption" -> MaterialTheme.typography.labelSmall
+                                else -> LocalTextStyle.current.let { base ->
+                                    style["fontSize"]?.toFloatOrNull()?.let { base.copy(fontSize = it.sp) } ?: base
+                                }
+                            },
                             fontWeight = if (style["fontWeight"] == "bold") FontWeight.Bold else null)
                     }
                     if (action != null) Button(onClick = ::press, modifier = modifier, enabled = enabled) { label() }
@@ -362,17 +377,24 @@ private fun color(hex: String?, fallback: Color): Color {
     root: Element,
     registry: Registry = remember { Registry() },
     drafts: Drafts = remember { Drafts() },
-    follow: (Element, Element?) -> Unit = { _, _ -> },
-) = HXMLView(root, true, registry, drafts, follow)
-
-@Composable fun HXMLView(
-    root: Element,
-    enabled: Boolean,
-    registry: Registry = remember { Registry() },
-    drafts: Drafts = remember { Drafts() },
+    enabled: Boolean = true,
+    scrollable: Boolean = false,
     follow: (Element, Element?) -> Unit = { _, _ -> },
 ) {
     val screen = if (root.tag == "doc") root.children.firstOrNull { it.tag == "screen" } ?: return else root
     val styles = screen.children.find { it.tag == "styles" }?.children.orEmpty().associateBy { it["id"] }
-    RenderContext(registry, drafts, null, screen, styles, follow, enabled).Render(screen)
+    val context = RenderContext(registry, drafts, null, screen, styles, follow, enabled)
+    val body = screen.children.firstOrNull { it.tag == "body" }
+    if (!scrollable) context.Render(screen)
+    else if (screen.plainContainer && body != null && body.plainContainer && body.children.any { it.plainList }) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            body.children.forEachIndexed { index, child ->
+                if (child.plainList) {
+                    itemsIndexed(child.listRows(), key = { i, row -> "$index:${row.rowKey(i)}" }) { _, row ->
+                        context.Render(row)
+                    }
+                } else item { context.Render(child) }
+            }
+        }
+    } else Column(Modifier.verticalScroll(rememberScrollState())) { context.Render(screen) }
 }

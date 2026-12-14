@@ -9,7 +9,7 @@ import BracketDatastar
 
     var body: some Scene {
         WindowGroup {
-            RemoteScreen(runtime).padding().buttonStyle(.bordered)
+            RemoteScreen(runtime).contentMargins(16, for: .scrollContent).buttonStyle(.bordered)
         }
     }
 }

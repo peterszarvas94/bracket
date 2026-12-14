@@ -2,7 +2,6 @@ package demo.club
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.lifecycle.viewmodel.initializer
@@ -41,7 +40,6 @@ class Club : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
-                BackHandler(runtime.canGoBack) { runtime.back() }
                 Surface(Modifier.fillMaxSize()) {
                     Box(Modifier.safeDrawingPadding().padding(20.dp)) { RemoteScreen(runtime) }
                 }

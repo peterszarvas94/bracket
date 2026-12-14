@@ -12,21 +12,15 @@ struct Bandcash: App {
             Group {
                 if let doc = runtime.document, let home = doc.children.first?.child("body") {
                     Pages(home: home)
-                } else if let error = runtime.error {
-                    ContentUnavailableView {
-                        Label(error, systemImage: "wifi.slash")
-                    } description: {
-                        Text("Check the demo server connection.")
-                    } actions: {
-                        Button("Retry") { runtime.retryNavigation() }
-                    }
+                } else if runtime.issue != nil {
+                    RuntimeNotice(runtime)
                 } else {
                     ProgressView()
                 }
             }
             .environmentObject(runtime)
             .tint(BandcashTheme.accent)
-            .task(id: runtime.revision) { await runtime.connect() }
+            .bracketTasks(runtime)
         }
     }
 }

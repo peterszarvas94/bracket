@@ -138,7 +138,7 @@ Save sends `{"draft":{"edition":2,"published":true,"title":"Dune"}}`. A Go handl
 | `ds:send` | Select space-separated paths for a JSON POST or PUT. |
 | `ds:stream` | Open an event stream from the URL on `doc`. |
 
-Use direct paths like `$draft.title`. Expressions, computed signals and scripts are unsupported. Custom views can keep the plugin instance and read or write `plugin.signals["$draft.title"]` (escape `$` in Kotlin). Swift Observation and Compose state track changes. Local screens share the store. A new document or `runtime.close()` clears it.
+Use direct paths like `$draft.title`. Custom views can read or write `plugin["$draft.title"]` (escape `$` in Kotlin). Swift Observation and Compose state track changes. Local screens share values until a new document loads or `runtime.close()` runs. Ordinary named fields need no plugin.
 
 ### Update a draft
 
@@ -204,7 +204,7 @@ return sse.PatchElementTempl(views.Select(r))
 
 Send current shared state on every connection and keep draft fields out of background updates. There is no replay. Send periodic comments to keep idle streams open. The Android stream read timeout and iOS request timeout are both 35 seconds.
 
-**Reconnecting** means the runtime will retry after two seconds. `runtime.reconnecting` stays observable even when another notice is visible. The host supplies headers on each connection. After a failed navigation iOS resubscribes to the displayed page. Android keeps the old stream until the new page loads.
+**Reconnecting** means the subscription will retry after two seconds. `runtime.reconnecting` stays observable even when another notice is visible. The host supplies headers on each connection. A failed forward request leaves the displayed document subscribed.
 
 Try [Live books](/plugins/live-books) or see the [Datastar event reference](https://data-star.dev/reference/sse_events).
 
@@ -338,4 +338,4 @@ For direct access to a field, `context.binding("day")` returns a SwiftUI binding
 - `Registry.field` connects a native control to a single string value.
 - `Registry.attribute` changes presentation or input bindings.
 - `Registry.behavior` handles an action by name.
-- `RuntimePlugin` handles document setup, events, request bodies and submission results. Pass one instance to `Runtime` alongside any registry extensions.
+- Use `RuntimePlugin` only for protocol work. Implement just the hooks you need. For example, a JSON encoder can implement `body` alone and return `nil` or `null` for ordinary forms.

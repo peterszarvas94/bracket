@@ -104,8 +104,7 @@ public final class Registry {
             case "select-single" where !node["name"].isEmpty:
                 selection(form, node).wrappedValue = [value]
             case _ where registry.isField(node.tag):
-                let input = registry.properties(node).input ?? binding(form, node)
-                input.wrappedValue = value
+                binding(form, node, registry: registry).wrappedValue = value
             default: break
             }
         case "select-all" where node.tag == "select-multiple":
@@ -116,7 +115,8 @@ public final class Registry {
         }
     }
 
-    public func binding(_ form: Element?, _ field: Element) -> Binding<String> {
+    public func binding(_ form: Element?, _ field: Element, registry: Registry? = nil) -> Binding<String> {
+        if let input = registry?.properties(field).input { return input }
         let key = form?["id"] ?? ""
         let name = field["name"]
         guard !name.isEmpty else { return .constant(field["value"]) }
@@ -146,7 +146,7 @@ public final class Registry {
                     result.append(URLQueryItem(name: node["name"], value: value))
                 }
             default:
-                let value = (registry.properties(node).input ?? binding(form, node)).wrappedValue
+                let value = binding(form, node, registry: registry).wrappedValue
                 result.append(URLQueryItem(name: node["name"], value: node.tag == "switch" && value != "on" ? "off" : value))
             }
         }
@@ -172,7 +172,7 @@ public struct RenderContext {
     public private(set) var form: Element?
     fileprivate let root: Element
     fileprivate let styles: [Element]
-    fileprivate var formFields: [String: Element] = [:]
+    fileprivate var formFields: [String: Binding<String>] = [:]
     fileprivate let follow: (Element, Element?) -> Void
     fileprivate var inSectionTitle = false
 
@@ -203,8 +203,7 @@ public struct RenderContext {
 
     /// The named control remains the only owner of the value.
     public func binding(_ name: String) -> Binding<String>? {
-        guard let field = formFields[name] else { return nil }
-        return registry.properties(field).input ?? drafts.binding(form, field)
+        formFields[name]
     }
 
     public func attribute(_ node: Element, _ name: String) -> String {
@@ -227,11 +226,12 @@ public struct RenderContext {
         var next = self
         if node.tag == "form" {
             next.form = node
-            var fields: [String: Element] = [:]
+            next.formFields = [:]
             registry.inputs(in: node) { field in
-                if registry.isField(field.tag) { fields[field["name"]] = field }
+                if registry.isField(field.tag) {
+                    next.formFields[field["name"]] = drafts.binding(node, field, registry: registry)
+                }
             }
-            next.formFields = fields
         }
         next.inSectionTitle = node.tag == "section-title"
         return next
@@ -244,19 +244,45 @@ public struct HXMLView: View {
     private let follow: (Element, Element?) -> Void
     @State private var localDrafts = Drafts()
     private let drafts: Drafts?
+    private let scrollable: Bool
 
     public init(_ root: Element, registry: Registry = Registry(), drafts: Drafts? = nil,
+                scrollable: Bool = false,
                 follow: @escaping (Element, Element?) -> Void = { _, _ in }) {
         node = root.tag == "doc" ? root.child("screen") ?? root : root
         self.registry = registry
         self.follow = follow
         self.drafts = drafts
+        self.scrollable = scrollable
     }
 
     public var body: some View {
-        Node(node: node, context: RenderContext(registry: registry, drafts: drafts ?? localDrafts, form: nil, root: node,
-            styles: node.child("styles")?.children ?? [], follow: follow))
+        let context = RenderContext(registry: registry, drafts: drafts ?? localDrafts, form: nil, root: node,
+            styles: node.child("styles")?.children ?? [], follow: follow)
+        if !scrollable {
+            Node(node: node, context: context)
+        } else if let body = node.child("body"), node.plainContainer, body.plainContainer,
+                  body.children.contains(where: \.plainList) {
+            List {
+                ForEach(body.children.indices, id: \.self) { i in
+                    let child = body.children[i]
+                    if child.plainList { context.children(child) }
+                    else { Node(node: child, context: context) }
+                }
+            }
+            .listStyle(.plain)
+            .buttonStyle(.borderless)
+        } else {
+            ScrollView { Node(node: node, context: context) }
+        }
     }
+}
+
+// Only flatten structural containers. Styled or interactive groups must
+// keep their own renderer and stay inside their parent's scroll view.
+private extension Element {
+    var plainContainer: Bool { attributes.keys.allSatisfy { $0 == "id" } && press == nil }
+    var plainList: Bool { (tag == "list" || tag == "section-list") && plainContainer }
 }
 
 private struct Node: View {
@@ -292,8 +318,8 @@ private struct Node: View {
     }
 
     @ViewBuilder private func content(_ props: Properties, _ rule: [String: String]) -> some View {
-        let alias = node["name"].isEmpty && node.tag != "text" ? context.binding(node["bind"]) : nil
-        let input = props.input ?? alias ?? context.drafts.binding(context.form, node)
+        let name = node["name"].isEmpty ? node["bind"] : node["name"]
+        let input = props.input ?? context.binding(name) ?? context.drafts.binding(context.form, node)
         if let custom = context.registry.custom(node, input, context) {
             custom
         } else {
@@ -349,42 +375,43 @@ private struct Node: View {
         }
     }
 
-    private func choices(_ rule: [String: String]) -> some View {
+    @ViewBuilder private func choices(_ rule: [String: String]) -> some View {
         let selection = context.drafts.selection(context.form, node)
         let selected = selection.wrappedValue
         let multiple = node.tag == "select-multiple"
-        let layout = rule["flexDirection"] == "row"
-            ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-        return layout {
-            ForEach(node.children.filter { $0.tag == "option" }) { option in
-                let value = option["value"]
-                let checked = selected.contains(value)
-                let props = context.registry.properties(option)
-                if props.visible && !context.drafts.isHidden(option) {
-                    Button {
-                        if checked {
-                            if multiple || node["allow-deselect"] == "true" {
-                                selection.wrappedValue = selected.filter { $0 != value }
-                            }
-                        } else {
-                            selection.wrappedValue = multiple ? selected + [value] : [value]
-                        }
-                    } label: {
-                        HStack {
-                            Image(systemName: multiple ? (checked ? "checkmark.square.fill" : "square")
-                                : (checked ? "largecircle.fill.circle" : "circle"))
-                                .foregroundStyle(.tint)
-                                .accessibilityHidden(true)
-                            VStack(alignment: .leading) { context.children(option) }
-                        }
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
+        let options = node.children.filter {
+            $0.tag == "option" && context.registry.properties($0).visible && !context.drafts.isHidden($0)
+        }
+        let horizontal = rule["flexDirection"] == "row"
+        if !multiple && node["allow-deselect"] != "true" && horizontal &&
+            options.allSatisfy({ $0.children.count == 1 && $0.child("text") != nil && !context.registry.properties($0).disabled }) {
+            Picker(node["name"], selection: Binding<String?>(get: { selection.wrappedValue.first },
+                set: { if let value = $0 { selection.wrappedValue = [value] } })) {
+                ForEach(options) { option in
+                    if let text = option.child("text") {
+                        Text(context.binding(text["bind"])?.wrappedValue ?? context.registry.properties(text).text)
+                            .tag(Optional(option["value"]))
                     }
-                    .buttonStyle(.plain)
-                    .disabled(props.disabled)
-                    .accessibilityAddTraits(checked ? .isSelected : [])
                 }
             }
+            .pickerStyle(.segmented)
+        } else {
+            let layout = horizontal ? AnyLayout(HStackLayout()) : AnyLayout(VStackLayout(alignment: .leading))
+            layout {
+                ForEach(options) { option in
+                    let value = option["value"]
+                    Toggle(isOn: Binding(get: { selection.wrappedValue.contains(value) }, set: { on in
+                        if on { selection.wrappedValue = multiple ? selected + [value] : [value] }
+                        else if multiple || node["allow-deselect"] == "true" {
+                            selection.wrappedValue = selected.filter { $0 != value }
+                        }
+                    })) {
+                        VStack(alignment: .leading) { context.children(option) }
+                    }
+                    .disabled(context.registry.properties(option).disabled)
+                }
+            }
+            .toggleStyle(.button)
         }
     }
 
@@ -396,8 +423,15 @@ private struct Node: View {
                 .accessibilityHidden(node.press == nil)
         } else if node.tag == "text" {
             let size = Double(rule["fontSize"] ?? "")
+            let role: Font? = switch rule["fontRole"] {
+            case "largeTitle": .largeTitle
+            case "title": .title
+            case "headline": .headline
+            case "caption": .caption
+            default: nil
+            }
             Text(context.binding(node["bind"])?.wrappedValue ?? props.text)
-                .font(size.map { .system(size: CGFloat($0)) } ?? .body)
+                .font(role ?? size.map { .system(size: CGFloat($0)) } ?? .body)
                 .fontWeight(rule["fontWeight"] == "bold" ? .bold : nil)
                 .foregroundColor(color(rule["color"]))
                 .accessibilityAddTraits(context.inSectionTitle && node.press == nil ? .isHeader : [])

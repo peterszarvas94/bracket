@@ -1,17 +1,14 @@
 import SwiftUI
 import Bracket
 
-private let hxml = "application/vnd.hyperview+xml"
-private let fragmentType = "application/vnd.hyperview_fragment+xml"
-
 public enum RuntimeIssue {
     case navigation, updateRejected, updateUnconfirmed, reconnecting
 
     public var message: String {
         switch self {
         case .navigation: return "Couldn’t load the screen."
-        case .updateRejected: return "Not saved. Check the form and try again."
-        case .updateUnconfirmed: return "Check whether your changes were saved before submitting again."
+        case .updateRejected: return "Not saved. Check the form."
+        case .updateUnconfirmed: return "Check if your changes were saved before trying again."
         case .reconnecting: return "Reconnecting…"
         }
     }
@@ -27,22 +24,27 @@ public enum RuntimeIssue {
 }
 
 public extension RuntimePlugin {
+    func install(in registry: Registry) {}
+    func begin(_ document: Element) throws -> String? { nil }
+    func receive(event: String, data: [String]) throws -> Element? { nil }
+    func body(for action: Element) throws -> Data? { nil }
+    func submitted(_ fragment: Element) throws {}
     func clear() {}
 }
 
-private final class NoRedirect: NSObject, URLSessionTaskDelegate {
-    func urlSession(_ session: URLSession, task: URLSessionTask,
-                    willPerformHTTPRedirection response: HTTPURLResponse,
-                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
-        completionHandler(nil)
-    }
-}
-
-// A return address never retains a protected document or a form.
-@MainActor private final class Visit {
+/// An entry in SwiftUI's path. Returning to a remote entry requires a fresh GET.
+private struct Visit: Hashable {
     let url: URL
-    var offset: CGFloat = 0
-    init(_ url: URL) { self.url = url }
+    let screenID: String?
+    let documentID: UUID
+    let id = UUID()
+
+    init(_ url: URL, documentID: UUID = UUID(), screenID: String? = nil) {
+        self.url = url
+        self.documentID = documentID
+        self.screenID = screenID
+    }
+
 }
 
 @MainActor public final class Runtime: ObservableObject {
@@ -50,7 +52,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     @Published public private(set) var revision = UUID()
     @Published public private(set) var saving = false
     @Published public private(set) var loading = true
-    @Published public private(set) var reconnecting = false
+    @Published public internal(set) var reconnecting = false
     @Published private var navigationFailed = false
     @Published private var updateIssue: RuntimeIssue?
     public var issue: RuntimeIssue? {
@@ -59,22 +61,22 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         return reconnecting ? .reconnecting : nil
     }
     public var error: String? { issue?.message }
-    @Published public private(set) var stack: [String] = []
     public let registry: Registry
     public private(set) var drafts = Drafts()
-    private let origin: URL
-    private var page: URL { visit.url }
-    @Published fileprivate var visit: Visit
-    private var history: [Visit] = []
-    private enum Move { case replace, push, back }
+    let origin: URL
+    var page: URL { visit.url }
+    @Published fileprivate var root: Visit
+    @Published private var path: [Visit] = []
+    private var visit: Visit { path.last ?? root }
+    private enum Move { case replace, push, refresh }
     private var move = Move.replace
     private var destination: URL
-    private var stream: URL?
-    private let plugin: RuntimePlugin?
-    private let session: URLSession
-    private let headers: (URL, String) -> [String: String]
-    private let onResponse: (HTTPURLResponse, URL?) -> Void
-    private var closed = false
+    @Published var stream: URL?
+    let plugin: RuntimePlugin?
+    let session: URLSession
+    let headers: (URL, String) -> [String: String]
+    let onResponse: (HTTPURLResponse, URL?) -> Void
+    private(set) var closed = false
 
     public init(origin: URL, registry: Registry = Registry(), plugin: RuntimePlugin? = nil,
                 configuration: URLSessionConfiguration = .default,
@@ -84,7 +86,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         self.headers = headers
         self.onResponse = onResponse
         self.origin = origin
-        self.visit = Visit(origin)
+        self.root = Visit(origin)
         self.destination = origin
         self.registry = registry
         self.plugin = plugin
@@ -101,10 +103,9 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         session.invalidateAndCancel()
         stream = nil
         document = nil
-        history.removeAll()
-        visit = Visit(origin)
+        path.removeAll()
+        root = Visit(origin)
         destination = origin
-        stack = []
         drafts = Drafts()
         plugin?.clear()
         saving = false
@@ -115,40 +116,13 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     }
 
     public var screen: Element? {
-        document?.children.first { $0.tag == "screen" && $0["id"] == stack.last } ?? document?.child("screen")
+        screen(for: visit)
     }
 
-    private func resolve(_ path: String, relativeTo base: URL? = nil) throws -> URL {
-        guard let url = URL(string: path, relativeTo: base ?? page)?.absoluteURL,
-              ["http", "https"].contains(url.scheme ?? ""), url.scheme == origin.scheme,
-              url.host == origin.host, url.port == origin.port, url.user == nil, url.password == nil
-        else { throw URLError(.badURL) }
-        return url
-    }
-
-    private func request(_ url: URL, method: String = "GET", accept: String = hxml) -> URLRequest {
-        var result = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 35)
-        result.httpMethod = method
-        for (key, value) in headers(url, method) { result.setValue(value, forHTTPHeaderField: key) }
-        result.setValue(accept, forHTTPHeaderField: "Accept")
-        return result
-    }
-
-    private enum HTTPFailure: Error {
-        case rejected, seeOther(URL)
-    }
-
-    private func check(_ response: URLResponse, _ type: String) throws {
-        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-        var redirect: URL?
-        if (300..<400).contains(http.statusCode), let location = http.value(forHTTPHeaderField: "Location"),
-           !location.isEmpty { redirect = try? resolve(location, relativeTo: http.url) }
-        onResponse(http, redirect)
-        guard !closed else { throw CancellationError() }
-        if http.statusCode == 422 { throw HTTPFailure.rejected }
-        if http.statusCode == 303, let redirect { throw HTTPFailure.seeOther(redirect) }
-        guard http.statusCode == 200, response.mimeType?.lowercased() == type
-        else { throw URLError(.badServerResponse) }
+    fileprivate func screen(for entry: Visit) -> Element? {
+        guard entry.documentID == visit.documentID else { return nil }
+        guard let id = entry.screenID else { return document?.child("screen") }
+        return document?.children.first { $0.tag == "screen" && $0["id"] == id }
     }
 
     public func navigate(_ link: Element? = nil) {
@@ -179,17 +153,43 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         updateIssue = nil
     }
 
-    public var canGoBack: Bool { !stack.isEmpty || !history.isEmpty }
+    public var canGoBack: Bool { !path.isEmpty }
+
+    fileprivate var navigationPath: Binding<[Visit]> {
+        Binding(get: { self.path }, set: { entries in
+            guard self.path.starts(with: entries) else { return }
+            self.pop(to: entries.count)
+        })
+    }
 
     public func back() {
-        guard !closed, !saving, !loading else { return }
-        if !stack.isEmpty {
-            stack.removeLast()
-        } else if let previous = history.last {
-            destination = previous.url
-            move = .back
-            startNavigation()
+        if canGoBack { pop(to: path.count - 1) }
+    }
+
+    private func pop(to depth: Int) {
+        guard !closed, depth < path.count else { return }
+        let current = visit.documentID
+        path.removeSubrange(depth...)
+        navigationFailed = false
+        updateIssue = nil
+        if visit.documentID == current && document != nil {
+            if loading {
+                loading = false
+                revision = UUID()
+            }
+            return
         }
+        // Back has already finished. Only the returned screen can need Retry.
+        if visit.documentID != current {
+            document = nil
+            drafts = Drafts()
+            stream = nil
+            reconnecting = false
+            plugin?.clear()
+        }
+        destination = page
+        move = .refresh
+        startNavigation()
     }
 
     public func follow(_ action: Element, form: Element? = nil) {
@@ -200,7 +200,9 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         case "push":
             let href = action["href"]
             if href.hasPrefix("#") {
-                if document?.body(action.destination) != nil { stack.append(action.destination) }
+                if document?.body(action.destination) != nil {
+                    path.append(Visit(page, documentID: visit.documentID, screenID: action.destination))
+                }
             } else if !href.isEmpty, let target = try? resolve(href) {
                 destination = target
                 move = .push
@@ -213,34 +215,28 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         }
     }
 
-    // Scope the connection to .task(id: runtime.revision) on the host view.
+    // One finite request. A subscription belongs to the displayed document.
     public func connect() async {
         guard !closed else { return }
         let current = revision
         if loading {
             let target = destination
             do {
-                let (data, response) = try await session.data(for: request(resolve(target.absoluteString)))
+                let doc = try await fetch(resolve(target.absoluteString))
                 guard !Task.isCancelled, current == revision else { return }
-                try check(response, hxml)
-                let doc = try Document.parse(data)
-                let screens = doc.children.filter { $0.tag == "screen" }
-                guard doc.tag == "doc", !screens.isEmpty, screens.allSatisfy({ $0.child("body") != nil }) else {
+                if case .refresh = move, let id = visit.screenID, doc.body(id) == nil {
                     throw URLError(.cannotParseResponse)
                 }
                 let live = try plugin?.begin(doc)
-                // Commit history only after the destination is usable. Retry
-                // keeps the pending move, including a failed Back request.
                 switch move {
-                case .push:
-                    history.append(visit)
-                    visit = Visit(target)
-                case .back: visit = history.removeLast()
-                case .replace: visit = Visit(target)
+                case .push: path.append(Visit(target))
+                case .refresh: break
+                case .replace:
+                    if path.isEmpty { root = Visit(target) }
+                    else { path[path.count - 1] = Visit(target) }
                 }
                 updateIssue = nil
                 drafts = Drafts()
-                stack = []
                 document = doc
                 reconnecting = false
                 stream = nil
@@ -254,50 +250,25 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
             }
             loading = false
         }
-        // A failed navigation or a reappearing host resumes the displayed
-        // document's stream without reinitializing its signals or drafts.
-        guard let live = stream else { return }
-        while !Task.isCancelled && current == revision {
-            do {
-                try await subscribe(live, current)
-            } catch {
-                guard !Task.isCancelled && current == revision else { return }
-                reconnecting = true
-            }
-            try? await Task.sleep(for: .seconds(2))
-        }
     }
 
-    private func subscribe(_ live: URL, _ current: UUID) async throws {
-        let (bytes, response) = try await session.bytes(for: request(live, accept: "text/event-stream, \(hxml)"))
-        guard !Task.isCancelled, current == revision else { return }
-        try check(response, "text/event-stream")
-        var event = ""
-        var data: [String] = []
-        var line = Data()
-        for try await byte in bytes {
-            if byte == 13 { continue }
-            if byte != 10 { line.append(byte); continue }
-            try Task.checkCancellation()
-            guard current == revision else { return }
-            let text = String(decoding: line, as: UTF8.self)
-            line.removeAll(keepingCapacity: true)
-            if text.hasPrefix("event:") { event = text.dropFirst(6).trimmingCharacters(in: .whitespaces) }
-            if text.hasPrefix("data:") { data.append(String(text.dropFirst(text.hasPrefix("data: ") ? 6 : 5))) }
-            if !text.isEmpty { continue }
-            if reconnecting { reconnecting = false }
-            if !data.isEmpty {
-                do {
-                    if let region = try plugin?.receive(event: event, data: data) {
-                        if document?.replace(region) == true { drafts.resetVisibility(in: region) }
-                        else { NSLog("Bracket: Missing patch target %@", region.id) }
-                    }
-                } catch { NSLog("Bracket: Skipping invalid %@ patch", event) }
-            }
-            event = ""
-            data.removeAll(keepingCapacity: true)
+    var liveDocument: UUID? { stream == nil ? nil : visit.documentID }
+
+    // Both paths validate first. Only the form's response owns its edits.
+    @discardableResult func apply(_ fragment: Element, submitted: Bool = false) throws -> Bool {
+        guard var next = document, next.replace(fragment) else {
+            NSLog("Bracket: Missing patch target %@", fragment.id)
+            return false
         }
-        throw URLError(.networkConnectionLost)
+        if submitted {
+            try plugin?.submitted(fragment)
+            drafts.clear(fragment["id"])
+        }
+        drafts.resetVisibility(in: fragment)
+        document = next
+        return submitted && fragment.children.contains {
+            $0.tag == "behavior" && $0["trigger"] == "load" && $0["action"] == "back"
+        }
     }
 
     @discardableResult
@@ -310,45 +281,38 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
               !saving, !loading else { return false }
         updateIssue = nil
         saving = true
+        let sender = visit
         defer { saving = false }
         do {
-            var write = try request(resolve(action["href"]), method: action["verb"].uppercased(), accept: fragmentType)
-            if let body = try plugin?.body(for: action) {
-                write.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                write.httpBody = body
-            } else {
-                write.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-                var fields = URLComponents()
-                fields.queryItems = items
-                write.httpBody = fields.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B").data(using: .utf8)
-            }
-            let (data, response) = try await session.data(for: write)
-            guard !closed else { return false }
-            try check(response, fragmentType)
-            let fragment = try Document.parse(data)
+            let fragment = try await fetch(resolve(action["href"]), method: action["verb"].uppercased(),
+                                           items: items, json: plugin?.body(for: action))
+            guard !closed, sender == visit else { return false }
             guard fragment["id"] == action["target"], !fragment["id"].isEmpty else {
                 throw URLError(.cannotParseResponse)
             }
-            // A filtered stream can remove the target before its write returns.
-            guard var next = document, next.replace(fragment) else { return false }
-            try plugin?.submitted(fragment)
-            document = next
-            drafts.clear(fragment["id"])
-            drafts.resetVisibility(in: fragment)
-            return fragment.children.contains {
-                $0.tag == "behavior" && $0["trigger"] == "load" && $0["action"] == "back"
-            }
+            return try apply(fragment, submitted: true)
         } catch HTTPFailure.rejected {
+            guard !closed, sender == visit else { return false }
             updateIssue = .updateRejected
             return false
         } catch HTTPFailure.seeOther(let target) {
+            guard !closed, sender == visit else { return false }
             // Only the GET can be retried if the next document fails.
             destination = target
-            move = history.last?.url == target ? .back : .replace
-            startNavigation()
+            let previous = path.dropLast().last ?? root
+            if canGoBack && previous.url == target {
+                pop(to: path.count - 1)
+                if !loading {
+                    move = .refresh
+                    startNavigation()
+                }
+            } else {
+                move = .replace
+                startNavigation()
+            }
             return false
         } catch {
-            if !closed { updateIssue = .updateUnconfirmed }
+            if !closed && sender == visit { updateIssue = .updateUnconfirmed }
             return false
         }
     }
@@ -359,15 +323,26 @@ public struct RuntimeNotice: View {
     public init(_ runtime: Runtime) { self.runtime = runtime }
     public var body: some View {
         if let issue = runtime.issue {
-            HStack {
-                Text(issue.message)
-                switch issue {
-                case .navigation: Button("Retry") { runtime.retryNavigation() }.disabled(runtime.saving)
-                case .updateRejected, .updateUnconfirmed: Button("Dismiss") { runtime.dismissUpdateNotice() }
-                case .reconnecting: ProgressView()
+            if case .navigation = issue, runtime.document == nil {
+                ContentUnavailableView {
+                    Label(issue.message, systemImage: "exclamationmark.triangle")
+                } description: {
+                    EmptyView()
+                } actions: {
+                    Button("Retry") { runtime.retryNavigation() }
+                        .disabled(runtime.saving)
                 }
+            } else {
+                HStack {
+                    Text(issue.message)
+                    switch issue {
+                    case .navigation: Button("Retry") { runtime.retryNavigation() }.disabled(runtime.saving)
+                    case .updateRejected, .updateUnconfirmed: Button("Dismiss") { runtime.dismissUpdateNotice() }
+                    case .reconnecting: ProgressView()
+                    }
+                }
+                .font(.subheadline)
             }
-            .font(.subheadline)
         }
     }
 }
@@ -376,38 +351,23 @@ public struct RemoteScreen: View {
     @ObservedObject private var runtime: Runtime
     public init(_ runtime: Runtime) { self.runtime = runtime }
     public var body: some View {
+        NavigationStack(path: runtime.navigationPath) {
+            page(runtime.root)
+                .navigationDestination(for: Visit.self) { page($0) }
+        }
+        .bracketTasks(runtime)
+    }
+
+    private func page(_ visit: Visit) -> some View {
         VStack {
             if runtime.loading || runtime.saving { ProgressView() }
             RuntimeNotice(runtime)
-            if let screen = runtime.screen {
-                let visit = runtime.visit
-                let restore = visit.offset
-                ScrollViewReader { reader in
-                    ScrollView {
-                        HXMLView(screen, registry: runtime.registry, drafts: runtime.drafts, follow: runtime.follow)
-                            .disabled(runtime.saving || runtime.loading)
-                            .id(ObjectIdentifier(visit))
-                            .background {
-                                GeometryReader { geometry in
-                                    Color.clear.onAppear {
-                                        guard restore > 0, let viewport = geometry.bounds(of: .scrollView) else { return }
-                                        // scrollTo aligns the same fractional point in
-                                        // the content and viewport, yielding y * travel.
-                                        let travel = geometry.size.height - viewport.height
-                                        guard travel > 0 else { return }
-                                        reader.scrollTo(ObjectIdentifier(visit),
-                                            anchor: UnitPoint(x: 0.5, y: min(restore / travel, 1)))
-                                    }
-                                }
-                            }
-                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView) } action: { frame in
-                                visit.offset = max(0, -frame.minY)
-                            }
-                    }
-                }
-                .id(ObjectIdentifier(visit))
+            if let screen = runtime.screen(for: visit) {
+                HXMLView(screen, registry: runtime.registry, drafts: runtime.drafts,
+                         scrollable: true, follow: runtime.follow)
+                    .disabled(runtime.saving || runtime.loading)
+                    .id(visit.id)
             }
         }
-        .task(id: runtime.revision) { await runtime.connect() }
     }
 }
