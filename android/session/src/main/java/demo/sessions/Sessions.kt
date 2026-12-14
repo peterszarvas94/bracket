@@ -58,7 +58,10 @@ class Account(app: Application) : AndroidViewModel(app) {
     fun openGroups() {
         denied = false
         val plugin = Datastar()
-        val registry = Registry().apply { installEditors(plugin.signals) }
+        val registry = Registry().apply {
+            installEditors(plugin.signals)
+            installFiles(cookies::writeHeaders)
+        }
         runtime = Runtime("$ORIGIN/groups", registry = registry, plugin = plugin,
             headers = { _, method -> if (method == "GET") emptyMap() else cookies.writeHeaders() },
             onResponse = { response ->

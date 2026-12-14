@@ -1,5 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application android:label="Sessions" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
+        <provider android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.statements"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/statements"/>
+        </provider>
         <activity android:name=".Sessions" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

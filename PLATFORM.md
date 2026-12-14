@@ -2,8 +2,8 @@
 
 ## Platform map
 
-**Phase 9 verified expense edits.** Both native apps returned to the same
-position in a filtered list after saving. Next: attachments and PDF sharing.
+**Phase 10 verified file transfers.** Both native apps attached files to
+events and shared a signed-in member’s statement through the system share sheet.
 See the [roadmap](#roadmap), [workflow inventory](#workflow-inventory)
 and [demo setup](#bandcash-demo).
 
@@ -23,7 +23,7 @@ explicit navigation instead of interpreting HTML or scripts on the device.
 ### Audit scope
 
 The original review compared Bracket `b42d1fc` and Bandcash `6884ac14`.
-Phases 7–9 update the session, payment and navigation rows with device results. The development server
+Phases 7–10 update the session, payment, navigation and file rows with device results. The development server
 used temporary HXML views and a seeded database. App and server rows assign responsibility;
 they do not imply that every integration exists or is required for launch.
 Platform APIs are options, not new dependencies. The inventory includes
@@ -74,11 +74,12 @@ results, corrected a rejected PUT and returned to the same row. The list
 reloaded from the server. A failed Back request kept the unsaved title
 until Retry fetched the saved detail.
 
-### Phase 10 · Attach and share files
+### Phase 10 · [Attach and share files](PHASE-10.md)
 
-**Next.** Attach a file to an event, download a private statement and share its PDF.
-Use platform pickers, previews and sharing. Verify cancellation, denied
-access and recovery from an interrupted transfer.
+**Verified.** The signed-in hosts register two HXML elements for native
+file selection, upload, PDF preview and sharing. Both recovered from a
+lost upload response with a GET, kept denied and incomplete statements
+out of the preview and shared only the downloaded file.
 
 ### How to extend Bracket
 
@@ -165,10 +166,10 @@ work that belongs in a native host or on the server.
 | Task | iOS | Android | Web | Responsibility | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Pick an attachment | fileImporter, PhotosPicker | OpenDocument, PickVisualMedia | File input | App | Register a picker action and handle cancellation, permissions and file access locally. |
-| Upload attachments | URLSession upload | Output stream | FormData multipart | Gap | HXML forms only send URL-encoded fields or JSON. Let a native uploader contribute a multipart body. |
+| Upload attachments | URLSession | Output stream | FormData multipart | App | The host posts a selected file and refreshes the event after a matching 303. |
 | Load avatars and logos | URLSession, ImageIO | HTTP stream, BitmapFactory | Image URL | App | Use a registered image view for protected URLs. Core handles bundled and inline images. |
-| Download a private export | URLSession download, fileExporter | CreateDocument, ContentResolver | Attachment response | App | Use the signed-in client and save the proposed filename. Do not parse a binary response as HXML. |
-| Preview a statement | Quick Look, PDFKit | PdfRenderer or ACTION_VIEW | PDF viewer | App | Preview the downloaded file locally. Keep document generation in Go. |
+| Download a private export | URLSession | HttpURLConnection | Attachment response | App | Use session cookies. Expect a PDF and reject redirects and incomplete transfers. |
+| Preview and share a statement | PDFKit, ShareLink | PdfRenderer, FileProvider | PDF viewer | App | Bandcash generates the PDF. Hand its contents to the system share sheet. |
 | Share a public link | ShareLink | Android Sharesheet | Web Share or clipboard | App | Share only the link or file intended for the recipient. |
 | Subscribe to a calendar | Browser or calendar app | Browser or calendar app | OAuth or iCalendar feed | Server | Keep feed grants and Google publishing in Bandcash. The host opens the chosen destination. |
 
