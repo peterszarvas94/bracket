@@ -22,7 +22,7 @@ app="ios/build/$name.app"
 mkdir -p "$app"
 cp "$bin/$name" "$app/"
 cp ios/Info.plist "$app/"
-if [[ $1 == offline ]]; then cp examples/offline/reading.hxml "$app/"; fi
+if [[ $1 == offline ]]; then cp -R examples/offline/{reading.hxml,covers} "$app/"; fi
 id=$(echo "$name" | tr '[:upper:]' '[:lower:]')
 plutil -replace CFBundleIdentifier -string "demo.$id" "$app/Info.plist"
 for key in CFBundleName CFBundleDisplayName CFBundleExecutable; do

@@ -23,6 +23,23 @@ Save this UTF-8 document as `hello.hxml`. The namespace identifies the elements 
 
 Follow the [SwiftUI](/docs/swiftui) or [Compose](/docs/compose) setup to render it. You can type in the field without a network connection. The draft lasts as long as the view’s draft store.
 
+### Add a cover
+
+Put `covers/solaris.png` in the iOS app bundle or Android `src/main/assets`, keeping the `covers` directory. Reference the file from the resource root with `./` and set both dimensions in a style.
+
+```xml
+<screen xmlns="https://hyperview.org/hyperview">
+  <styles>
+    <style id="cover" width="80" height="112" resizeMode="contain"/>
+  </styles>
+  <body>
+    <image source="./covers/solaris.png" style="cover"/>
+  </body>
+</screen>
+```
+
+For a small image that changes with the document, send a base64 data URI in `source`. [Book club](/examples/book-club) includes its cover in the HXML response.
+
 ### Choose the libraries you need
 
 | Capability | Swift product | Android module |

@@ -1,6 +1,6 @@
 ## Reading list
 
-Open the [bundled document](examples/offline/reading.hxml) in airplane mode. Type a note, choose **Finished** and turn on **Share at book club**. Tap **Writing prompt** twice. **Clear note** clears just the text.
+Open the [bundled document](examples/offline/reading.hxml) in airplane mode. Tap a cover to show its publication year. Type a note, choose **Finished** and turn on **Share at book club**. Tapping the cover again hides the year and keeps your edits.
 
 ### Android emulator
 
@@ -50,7 +50,7 @@ xcrun simctl install booted ios/build/Bandcash.app
 xcrun simctl launch booted demo.club
 ```
 
-Choose **Solaris**, open **Next meeting**, then try **Suggest a title**.
+Choose **Solaris**. The new cover arrives in the same response as the title and author. Open **Next meeting**, then try **Suggest a title**.
 
 1. Select **Audio**, tap **All** and turn on **Bring a copy**. Open the **Discussion guide**. Confirm a preview without a title. The server returns an error, closes the guide and keeps your choices.
 2. Enter **Dune**, tap **Preview** and cancel. Only confirmed previews appear in the server log.
