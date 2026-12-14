@@ -22,8 +22,8 @@ Its APK contained the original HXML and three byte-identical cover files.
 
 | Platform | Bundled images | Inline image |
 | --- | --- | --- |
-| SwiftUI | <img src="site/reading-ios.png" width="260" alt="Three covers and the publication year for Solaris"> | <img src="assets/phase-5/club-ios.png" width="260" alt="Solaris in the SwiftUI featured book card"> |
-| Compose | <img src="site/reading-android.png" width="260" alt="Bundled covers in airplane mode"> | <img src="assets/phase-5/club-android.png" width="260" alt="Solaris in the Compose featured book card"> |
+| SwiftUI | <img src="assets/phase-5/reading-ios.png" width="260" alt="Three covers and the publication year for Solaris"> | <img src="assets/phase-5/club-ios.png" width="260" alt="Solaris in the SwiftUI featured book card"> |
+| Compose | <img src="assets/phase-5/reading-android.png" width="260" alt="Bundled covers in airplane mode"> | <img src="assets/phase-5/club-android.png" width="260" alt="Solaris in the Compose featured book card"> |
 
 Revyl iOS builds: Reading list `99bf2e3d-6791-4d50-93ad-880f01f88b5d`,
 Book club `2dffc85d-3cf6-421f-ba49-cb3b33e084e3`. Android `assembleDebug`

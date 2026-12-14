@@ -2,6 +2,7 @@
   <screen id="shelf">
     <styles>
       <style id="title" fontSize="32" fontWeight="bold"/>
+      <style id="heading" fontSize="19" fontWeight="bold"/>
       <style id="author" fontSize="15" color="#777C86"/>
       <style id="book" padding="5" flexDirection="row"/>
       <style id="cover" width="50" height="70" resizeMode="contain"/>
@@ -9,8 +10,9 @@
     </styles>
     <body>
       <header><text style="title">Reading list</text></header>
-      <list>
-        <item key="1" style="book">
+      <section-list sticky-section-titles="false">
+        <section-title id="current"><text style="heading">This month</text></section-title>
+        <item key="winter" style="book">
           <image id="The-Left-Hand-of-Darkness" source="./covers/winter.png" style="cover"
                  action="toggle" target="winter-year"/>
           <view>
@@ -19,25 +21,28 @@
             <text id="winter-year" hide="true">Published in 1969</text>
           </view>
         </item>
-        <item key="2" style="book">
-          <image id="Solaris" source="./covers/solaris.png" style="cover"
-                 action="toggle" target="solaris-year"/>
-          <view>
-            <text>Solaris</text>
-            <text style="author">Stanisław Lem</text>
-            <text id="solaris-year" hide="true">Published in 1961</text>
-          </view>
-        </item>
-        <item key="3" style="book">
-          <image id="Kindred" source="./covers/kindred.png" style="cover"
-                 action="toggle" target="kindred-year"/>
-          <view>
-            <text>Kindred</text>
-            <text style="author">Octavia E. Butler</text>
-            <text id="kindred-year" hide="true">Published in 1979</text>
-          </view>
-        </item>
-      </list>
+        <items>
+          <section-title id="queue"><text style="heading">Up next</text></section-title>
+          <item key="solaris" style="book">
+            <image id="Solaris" source="./covers/solaris.png" style="cover"
+                   action="toggle" target="solaris-year"/>
+            <view>
+              <text>Solaris</text>
+              <text style="author">Stanisław Lem</text>
+              <text id="solaris-year" hide="true">Published in 1961</text>
+            </view>
+          </item>
+          <item key="kindred" style="book">
+            <image id="Kindred" source="./covers/kindred.png" style="cover"
+                   action="toggle" target="kindred-year"/>
+            <view>
+              <text>Kindred</text>
+              <text style="author">Octavia E. Butler</text>
+              <text id="kindred-year" hide="true">Published in 1979</text>
+            </view>
+          </item>
+        </items>
+      </section-list>
       <view style="row">
         <text action="toggle" target="prompt">Writing prompt</text>
         <text action="set-value" target="note" new-value="">Clear note</text>

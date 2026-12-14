@@ -52,9 +52,10 @@
         <li><a href="{{.Path}}" {{if eq .Path $.Path}}aria-current="page"{{end}}>{{.Title}}</a></li>
       {{end}}</ul>
     </nav>
-    <main class="prose">
+    <main class="prose{{if .Components}} prose--wide{{end}}">
       <h1 id="main" tabindex="-1">{{.Title}}</h1>
       {{.Content}}
+      {{with .Components}}{{template "components" .}}{{end}}
       <nav class="pager" aria-label="Related pages">
         {{with .Prev}}<a href="{{.Path}}"><span>Previous</span>{{.Title}}</a>{{end}}
         {{with .Next}}<a class="pager-next" href="{{.Path}}"><span>Next</span>{{.Title}}</a>{{end}}

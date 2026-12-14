@@ -22,6 +22,7 @@ type view struct {
 	Pages      []page
 	Prev, Next *page
 	Reading    string
+	Components []family
 }
 
 func read(path string) string {
@@ -64,9 +65,10 @@ func chapters(section, base, path string) []page {
 }
 
 func main() {
-	layout := template.Must(template.ParseFiles("site/layout.html"))
+	layout := template.Must(template.ParseFiles("site/layout.html", "site/components.html"))
 	pages := chapters("Guide", "/docs", "site/guide.md")
 	pages = append(pages, chapters("Reference", "/reference", "COMPATIBILITY.md")...)
+	pages = append(pages, page{Section: "Reference", Title: "Component matrix", Path: "/reference/components"})
 	pages = append(pages, chapters("Examples", "/examples", "site/examples.md")...)
 	mux := http.NewServeMux()
 	render := func(path string, data view) {
@@ -80,6 +82,9 @@ func main() {
 	render("/{$}", view{Reading: read("examples/offline/reading.hxml")})
 	for i, p := range pages {
 		data := view{page: p, Pages: pages}
+		if p.Path == "/reference/components" {
+			data.Components = components
+		}
 		if i > 0 {
 			data.Prev = &pages[i-1]
 		}
