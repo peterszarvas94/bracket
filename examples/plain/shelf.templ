@@ -45,7 +45,6 @@ templ shelf(solaris bool) {
 				<style id="row" flexDirection="row"></style>
 			</styles>
 			<body>
-				<text action="back">Back</text>
 				<text style="title">Suggest a title</text>
 				@preview(suggestion{day: time.Now().AddDate(0, 0, 7).Format(time.DateOnly), format: "Print", topics: []string{"Story"}}, false)
 			</body>
