@@ -3,33 +3,34 @@
   <screen id="home">
     <body>
       <header>
-        <text style="title">{{.Title}}</text>
+        <text style="title">{{.Band}}</text>
         <view style="drawer">
-          {{template "destination" .Breakdown}}
-          {{template "destination" .Create}}
-        </view>
-        <view style="menu">
-          {{range .Menu}}<text action="navigate" href="{{.Href}}" {{if .Selected}}style="selected"{{end}}>{{.Label}}</text>{{end}}
+          {{range .Pages}}{{template "destination" .}}{{end}}
         </view>
       </header>
-      {{template "metric" .Metric}}
+      <text style="heading">{{.Title}}</text>
+      {{template "summary" .Summary}}
+      <view style="tools">
+        <view style="filter"><text>Filters</text>{{template "options" .Filters}}</view>
+        <view style="sort"><text>Sort</text>{{template "options" .Sort}}</view>
+        <text style="summary">{{.Summary.Label}}</text>
+      </view>
       {{template "list" .List}}
       <view style="navigation">
-        {{range .Tabs}}<text action="navigate" href="{{.Href}}" style="{{.Icon}}{{if .Selected}} selected{{end}}">{{.Label}}</text>{{end}}
+        {{range .Pages}}{{if .Dock}}{{template "destination" .}}{{end}}{{end}}
       </view>
-      <text style="fab" action="push" href="#{{.Create.ID}}">{{.Create.Label}}</text>
+      <text style="fab" action="push" href="#create">{{.Form.Submit.Label}}</text>
     </body>
   </screen>
-  <screen id="{{.Breakdown.ID}}">
+  {{range .Pages}}{{if .Rows}}
+  <screen id="{{.ID}}">
     <body>
-      <header>
-        <text style="title">{{.Summary.Label}}</text>
-        <text action="back">Back</text>
-      </header>
-      {{template "summary" .Summary}}
+      <header><text style="title">{{.Label}}</text><text action="back">Back</text></header>
+      <view style="preview">{{template "facts" .Rows}}</view>
     </body>
   </screen>
-  <screen id="{{.Create.ID}}">
+  {{end}}{{end}}
+  <screen id="create">
     <body>
       <header>
         <text style="title">{{.Form.Submit.Label}}</text>
@@ -40,20 +41,18 @@
   </screen>
 </doc>{{end}}
 
-{{define "destination"}}<text action="push" href="#{{.ID}}" style="{{.Icon}}">{{.Label}}</text>{{end}}
+{{define "destination"}}<text action="push" href="#{{.ID}}" style="{{.Icon}}{{if eq .ID "home"}} selected{{end}}">{{.Label}}</text>{{end}}
 
-{{define "summary"}}<list xmlns="https://hyperview.org/hyperview" id="{{.ID}}">
-  {{range .Items}}
-  <item key="{{.ID}}">
-    <text style="headline">{{.Title}}</text>
-    <text style="trailing">{{.Value}}</text>
-  </item>
+{{define "options"}}{{range .}}<text action="navigate" href="{{.Href}}" {{if .Selected}}style="selected"{{end}}>{{.Label}}</text>{{end}}{{end}}
+
+{{define "facts"}}
+  {{range .}}
+  <view style="fact {{.Tone}}"><text>{{.Title}}</text><text>{{.Value}}</text></view>
   {{end}}
-</list>{{end}}
+{{end}}
 
-{{define "metric"}}<view xmlns="https://hyperview.org/hyperview" id="{{.ID}}" style="banner">
-  <text style="caption">{{.Label}}</text>
-  <text style="display">{{.Value}}</text>
+{{define "summary"}}<view xmlns="https://hyperview.org/hyperview" id="{{.ID}}" style="facts">
+  {{template "facts" .Items}}
 </view>{{end}}
 
 {{define "form"}}<form xmlns="https://hyperview.org/hyperview" id="{{.ID}}">
@@ -73,10 +72,7 @@
 </form>{{end}}
 
 {{define "list"}}<view xmlns="https://hyperview.org/hyperview" id="{{.ID}}">
-  <view style="row">
-    <text style="heading">{{.Label}}</text>
-    <text style="badge">{{len .Items}}</text>
-  </view>
+  <text style="count">{{len .Items}}</text>
   {{if .Items}}<list>
     {{range .Items}}{{template "item" .}}{{end}}
   </list>{{else}}<text style="muted">{{.Empty}}</text>{{end}}
@@ -85,9 +81,13 @@
 {{define "item"}}<item xmlns="https://hyperview.org/hyperview" xmlns:alert="https://hyperview.org/hyperview-alert"
       id="{{.ID}}" key="{{.ID}}" style="details">
   <text style="headline">{{.Title}}</text>
-  <text style="muted">{{.Detail}}</text>
+  <text style="reference">{{.Ref}}</text>
+  <text style="wallet">{{.Detail}}</text>
+  <text style="date">{{.Date}}</text>
   <text style="amount">{{.Value}}</text>
-  {{if .Status}}<text style="badge">{{.Status}}</text>{{end}}
+  <text style="status {{.Tone}}">{{.Status}}</text>
+  {{if .Progress}}<text style="progress">{{.Progress}}</text>{{end}}
+  {{if .PaidAt}}<text style="paid-at">{{.PaidAt}}</text>{{end}}
   {{range .Actions}}
   <view style="action">
     <text>{{.Label}}</text>

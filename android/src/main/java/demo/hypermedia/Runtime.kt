@@ -11,6 +11,7 @@ class Runtime : ViewModel() {
     private var path = ""
     private val stack = mutableStateListOf<String>()
     val canGoBack get() = stack.isNotEmpty()
+    val root get() = document?.children?.firstOrNull()
     val screen get() = document?.children?.let { screens ->
         screens.find { it["id"] == stack.lastOrNull() } ?: screens.first()
     }
@@ -32,6 +33,13 @@ class Runtime : ViewModel() {
 
     fun back() {
         if (canGoBack && !saving) stack.removeAt(stack.lastIndex)
+    }
+
+    // Dock destinations are peers: switching tabs doesn't pile up Back entries.
+    fun selectTab(link: Element) {
+        if (saving || loading) return
+        if (canGoBack) back()
+        follow(link)
     }
 
     fun load() = navigate(path)

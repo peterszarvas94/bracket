@@ -8,23 +8,24 @@ import (
 )
 
 type Screen struct {
-	Title, Stream     string
-	Tabs, Menu        []Link
-	Breakdown, Create Destination
-	Metric            Metric
-	Summary           List
-	Form              Form
-	List              List
+	Title, Band, Stream string
+	Pages               []Page
+	Filters, Sort       []Link
+	Summary             List
+	Form                Form
+	List                List
 }
 
 type Link struct {
-	Label, Icon, Href string
-	Selected          bool
+	Label, Href string
+	Selected    bool
 }
 
-type Destination struct{ ID, Label, Icon string }
-
-type Metric struct{ ID, Label, Value string }
+type Page struct {
+	ID, Label, Icon string
+	Dock            bool
+	Rows            []Item
+}
 
 type Form struct {
 	ID, Error string
@@ -53,10 +54,9 @@ type List struct {
 }
 
 type Item struct {
-	ID, Title, Detail, Value, Status string
-	Icon                             string
-	Percent                          int
-	Actions                          []Action
+	ID, Title, Detail, Value, Status  string
+	Ref, Date, PaidAt, Tone, Progress string
+	Actions                           []Action
 }
 
 //go:embed web.html

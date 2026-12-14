@@ -1,7 +1,7 @@
 // The same navigation lives in the desktop sidebar or the mobile drawer.
 const drawer = document.querySelector("#drawer")
 const navigation = document.querySelector("#navigation")
-const narrow = matchMedia("(width < 48rem)")
+const narrow = matchMedia("(width < 640px)")
 function placeNavigation() {
   drawer.close()
   const host = narrow.matches ? drawer : document.querySelector("aside")
@@ -14,19 +14,27 @@ if (!("commandForElement" in HTMLButtonElement.prototype)) {
   await import("./commands.js")
 }
 
-const sort = document.querySelector(".sort")
-document.addEventListener("click", event => {
-  if (!sort.contains(event.target)) sort.open = false
-  if (drawer.open && event.target.closest("#navigation [command='show-modal']")) drawer.close()
-})
-sort.addEventListener("keydown", event => {
-  if (event.key === "Escape") {
-    sort.open = false
-    sort.querySelector("summary").focus()
+const collapse = document.querySelector("#collapse")
+collapse.onclick = () => {
+  const rail = document.body.classList.toggle("rail")
+  collapse.setAttribute("aria-expanded", String(!rail))
+}
+const search = document.querySelector("#search")
+const input = search.querySelector("input")
+input.oninput = () => {
+  for (const link of search.querySelectorAll("nav > *")) {
+    link.hidden = !link.textContent.toLowerCase().includes(input.value.toLowerCase())
+  }
+}
+document.addEventListener("keydown", event => {
+  if ((event.ctrlKey || event.metaKey) && event.key === "k" && !document.querySelector(":modal")) {
+    event.preventDefault()
+    search.showModal()
   }
 })
-sort.addEventListener("focusout", event => {
-  if (!sort.contains(event.relatedTarget)) sort.open = false
+document.addEventListener("click", event => {
+  if (drawer.open && event.target.closest("#navigation [command='show-modal']")) drawer.close()
+  if (search.open && event.target.closest("#search nav button")) search.close()
 })
 
 // A list update can arrive while a detail sheet or its confirmation is open.
@@ -34,7 +42,7 @@ sort.addEventListener("focusout", event => {
 function swap(target, node) {
   const dialogs = [...target.querySelectorAll("dialog[open]")]
   const focus = target.contains(document.activeElement) ? document.activeElement : null
-  const row = focus?.closest("li")
+  const row = focus?.closest("tr")
   target.replaceWith(node)
   let scope = node
   for (const previous of dialogs) {
@@ -46,15 +54,16 @@ function swap(target, node) {
   }
   if (focus && !scope.matches("dialog")) {
     const next = document.getElementById(focus.id) ??
-      document.getElementById(row?.id)?.querySelector(".row") ?? node.querySelector("h1")
+      document.getElementById(row?.id)?.querySelector(".row") ?? document.querySelector("#title")
     next?.focus({ preventScroll: true })
   }
 }
 
 // Only consume same-origin fragments rendered by Go's escaping templates.
-const parser = new DOMParser()
+const parser = document.createElement("template")
 function replace(html) {
-  const node = parser.parseFromString(html, "text/html").body.firstElementChild
+  parser.innerHTML = html
+  const node = parser.content.firstElementChild
   if (node.dataset.region) {
     for (const target of document.querySelectorAll(`[data-region="${node.dataset.region}"]`)) {
       target.replaceWith(node.cloneNode(true))

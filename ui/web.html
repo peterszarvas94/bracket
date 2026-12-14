@@ -3,161 +3,155 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{.Title}}</title>
+  <title>{{.Title}} · {{.Band}} · Bandcash</title>
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/client.js"></script>
 </head>
 <body data-stream="{{.Stream}}">
-  {{template "symbols"}}
   <aside>
-    <nav aria-label="{{.Title}}" id="navigation">
+    <nav id="navigation" aria-label="Band">
       <header>
-        {{template "brand" .Title}}
-        <button class="mobile" commandfor="drawer" command="close" aria-label="Close menu" autofocus>{{template "icon" "close"}}</button>
+        <button command="show-modal" commandfor="band" class="switch">{{template "band" .Band}}{{template "icon" "down"}}</button>
+        <button id="collapse" class="flat" aria-label="Toggle sidebar" aria-expanded="true">{{template "icon" "panel"}}</button>
+        <button class="flat mobile" command="close" commandfor="drawer" aria-label="Close menu">{{template "icon" "close"}}</button>
       </header>
-      {{template "create" .Create}}
-      {{range .Tabs}}
-        <a href="{{.Href}}" {{if .Selected}}aria-current="page"{{end}}>{{template "icon" .Icon}}{{.Label}}</a>
-      {{end}}
-      <button class="breakdown" commandfor="{{.Breakdown.ID}}" command="show-modal">
-        {{template "icon" .Breakdown.Icon}}{{.Breakdown.Label}}{{template "icon" "next"}}
+      <button class="flat search" commandfor="search" command="show-modal" aria-label="Search">
+        {{template "icon" "search"}}<span>Search</span><kbd>Ctrl K</kbd>
       </button>
-      {{template "summary" .Summary}}
+      {{range .Pages}}{{template "destination" .}}{{end}}
+      <footer><span class="avatar">NK</span><span>Nora Kiss<small>Bandcash demo</small></span></footer>
     </nav>
   </aside>
-  <dialog id="drawer" aria-label="Navigation" closedby="any"></dialog>
+  <dialog id="drawer" aria-label="Menu" closedby="any"></dialog>
+  <header class="mobile top">
+    <button class="flat" commandfor="drawer" command="show-modal" aria-label="Open menu">{{template "icon" "menu"}}</button>
+    <b>{{template "band" .Band}}</b>
+    <button class="flat" commandfor="search" command="show-modal" aria-label="Search">{{template "icon" "search"}}</button>
+  </header>
   <main>
-    <header class="mobile">
-      <button commandfor="drawer" command="show-modal" aria-label="Open menu">{{template "icon" "menu"}}</button>
-      {{template "brand" .Title}}
-      {{template "create" .Create}}
+    <header>
+      <h1 id="title" tabindex="-1">{{.Title}}</h1>
+      <button class="primary add" commandfor="create" command="show-modal">{{template "icon" "add"}}{{.Form.Submit.Label}}</button>
     </header>
     <p id="connection" role="status" hidden></p>
-    {{template "metric" .Metric}}
-    <div class="ledger">
-      <details class="sort">
-        <summary aria-label="Sort expenses">{{template "icon" "sort"}}{{range .Menu}}{{if .Selected}}<span>{{.Label}}</span>{{end}}{{end}}{{template "icon" "down"}}</summary>
-        <nav aria-label="Sort expenses">
-          {{range .Menu}}
-          <a href="{{.Href}}" {{if .Selected}}aria-current="page"{{end}}>{{.Label}}{{if .Selected}}{{template "icon" "tick"}}{{end}}</a>
-          {{end}}
-        </nav>
-      </details>
-      {{template "list" .List}}
+    {{template "summary" .Summary}}
+    <div class="toolbar">
+      <button commandfor="filters" command="show-modal" {{if not (index .Filters 0).Selected}}class="active"{{end}}>{{template "icon" "filter"}}Filters</button>
+      <button commandfor="sort" command="show-modal" {{if not (index .Sort 0).Selected}}class="active"{{end}}>{{template "icon" "sort"}}Sort</button>
+      <button commandfor="totals" command="show-modal">{{template "icon" "summary"}}{{.Summary.Label}}</button>
     </div>
+    {{template "list" .List}}
   </main>
-  <dialog id="{{.Breakdown.ID}}" aria-labelledby="category-title" closedby="any">
-    <header><h2 id="category-title">{{.Breakdown.Label}}</h2>{{template "close" .Breakdown.ID}}</header>
+  <nav class="mobile dock" aria-label="Quick access">
+    {{range .Pages}}{{if .Dock}}{{template "destination" .}}{{end}}{{end}}
+  </nav>
+  {{range .Pages}}{{if .Rows}}
+    <dialog id="{{.ID}}" aria-label="{{.Label}}" closedby="any">
+      <header><h1>{{.Label}}</h1>{{template "close" .ID}}</header>
+      <dl>{{range .Rows}}<div><dt>{{.Title}}</dt><dd>{{.Value}}</dd></div>{{end}}</dl>
+    </dialog>
+  {{end}}{{end}}
+  <dialog id="search" aria-label="Search" closedby="any">
+    <header><h1>Search</h1>{{template "close" "search"}}</header>
+    <input autofocus type="search" placeholder="Find a page" aria-label="Find a page">
+    <nav>{{range .Pages}}{{template "destination" .}}{{end}}</nav>
+  </dialog>
+  <dialog id="filters" aria-label="Filters" closedby="any">
+    <header><h1>Filters</h1>{{template "close" "filters"}}</header>
+    {{template "options" .Filters}}
+  </dialog>
+  <dialog id="sort" aria-label="Sort" closedby="any">
+    <header><h1>Sort</h1>{{template "close" "sort"}}</header>
+    {{template "options" .Sort}}
+  </dialog>
+  <dialog id="totals" aria-label="{{.Summary.Label}}" closedby="any">
+    <header><h1>{{.Summary.Label}}</h1>{{template "close" "totals"}}</header>
     {{template "summary" .Summary}}
   </dialog>
-  <dialog id="{{.Create.ID}}" aria-labelledby="create-title" {{if .Form.Error}}open{{end}}>
-    <header><h2 id="create-title">{{.Create.Label}}</h2>{{template "close" .Create.ID}}</header>
+  <dialog id="create" aria-label="{{.Form.Submit.Label}}" {{if .Form.Error}}open{{end}}>
+    <header><h1>{{.Form.Submit.Label}}</h1>{{template "close" "create"}}</header>
     {{template "form" .Form}}
   </dialog>
 </body>
 </html>{{end}}
 
-{{define "brand"}}<span class="brand">{{template "icon" "sound"}}{{.}}</span>{{end}}
-{{define "create"}}<button class="primary" commandfor="{{.ID}}" command="show-modal" aria-label="{{.Label}}">
-  {{template "icon" .Icon}}<span>{{.Label}}</span>
-</button>{{end}}
-{{define "close"}}<button commandfor="{{.}}" command="close" aria-label="Close">{{template "icon" "close"}}</button>{{end}}
-
-{{define "metric"}}<div id="{{.ID}}" class="metric" role="status">
-  <span>{{.Label}}</span>
-  <strong>{{.Value}}</strong>
-  <div class="record" aria-hidden="true">{{template "icon" "sound"}}</div>
-</div>{{end}}
-
-{{define "summary"}}<ul data-region="{{.ID}}" class="categories" role="list">
-  {{range .Items}}
-    <li class="{{.Icon}}">
-      {{if .Icon}}{{template "icon" .Icon}}{{end}}
-      <span>{{.Title}}</span><b>{{.Value}}</b>
-      {{if .Icon}}<meter min="0" max="100" value="{{.Percent}}" aria-label="{{.Title}}">{{.Percent}}%</meter>{{end}}
-    </li>
-  {{end}}
-</ul>{{end}}
-
+{{define "icon"}}<svg aria-hidden="true" viewBox="0 0 24 24"><use href="/icons.svg#{{.}}"/></svg>{{end}}
+{{define "band"}}<span class="avatar">{{template "icon" "music"}}</span><span>{{.}}</span>{{end}}
+{{define "close"}}<button class="flat" commandfor="{{.}}" command="close" aria-label="Close">{{template "icon" "close"}}</button>{{end}}
+{{define "destination"}}
+  {{if eq .ID "home"}}<a class="flat" aria-current="page" href="/" title="{{.Label}}">{{template "icon" .Icon}}<span>{{.Label}}</span></a>
+  {{else}}<button class="flat" commandfor="{{.ID}}" command="show-modal" title="{{.Label}}">{{template "icon" .Icon}}<span>{{.Label}}</span></button>{{end}}
+{{end}}
+{{define "options"}}<nav>
+  {{range .}}<a class="flat" href="{{.Href}}" {{if .Selected}}aria-current="page"{{end}}>{{.Label}}{{if .Selected}}{{template "icon" "tick"}}{{end}}</a>{{end}}
+</nav>{{end}}
+{{define "summary"}}<dl data-region="{{.ID}}" class="facts">
+  {{range .Items}}<div class="{{.Tone}}"><dt>{{.Title}}</dt><dd>{{.Value}}</dd></div>{{end}}
+</dl>{{end}}
 {{define "form"}}<form id="{{.ID}}" method="post" action="{{.Submit.Href}}" {{if .Saved}}data-close{{end}}>
-  {{range $index, $field := .Fields}}
-    <div>
-      <label for="{{.Name}}">{{.Label}}</label>
+  {{range $i, $field := .Fields}}
+    <label>{{.Label}}
       {{if .Options}}
-        {{$value := .Value}}
-        <select id="{{.Name}}" name="{{.Name}}">
-          {{range .Options}}<option {{if eq . $value}}selected{{end}}>{{.}}</option>{{end}}
-        </select>
+        <select name="{{.Name}}">{{range .Options}}<option {{if eq . $field.Value}}selected{{end}}>{{.}}</option>{{end}}</select>
       {{else}}
-        <input id="{{.Name}}" name="{{.Name}}" value="{{.Value}}" {{if .Numeric}}inputmode="numeric"{{end}} {{if not $index}}autofocus{{end}}>
+        <input name="{{.Name}}" value="{{.Value}}" {{if .Numeric}}inputmode="numeric"{{end}} {{if not $i}}autofocus{{end}}>
       {{end}}
-    </div>
+    </label>
   {{end}}
   {{if .Error}}<p role="alert" tabindex="-1">{{.Error}}</p>{{end}}
   <button class="primary" type="submit">{{.Submit.Label}}</button>
 </form>{{end}}
 
-{{define "list"}}<section id="{{.ID}}" aria-labelledby="list-title">
-  <h1 id="list-title" tabindex="-1">{{.Label}} <small>{{len .Items}}</small></h1>
+{{define "list"}}<section id="{{.ID}}">
+  <small class="count">{{len .Items}} <span>{{if eq (len .Items) 1}}result{{else}}results{{end}}</span></small>
   {{if .Items}}
-  <ul role="list">
-    {{range .Items}}{{template "item" .}}{{end}}
-  </ul>
+  <div class="table" role="region" aria-labelledby="title" tabindex="0">
+    <table role="table">
+      <thead role="rowgroup"><tr role="row">
+        <th scope="col">Reference</th><th scope="col">Title</th><th scope="col">Wallet</th>
+        <th scope="col">Date</th><th scope="col" class="amount">Amount</th><th scope="col">Paid</th><th scope="col">Paid on</th>
+      </tr></thead>
+      <tbody role="rowgroup">{{range .Items}}{{template "item" .}}{{end}}</tbody>
+    </table>
+  </div>
   {{else}}<p class="empty">{{.Empty}}</p>{{end}}
 </section>{{end}}
-
-{{define "item"}}<li id="{{.ID}}" class="{{.Icon}}">
-  <button class="row" id="open-{{.ID}}" commandfor="details-{{.ID}}" command="show-modal">
-    {{template "icon" .Icon}}
-    <span>{{.Title}}<span class="muted">{{.Detail}}</span></span>
-    <b>{{.Value}}</b>
-  </button>
-  {{template "actions" .}}
-  <dialog id="details-{{.ID}}" aria-labelledby="title-{{.ID}}" closedby="any">
-    <header><h2 id="title-{{.ID}}">{{.Title}}</h2>{{template "close" (printf "details-%s" .ID)}}</header>
-    <p class="muted">{{.Detail}}</p>
-    <strong>{{.Value}}</strong>
-    {{template "actions" .}}
-  </dialog>
-  {{range .Actions}}
-    <dialog id="confirm-{{$.ID}}" aria-labelledby="prompt-{{$.ID}}" aria-describedby="message-{{$.ID}}">
-      <h2 id="prompt-{{$.ID}}">{{.Confirm.Title}}</h2>
-      <p id="message-{{$.ID}}">{{.Confirm.Message}}</p>
-      <form method="post" action="{{.Href}}">
-        <button type="button" commandfor="confirm-{{$.ID}}" command="close" autofocus>{{.Confirm.Cancel}}</button>
-        <button type="submit" class="primary">{{.Label}}</button>
-      </form>
+{{define "item"}}<tr id="{{.ID}}" role="row">
+  <td role="cell" class="ref">{{.Ref}}</td>
+  <th role="rowheader" scope="row" class="name">
+    <button class="flat row" commandfor="details-{{.ID}}" command="show-modal">{{.Title}}</button>
+  </th>
+  <td role="cell" class="wallet">{{.Detail}}</td>
+  <td role="cell" class="date">{{.Date}}</td>
+  <td role="cell" class="amount">{{.Value}}</td>
+  <td role="cell" class="state">
+    <button class="flat" commandfor="details-{{.ID}}" command="show-modal" aria-label="Quick view: {{.Title}}, {{.Status}}">
+      {{template "status" .}}{{template "icon" "next"}}
+    </button>
+    <dialog id="details-{{.ID}}" aria-label="{{.Title}}" closedby="any">
+      <header><h1>{{.Title}}</h1>{{template "close" (printf "details-%s" .ID)}}</header>
+      <small>{{.Ref}}</small>
+      <dl>
+        <div><dt>Date</dt><dd>{{.Date}}</dd></div>
+        <div><dt>Wallet</dt><dd>{{.Detail}}</dd></div>
+        <div><dt>Amount</dt><dd>{{.Value}}</dd></div>
+        {{if .Progress}}<div><dt>Paid</dt><dd>{{.Progress}}</dd></div>{{end}}
+        {{if .PaidAt}}<div><dt>Paid on</dt><dd>{{.PaidAt}}</dd></div>{{end}}
+        <div><dt>Payments</dt><dd>{{template "status" .}}</dd></div>
+      </dl>
+      {{range .Actions}}<button class="primary" commandfor="confirm-{{$.ID}}" command="show-modal">{{.Label}}</button>{{end}}
     </dialog>
-  {{end}}
-</li>{{end}}
-
-{{define "actions"}}
-  {{if .Status}}<span class="status">{{template "icon" "tick"}}{{.Status}}</span>{{end}}
-  {{range .Actions}}
-    <button class="pay" commandfor="confirm-{{$.ID}}" command="show-modal" aria-label="{{.Label}} {{$.Title}}">{{.Label}}</button>
-  {{end}}
-{{end}}
-
-{{define "icon"}}<svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-{{.}}"/></svg>{{end}}
-{{define "symbols"}}<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <defs>
-    <path id="icon-sound" d="M3 10v4m4.5-9v14M12 2v20m4.5-15v10M21 9v6"/>
-    <path id="icon-add" d="M12 5v14M5 12h14"/>
-    <path id="icon-list" d="M4 5h.2M4 12h.2M4 19h.2M9 5h11M9 12h11M9 19h11"/>
-    <g id="icon-clock"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g>
-    <g id="icon-check"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></g>
-    <path id="icon-tick" d="m5 12 5 5L20 7"/>
-    <path id="icon-chart" d="M11 3a9 9 0 1 0 10 10H11Zm4 0v6h6a8 8 0 0 0-6-6Z"/>
-    <path id="icon-menu" d="M3 5h18M3 12h18M3 19h18"/>
-    <path id="icon-close" d="m6 6 12 12M6 18 18 6"/>
-    <path id="icon-sort" d="M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4"/>
-    <path id="icon-down" d="m6 9 6 6 6-6"/>
-    <path id="icon-next" d="m9 6 6 6-6 6"/>
-    <path id="icon-Lodging" d="M2 5v15m0-4h20v4M2 12h20v4M5 12V8h4v4m3 0V7h7q3 0 3 3v2"/>
-    <g id="icon-Equipment"><rect x="5" y="2" width="14" height="20" rx="2"/><circle cx="12" cy="14" r="4"/><path d="M12 6h.1"/></g>
-    <path id="icon-Food" d="M4 3v6q0 3 3 3t3-3V3M7 3v18M19 3q-5 3-5 11h5m0-11v18"/>
-    <path id="icon-Studio" d="M9 15V5l11-2v12M9 17a3.5 3 0 1 1-7 0 3.5 3 0 0 1 7 0Zm11-2a3.5 3 0 1 1-7 0 3.5 3 0 0 1 7 0ZM9 9l11-2"/>
-    <g id="icon-Travel"><rect x="2" y="6" width="20" height="14" rx="3"/><path d="M8 6V3h8v3M7 6v14M17 6v14"/></g>
-    <path id="icon-Other" d="M3 4v8l9 9 9-9-9-9H4ZM8 8h.1"/>
-  </defs>
-</svg>{{end}}
+    {{range .Actions}}
+      <dialog id="confirm-{{$.ID}}" aria-label="{{.Confirm.Title}}">
+        <h1>{{.Confirm.Title}}</h1>
+        <p>{{.Confirm.Message}}</p>
+        <form method="post" action="{{.Href}}">
+          <button type="button" commandfor="confirm-{{$.ID}}" command="close" autofocus>{{.Confirm.Cancel}}</button>
+          <button type="submit" class="primary">{{.Label}}</button>
+        </form>
+      </dialog>
+    {{end}}
+  </td>
+  <td role="cell" class="paid-at">{{if .PaidAt}}{{.PaidAt}}{{else}}—{{end}}</td>
+</tr>{{end}}
+{{define "status"}}<span class="status {{.Tone}}">{{template "icon" .Tone}}{{.Status}}</span>{{end}}

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <path id="dashboard" d="M3 3h7v10H3zM14 3h7v6h-7zM3 17h7v4H3zM14 13h7v8h-7z"/>
+  <path id="calendar" d="M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M8 14h.1M12 14h.1M16 14h.1M8 18h.1M12 18h.1"/>
+  <path id="wallet" d="M20 8H5a2 2 0 0 1 0-4h13v4M3 6v12q0 2 2 2h15V8m0 4h-5v4h5"/>
+  <path id="payouts" d="M3 12v8M3 13h6l4 3H8m5 0 6-3q3-1 2 2l-8 6-10-2M10 6a4 4 0 1 0 8 0 4 4 0 1 0-8 0"/>
+  <path id="members" d="M5 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0M2 21v-2q0-4 4-4h6q4 0 4 4v2M17 3q6 4 0 8m2 4q3 1 3 6"/>
+  <path id="coins" d="M2 8a6 6 0 1 0 12 0 6 6 0 1 0-12 0M8 6v4M11 17a6 6 0 1 0 6-7m0 4v4"/>
+  <path id="music" d="M9 17V5l11-2v12M9 17a3.5 3 0 1 1-7 0 3.5 3 0 0 1 7 0Zm11-2a3.5 3 0 1 1-7 0 3.5 3 0 0 1 7 0ZM9 9l11-2"/>
+  <path id="back" d="M20 12H4m8-8-8 8 8 8"/>
+  <path id="menu" d="M3 6h18M3 12h18M3 18h18"/>
+  <path id="search" d="M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0M15 15l6 6"/>
+  <path id="add" d="M12 4v16M4 12h16"/>
+  <path id="close" d="M6 6l12 12M6 18 18 6"/>
+  <path id="filter" d="M3 4h18l-7 8v7l-4 2v-9z"/>
+  <path id="sort" d="M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4"/>
+  <path id="summary" d="M20 6V3H4l9 9-9 9h16v-3"/>
+  <path id="tick" d="M5 12l5 5L20 7"/>
+  <path id="paid" d="M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M8 12l3 3 5-6"/>
+  <path id="partial" d="M12 3a9 9 0 0 1 0 18M12 3a9 9 0 0 0 0 18M12 3v18"/>
+  <path id="pending" d="M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0"/>
+  <path id="next" d="M9 6l6 6-6 6"/>
+  <path id="down" d="M6 9l6 6 6-6"/>
+  <path id="panel" d="M3 4h18v16H3zM9 4v16"/>
+</svg>

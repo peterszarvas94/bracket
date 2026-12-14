@@ -1,98 +1,73 @@
-# Hypermedia demo: Tour fund
+# Bandcash Expenses · hypermedia demo
 
-One Go screen, rendered as HTML in a browser and as a subset of Hyperview XML
-(HXML) in native Jetpack Compose. Both clients connect directly to Go.
-The server uses the Go standard library. The browser uses built-in APIs.
-Android declares only Compose Activity and Material 3 alongside Kotlin. The
-HXML parser, renderer and live updates are implemented here.
+One Go application, two renderers. The browser receives HTML. Android receives
+a subset of Hyperview XML (HXML) and renders it with Jetpack Compose and
+Material 3. Both connect directly to Go.
+
+Android uses the system typeface, Material 3 components and the phone's
+light or dark theme. On Android 12 and newer, the palette comes from
+Material You. The browser uses Bandcash's typography and colors.
+
+Expenses is interactive. The other sidebar and dock destinations open small
+read-only previews. All data is fictional, anonymous and shared in memory.
+Restarting the server resets it. Recording a payment only changes the demo.
 
 ## Run
 
-Use Go 1.26+ and Make. From the project root:
+With Go 1.26+ and Make, run `make run` at the project root. The server listens
+on all interfaces on port 8787. On the tailnet, open http://asimov:8787/.
+
+With one Android emulator running, use `make install` in another terminal.
+This uses mise with Java 21, Gradle 8.13.0 and android-sdk 22.0 (Android
+platform 36 and build tools installed). The emulator connects through
+`10.0.2.2:8787`. To build for a phone connected to the tailnet:
 
 ```sh
-make run
+mise x java@21 gradle@8.13.0 android-sdk@22.0 -- gradle -p android assembleDebug -Porigin=http://asimov:8787/
 ```
 
-Open http://asimov:8787/ on the tailnet. The server listens on port 8787 on
-all interfaces. This is a shared, anonymous, in-memory demo. Restart to reset.
+Install `android/build/outputs/apk/debug/HypermediaDemo-debug.apk`.
+Only the debug build allows HTTP.
 
-With one Android emulator running, in another terminal:
+## Try it
 
-```sh
-make install
-```
+1. Choose **Filters**, then **Outstanding**. Open **Van hire** to see a
+   partly paid expense. **Record payment** offers the remaining balance.
+2. Leave **Summary** open on the other client. Confirm the payment and watch
+   the totals change. The expense leaves the outstanding list.
+3. Use **Add expense**, choose a wallet and submit `0`. Correct the amount
+   and submit again. Only the submitting client gets validation feedback.
+4. Open **Events** from the phone dock, then go back. Use the menu for the
+   full list of pages, or search for a page by name.
 
-This uses mise with Java 21, Gradle 8.13.0 and android-sdk 22.0 (Android platform
-36 and build tools installed). With a regular SDK and Gradle installation,
-use `gradle -p android assembleDebug` and install the debug APK from
-`android/build/outputs/apk/debug/`. The emulator reaches the host through
-`10.0.2.2:8787`; override the root URL using `-Porigin=http://asimov:8787/`
-when building for a tailnet-connected phone. Only the debug build allows HTTP.
+## Rendering contract
 
-## See it work
-
-1. Tap **Add expense** on Android, select a category and submit `0` as the amount.
-2. Add an expense on the web. Both totals and lists change. The Android draft
-   and validation message stay in place.
-3. Correct the amount on Android and submit. The web list updates without a reload.
-4. Open an expense on either client. Select **Pay** and confirm.
-   Go marks the expense paid in memory. No real money moves.
-5. Switch between **All**, **Unpaid** and **Paid**. Change the sort order
-   from the web list or Android overflow menu. Both follow links supplied by Go.
-6. Open **Spending by category** in the desktop sidebar or the drawer on
-   smaller screens. Add an expense on the other client. The open breakdown
-   and sidebar update live. Category totals cover the whole fund.
-
-Inspect the initial native document and its live stream:
+`main.go` chooses the representation from `Accept`. Go supplies the rows,
+totals, available actions, confirmation text, filter and sort links, form
+fields and validation. `pages.go` defines shared navigation and preview data.
+`ui/screen.go` is the presentation model for `ui/web.html` and `ui/native.hxml`.
 
 ```sh
 curl -H 'Accept: application/vnd.hyperview+xml' http://asimov:8787/
 curl -N -H 'Accept: text/event-stream, application/vnd.hyperview+xml' http://asimov:8787/live
 ```
 
-Omit the XML media type for the web versions.
+Omit the XML media type for HTML. POST actions return an item or form fragment.
+The live stream sends the current `entries` and `summary` on connection and
+after each write. `ui/client.js` replaces matching regions in the browser.
+Android's `Document.kt`, `Runtime.kt` and `Http.kt` do the same for HXML,
+keeping drafts and navigation local. A `live:href` attribute in `urn:demo:live`
+advertises the stream. This extension and compiled style roles are specific
+to this renderer. HXML reference: https://hyperview.org/docs/reference_index
 
-## Follow a request
+Icons are renderer-owned. A role such as `calendar` maps to an outline in
+`ui/icons.svg` on the web and a Material Symbol via `Glyph.kt` on Android.
+A future SwiftUI client can map those roles to SF Symbols.
 
-| Layer | Where to look |
-| --- | --- |
-| Application | `main.go`: `screen` calculates the unpaid total, `item` supplies available actions, `submit` validates inputs, `pay` checks and updates the ledger under a lock. |
-| Representations | `ui/screen.go`: presentation types shared by `ui/web.html` and `ui/native.hxml`. `Accept` selects the representation. |
-| Browser | `ui/web.html` renders the same destinations, filters, sorts, fields and confirmations as HXML. `ui/client.js` places navigation in the sidebar or drawer and applies form and `EventSource` responses. |
-| Native document | `android/src/main/java/demo/hypermedia/Document.kt`: use Android's XML pull parser and replace a subtree by ID. |
-| Native runtime | `Runtime.kt`: hold the latest document and draft edits in Compose state. `Http.kt` uses `HttpURLConnection` for requests and live events. |
-| Native rendering | `MainActivity.kt` maps the screen, app bar, drawer and navigation to Material 3. `Controls.kt` renders content, fields, sheets and alerts. `Glyph.kt` draws the icons. Android supplies the light/dark theme and dynamic colors on Android 12+. |
+## Assets
 
-For example, the server can offer this alert option:
-
-```xml
-<alert:option alert:label="Pay" href="/expenses/2/pay"
-              verb="post" action="replace" target="entry-2"/>
-```
-
-`Runtime.follow` sends the POST, including any enclosing form's named fields
-as URL-encoded values. Go replies with `application/vnd.hyperview_fragment+xml`.
-The returned `item` replaces `entry-2`. For an add, the returned `form`
-contains either the original values and an error, or blank inputs and a
-load behavior that takes the user back to the list.
-
-`GET /live` immediately streams `total`, `entries` and `summary` on both clients,
-then sends fresh versions after each write. Each SSE message holds one
-rendered HTML or HXML element. The web uses `data-region` for the two copies
-of `summary`, and IDs for single targets. The stream never carries private
-form feedback. A new connection gets the latest snapshot.
-
-## HXML scope
-
-The vocabulary follows https://hyperview.org/docs/reference_index. This client
-handles `doc`, `screen`, `body`, `header`, `view`, `form`, `text-field`,
-`picker-field`, `picker-item`, `list`, `item`, plain `text`, and a subset of
-`behavior` and `alert:option`. It supports GET navigation, pushing embedded
-screens, back and POST/replace. Style names select compiled Compose controls.
-`live:href` in `urn:demo:live` is a demo extension
-that advertises the SSE endpoint. The React Native client would need support
-for this extension and its own style definitions to reproduce the experience.
-
-To try a server-only change, change the label in `expense.item`, restart Go
-and reconnect. The APK only needs rebuilding for new native capabilities.
+- Inter from the Bandcash UI, converted to TrueType for the browser:
+  `Inter-LICENSE.txt` (SIL Open Font License).
+- Google Material Symbols Outlined, 24dp Android vectors, with Compose
+  handling tint: `Material-Symbols-LICENSE.txt` (Apache 2.0).
+  Source: https://fonts.google.com/icons

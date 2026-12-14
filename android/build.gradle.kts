@@ -11,8 +11,8 @@ android {
         applicationId = "demo.hypermedia"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2"
+        versionCode = 4
+        versionName = "0.4"
         val origin = providers.gradleProperty("origin").getOrElse("http://10.0.2.2:8787/")
         buildConfigField("String", "ORIGIN", "\"$origin\"")
     }
