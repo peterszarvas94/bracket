@@ -7,8 +7,8 @@ public enum RuntimeIssue {
     public var message: String {
         switch self {
         case .navigation: return "Couldn’t load the screen."
-        case .updateRejected: return "Not saved. Check the form and try again."
-        case .updateUnconfirmed: return "Check whether your changes were saved before submitting again."
+        case .updateRejected: return "Not saved. Check the form."
+        case .updateUnconfirmed: return "Check if your changes were saved before trying again."
         case .reconnecting: return "Reconnecting…"
         }
     }
@@ -364,15 +364,26 @@ public struct RuntimeNotice: View {
     public init(_ runtime: Runtime) { self.runtime = runtime }
     public var body: some View {
         if let issue = runtime.issue {
-            HStack {
-                Text(issue.message)
-                switch issue {
-                case .navigation: Button("Retry") { runtime.retryNavigation() }.disabled(runtime.saving)
-                case .updateRejected, .updateUnconfirmed: Button("Dismiss") { runtime.dismissUpdateNotice() }
-                case .reconnecting: ProgressView()
+            if case .navigation = issue, runtime.document == nil {
+                ContentUnavailableView {
+                    Label(issue.message, systemImage: "exclamationmark.triangle")
+                } description: {
+                    EmptyView()
+                } actions: {
+                    Button("Retry") { runtime.retryNavigation() }
+                        .disabled(runtime.saving)
                 }
+            } else {
+                HStack {
+                    Text(issue.message)
+                    switch issue {
+                    case .navigation: Button("Retry") { runtime.retryNavigation() }.disabled(runtime.saving)
+                    case .updateRejected, .updateUnconfirmed: Button("Dismiss") { runtime.dismissUpdateNotice() }
+                    case .reconnecting: ProgressView()
+                    }
+                }
+                .font(.subheadline)
             }
-            .font(.subheadline)
         }
     }
 }

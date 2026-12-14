@@ -1,9 +1,11 @@
 package dev.bracket.runtime
 
 import android.util.Log
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -30,8 +32,8 @@ interface RuntimePlugin {
 
 enum class RuntimeIssue(val message: String) {
     Navigation("Couldn’t load the screen."),
-    UpdateRejected("Not saved. Check the form and try again."),
-    UpdateUnconfirmed("Check whether your changes were saved before submitting again."),
+    UpdateRejected("Not saved. Check the form."),
+    UpdateUnconfirmed("Check if your changes were saved before trying again."),
     Reconnecting("Reconnecting…")
 }
 
@@ -316,6 +318,14 @@ open class Runtime(
 
 @Composable fun RuntimeNotice(runtime: Runtime) {
     val issue = runtime.issue ?: return
+    if (issue == RuntimeIssue.Navigation && runtime.root == null) {
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
+            Text(issue.message, style = MaterialTheme.typography.titleMedium)
+            Button(onClick = runtime::retryNavigation, enabled = !runtime.saving) { Text("Retry") }
+        }
+        return
+    }
     Snackbar(action = {
         val foreground = MaterialTheme.colorScheme.inverseOnSurface
         val colors = ButtonDefaults.textButtonColors(
