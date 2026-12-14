@@ -4,10 +4,26 @@ package main
 import (
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/peterszarvas94/bracket/brackethttp"
 )
+
+type suggestion struct {
+	title, format string
+	topics        []string
+	bring         bool
+}
+
+func (s suggestion) summary() string {
+	parts := []string{s.format}
+	parts = append(parts, s.topics...)
+	if s.bring {
+		parts = append(parts, "Bringing a copy")
+	}
+	return strings.Join(parts, " · ")
+}
 
 func main() {
 	mux := http.NewServeMux()
@@ -20,9 +36,25 @@ func main() {
 	mux.HandleFunc("POST /preview", func(w http.ResponseWriter, r *http.Request) {
 		log.Print("POST /preview")
 		r.Body = http.MaxBytesReader(w, r.Body, 4096)
-		title := strings.TrimSpace(r.PostFormValue("title"))
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, "Invalid form", http.StatusBadRequest)
+			return
+		}
+		pick := suggestion{
+			title:  strings.TrimSpace(r.PostForm.Get("title")),
+			format: r.PostForm.Get("format"),
+			bring:  r.PostForm.Get("bring") == "on",
+		}
+		if pick.format != "Audio" {
+			pick.format = "Print"
+		}
+		for _, topic := range topics {
+			if slices.Contains(r.PostForm["topic"], topic) {
+				pick.topics = append(pick.topics, topic)
+			}
+		}
 		w.Header().Set("Content-Type", brackethttp.Fragment+"; charset=utf-8")
-		if err := preview(title, true).Render(r.Context(), w); err != nil {
+		if err := preview(pick, true).Render(r.Context(), w); err != nil {
 			log.Print(err)
 		}
 	})

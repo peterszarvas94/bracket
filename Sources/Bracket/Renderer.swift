@@ -49,26 +49,115 @@ public final class Registry {
 }
 
 @Observable public final class Drafts {
-    private var edits: [String: [String: String]] = [:]
+    private var edits: [String: [String: [String]]] = [:]
+    private var hidden: [String: Bool] = [:]
     public init() {}
     public func clear(_ id: String) { edits[id] = nil }
+
+    fileprivate func isHidden(_ node: Element) -> Bool {
+        hidden[node["id"]] ?? (node["hide"] == "true")
+    }
+
+    // Replacement markup owns visibility within its subtree, not on sibling screens.
+    public func resetVisibility(in node: Element) {
+        guard !hidden.isEmpty else { return }
+        if hidden[node["id"]] != nil { hidden[node["id"]] = nil }
+        node.children.forEach(resetVisibility)
+    }
+
+    fileprivate func apply(_ action: Element, to node: Element, form: Element?, registry: Registry) {
+        switch action["action"] {
+        case "show": hidden[node["id"]] = false
+        case "hide": hidden[node["id"]] = true
+        case "toggle": hidden[node["id"]] = !isHidden(node)
+        case "set-value":
+            guard let value = action.attributes["new-value"], !node["name"].isEmpty else { return }
+            switch node.tag {
+            case "select-single":
+                selection(form, node).wrappedValue = [value]
+            case "text-field", "picker-field", "switch":
+                let input = registry.properties(node).input ?? binding(form, node)
+                input.wrappedValue = value
+            default: break
+            }
+        case "select-all" where node.tag == "select-multiple":
+            selection(form, node).wrappedValue = node.children.filter { $0.tag == "option" }.map { $0["value"] }
+        case "unselect-all" where node.tag == "select-single" || node.tag == "select-multiple":
+            selection(form, node).wrappedValue = []
+        default: break
+        }
+    }
+
     public func binding(_ form: Element?, _ field: Element) -> Binding<String> {
         let key = form?["id"] ?? ""
         let name = field["name"]
-        return Binding(get: { self.edits[key]?[name] ?? field["value"] },
-                       set: { self.edits[key, default: [:]][name] = $0 })
+        return Binding(get: { self.edits[key]?[name]?.first ?? field["value"] },
+                       set: { self.edits[key, default: [:]][name] = [$0] })
+    }
+
+    // An empty selection is an edit. Return values in document order, even after a patch.
+    fileprivate func selection(_ form: Element?, _ field: Element) -> Binding<[String]> {
+        let key = form?["id"] ?? ""
+        let name = field["name"]
+        return Binding(get: {
+            let edits = self.edits[key]?[name]
+            let selected = field.children.filter { option in
+                option.tag == "option" && (edits?.contains(option["value"]) ?? (option["selected"] == "true"))
+            }.map { $0["value"] }
+            return field.tag == "select-single" ? Array(selected.prefix(1)) : selected
+        }, set: { self.edits[key, default: [:]][name] = $0 })
+    }
+
+    public func fields(in form: Element, registry: Registry) -> [URLQueryItem] {
+        var result: [URLQueryItem] = []
+        func collect(_ node: Element) {
+            switch node.tag {
+            case "view", "list", "item", "header":
+                node.children.forEach(collect)
+            case "select-single", "select-multiple":
+                guard !node["name"].isEmpty else { return }
+                for value in selection(form, node).wrappedValue {
+                    result.append(URLQueryItem(name: node["name"], value: value))
+                }
+            case "text-field", "picker-field", "switch":
+                guard !node["name"].isEmpty else { return }
+                let value = (registry.properties(node).input ?? binding(form, node)).wrappedValue
+                result.append(URLQueryItem(name: node["name"], value: node.tag == "switch" && value != "on" ? "off" : value))
+            default: break
+            }
+        }
+        form.children.forEach(collect)
+        return result
     }
 }
 
 public struct RenderContext {
     public let registry: Registry
     public let drafts: Drafts
-    public let form: Element?
+    public private(set) var form: Element?
+    fileprivate let root: Element
     fileprivate let styles: [Element]
     fileprivate let follow: (Element, Element?) -> Void
 
     public func send(_ action: Element) {
-        registry.dispatch(action) { follow(action, form) }
+        registry.dispatch(action) {
+            switch action["action"] {
+            case "show", "hide", "toggle", "set-value", "select-all", "unselect-all":
+                let id = action["target"]
+                guard !id.isEmpty else { return }
+                // A control may live outside the form it edits, even while the form is hidden.
+                func visit(_ node: Element, form: Element?) -> Bool {
+                    if node["id"] == id {
+                        drafts.apply(action, to: node, form: form, registry: registry)
+                        return true
+                    }
+                    let owner = node.tag == "form" ? node : form
+                    return node.children.contains { visit($0, form: owner) }
+                }
+                _ = visit(root, form: nil)
+            default: follow(action, form)
+            }
+        }
     }
 
     public func render(_ node: Element) -> some View {
@@ -76,8 +165,8 @@ public struct RenderContext {
     }
 
     public func children(_ node: Element) -> some View {
-        let next = node.tag == "form" ? RenderContext(registry: registry, drafts: drafts,
-            form: node, styles: styles, follow: follow) : self
+        var next = self
+        if node.tag == "form" { next.form = node }
         return ForEach(node.children.indices, id: \.self) { i in
             Node(node: node.children[i], context: next)
         }
@@ -100,7 +189,7 @@ public struct HXMLView: View {
     }
 
     public var body: some View {
-        Node(node: node, context: RenderContext(registry: registry, drafts: drafts ?? localDrafts, form: nil,
+        Node(node: node, context: RenderContext(registry: registry, drafts: drafts ?? localDrafts, form: nil, root: node,
             styles: node.child("styles")?.children ?? [], follow: follow))
     }
 }
@@ -129,7 +218,7 @@ private struct Node: View {
     var body: some View {
         let props = context.registry.properties(node)
         let rule = style
-        if props.visible {
+        if props.visible && !context.drafts.isHidden(node) {
             content(props, rule)
                 .disabled(props.disabled)
                 .padding(CGFloat(Double(rule["padding"] ?? "") ?? 0))
@@ -144,9 +233,15 @@ private struct Node: View {
         } else {
             switch node.tag {
             case "text-field":
-                TextField(node["placeholder"], text: input)
+                TextField(node["placeholder"], text: input, axis: node["multiline"] == "true" ? .vertical : .horizontal)
                     .textFieldStyle(.roundedBorder)
-                    .keyboardType(node["keyboard-type"] == "number-pad" ? .numberPad : .default)
+                    .keyboardType(keyboard)
+            case "switch":
+                Toggle(node["name"], isOn: Binding(get: { input.wrappedValue == "on" },
+                    set: { input.wrappedValue = $0 ? "on" : "off" }))
+                    .labelsHidden()
+            case "select-single", "select-multiple":
+                choices(rule)
             case "picker-field":
                 Picker(node["placeholder"], selection: input) {
                     ForEach(node.children) { option in Text(option["label"]).tag(option["value"]) }
@@ -170,6 +265,56 @@ private struct Node: View {
                 } else { label(props, rule) }
             case "behavior", "styles", "style": EmptyView()
             default: Color.clear.frame(height: 0).onAppear { print("Unsupported HXML element: \(node.tag)") }
+            }
+        }
+    }
+
+    private var keyboard: UIKeyboardType {
+        switch node["keyboard-type"] {
+        case "number-pad": .numberPad
+        case "decimal-pad": .decimalPad
+        case "phone-pad": .phonePad
+        case "email-address": .emailAddress
+        case "url": .URL
+        default: .default
+        }
+    }
+
+    private func choices(_ rule: [String: String]) -> some View {
+        let selection = context.drafts.selection(context.form, node)
+        let selected = selection.wrappedValue
+        let multiple = node.tag == "select-multiple"
+        let layout = rule["flexDirection"] == "row"
+            ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+        return layout {
+            ForEach(node.children.filter { $0.tag == "option" }) { option in
+                let value = option["value"]
+                let checked = selected.contains(value)
+                let props = context.registry.properties(option)
+                if props.visible && !context.drafts.isHidden(option) {
+                    Button {
+                        if checked {
+                            if multiple || node["allow-deselect"] == "true" {
+                                selection.wrappedValue = selected.filter { $0 != value }
+                            }
+                        } else {
+                            selection.wrappedValue = multiple ? selected + [value] : [value]
+                        }
+                    } label: {
+                        HStack {
+                            Image(systemName: multiple ? (checked ? "checkmark.square.fill" : "square")
+                                : (checked ? "largecircle.fill.circle" : "circle"))
+                                .foregroundStyle(.tint)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading) { context.children(option) }
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(props.disabled)
+                    .accessibilityAddTraits(checked ? .isSelected : [])
+                }
             }
         }
     }

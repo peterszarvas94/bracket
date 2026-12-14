@@ -13,7 +13,8 @@ Save this UTF-8 document as `hello.hxml`. The namespace identifies the elements 
       <header><text>Book club</text></header>
       <text>This month: Solaris</text>
       <form id="notes">
-        <text-field name="note" placeholder="Reading notes"/>
+        <text-field name="note" multiline="true"
+                    placeholder="Reading notes"/>
       </form>
     </body>
   </screen>
@@ -117,9 +118,26 @@ To upgrade, publish a new version with `ORG_GRADLE_PROJECT_bracketVersion=0.1.0-
 
 ## Navigation and forms
 
+### Change a screen offline
+
+Give the element an `id` and use it as the action’s `target`. These actions need only the renderer.
+
+```xml
+<text action="toggle" target="prompt">Writing prompt</text>
+<text id="prompt" hide="true">Which scene stayed with you?</text>
+<form id="notes">
+  <text-field id="note" name="note" placeholder="Notes"/>
+</form>
+<text action="set-value" target="note" new-value="">Clear note</text>
+```
+
+**Writing prompt** shows or hides the question. Use `show` and `hide` for separate buttons. **Clear note** edits the field without submitting the form.
+
+### Load a remote screen
+
 Add `BracketRuntime` or `:runtime` for HTTP. Create a runtime for the initial URL and pass it to `RemoteScreen`. Keep it alive across redraws with `@StateObject` or an Android `ViewModel`.
 
-### SwiftUI
+**SwiftUI**
 
 ```swift
 import SwiftUI
@@ -133,7 +151,7 @@ struct Shelf: View {
 }
 ```
 
-### Compose
+**Compose**
 
 ```kotlin
 import dev.bracket.runtime.RemoteScreen
@@ -171,6 +189,24 @@ Entering **Dune** and tapping **Preview** posts `title=Dune`. Return a standalon
 ```
 
 For local navigation, use `action="push" href="#details"` with a sibling screen named `details` and `action="back"` to return. Use `action="navigate"` for a fresh document. See [Book club](/examples/book-club) for a working server.
+
+### Submit multiple choices
+
+Add a group like this inside the form. To keep the choices after a preview, return the group in the replacement form with `selected="true"` on the submitted options.
+
+```xml
+<view>
+  <text>Discuss</text>
+  <text action="select-all" target="topics">All</text>
+  <text action="unselect-all" target="topics">None</text>
+  <select-multiple id="topics" name="topic">
+    <option value="Story" selected="true"><text>Story</text></option>
+    <option value="Characters"><text>Characters</text></option>
+  </select-multiple>
+</view>
+```
+
+Selecting both sends `topic=Story&topic=Characters`. Clearing both omits `topic`. In Go, call `r.ParseForm()` and read `r.PostForm["topic"]` to get all the values. Use `select-single` when only one choice is allowed.
 
 ### Recover from a failed request
 

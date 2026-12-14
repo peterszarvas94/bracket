@@ -121,12 +121,8 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
                 stack.append(action.destination)
             }
         case "replace":
-            var values: [String: String] = [:]
-            for field in form?.children ?? [] where !field["name"].isEmpty {
-                let input = registry.properties(field).input ?? drafts.binding(form, field)
-                values[field["name"]] = input.wrappedValue
-            }
-            Task { if await submit(action, values: values) { back() } }
+            let fields = form.map { drafts.fields(in: $0, registry: registry) } ?? []
+            Task { if await submit(action, items: fields) { back() } }
         default: print("Unsupported HXML action: \(action["action"])")
         }
     }
@@ -195,8 +191,10 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
             if reconnecting { reconnecting = false }
             if !data.isEmpty {
                 do {
-                    if let region = try plugin?.receive(event: event, data: data),
-                       document?.replace(region) != true { NSLog("Bracket: Missing patch target %@", region.id) }
+                    if let region = try plugin?.receive(event: event, data: data) {
+                        if document?.replace(region) == true { drafts.resetVisibility(in: region) }
+                        else { NSLog("Bracket: Missing patch target %@", region.id) }
+                    }
                 } catch { NSLog("Bracket: Skipping invalid %@ patch", event) }
             }
             event = ""
@@ -207,6 +205,10 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
 
     @discardableResult
     public func submit(_ action: Element, values: [String: String] = [:]) async -> Bool {
+        await submit(action, items: values.map { URLQueryItem(name: $0.key, value: $0.value) })
+    }
+
+    private func submit(_ action: Element, items: [URLQueryItem]) async -> Bool {
         guard action["action"] == "replace", action["verb"] == "post", !saving, !loading else { return false }
         updateUnconfirmed = false
         saving = true
@@ -220,7 +222,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
             } else {
                 post.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
                 var fields = URLComponents()
-                fields.queryItems = values.map { URLQueryItem(name: $0.key, value: $0.value) }
+                fields.queryItems = items
                 post.httpBody = fields.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B").data(using: .utf8)
             }
             let (data, response) = try await session.data(for: post)
@@ -232,6 +234,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
             // A filtered stream can remove the target before its POST returns.
             guard document?.replace(fragment) == true else { return false }
             drafts.clear(fragment["id"])
+            drafts.resetVisibility(in: fragment)
             plugin?.submitted(fragment)
             return fragment.children.contains {
                 $0.tag == "behavior" && $0["trigger"] == "load" && $0["action"] == "back"

@@ -6,8 +6,9 @@ Native HXML rendering for SwiftUI and Jetpack Compose.
 
 Start with a local document. Add navigation and HTTP, native controls, or
 Datastar as needed. See [Compatibility](COMPATIBILITY.md) for the HXML and
-Datastar subsets, [Phase 1](PHASE-1.md) for the design and the
-[Phase 2 verification](PHASE-2.md) for the standalone hosts and recovery checks.
+Datastar subsets, [Phase 1](PHASE-1.md) for the design, [Phase 2](PHASE-2.md)
+for standalone hosts and recovery, [Phase 3](PHASE-3.md) for native forms,
+and [Phase 4](PHASE-4.md) for local actions.
 
 | Swift package product | Android module | Adds |
 | --- | --- | --- |
@@ -116,7 +117,8 @@ Launch `demo.reading`, `demo.club` or `demo.hypermedia` respectively.
 Reading list bundles one document on both platforms. Book club demonstrates a
 custom element, the optional controls, local navigation and a plain form POST.
 Try **Choose a book**, **Next meeting** and **Suggest a title**. Submit an empty
-title to see a server-rendered error, then enter a book to preview it.
+title to see a server-rendered error, then enter a book and select both
+discussion topics to preview the repeated form values.
 
 Go templates are checked in with their generated Go files. Run `make generate`
 after changing a `.templ` file. The optional [brackethttp](brackethttp) package

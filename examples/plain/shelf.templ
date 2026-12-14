@@ -1,5 +1,12 @@
 package main
 
+import (
+	"slices"
+	"strconv"
+)
+
+var topics = []string{"Story", "Characters"}
+
 templ shelf(solaris bool) {
 	<doc xmlns="https://hyperview.org/hyperview" xmlns:books="urn:example:shelf" xmlns:controls="urn:bracket:controls">
 		<screen id="shelf">
@@ -29,23 +36,63 @@ templ shelf(solaris bool) {
 			</body>
 		</screen>
 		<screen id="suggest">
+			<styles>
+				<style id="title" fontSize="28" fontWeight="bold"></style>
+				<style id="label" fontSize="16" fontWeight="bold"></style>
+				<style id="row" flexDirection="row"></style>
+			</styles>
 			<body>
 				<text action="back">Back</text>
-				@preview("", false)
+				<text style="title">Suggest a title</text>
+				@preview(suggestion{format: "Print", topics: []string{"Story"}}, false)
 			</body>
 		</screen>
 	</doc>
 }
 
-templ preview(title string, submitted bool) {
+templ preview(pick suggestion, submitted bool) {
 	<form xmlns="https://hyperview.org/hyperview" xmlns:alert="https://hyperview.org/hyperview-alert" id="suggestion">
-		<text-field name="title" placeholder="Book title" value={ title }></text-field>
-		if submitted {
-			if title == "" {
+		<view>
+			<text-field name="title" placeholder="Book title" value={ pick.title }></text-field>
+			if submitted && pick.title == "" {
 				<text>Enter a book title.</text>
-			} else {
-				<text>{ "Next pick: " + title }</text>
 			}
+		</view>
+		<view>
+			<text style="label">Format</text>
+			<select-single name="format" style="row">
+				for _, format := range []string{"Print", "Audio"} {
+					<option value={ format } selected={ strconv.FormatBool(pick.format == format) }><text>{ format }</text></option>
+				}
+			</select-single>
+		</view>
+		<view>
+			<view style="row">
+				<text style="label">Discuss</text>
+				<text action="select-all" target="topics">All</text>
+				<text action="unselect-all" target="topics">None</text>
+			</view>
+			<select-multiple id="topics" name="topic" style="row">
+				for _, topic := range topics {
+					<option value={ topic } selected={ strconv.FormatBool(slices.Contains(pick.topics, topic)) }><text>{ topic }</text></option>
+				}
+			</select-multiple>
+			<text action="show" target="guide">Discussion guide</text>
+			<view id="guide" hide="true">
+				<text>Which choice changed the story?</text>
+				<text>Whose perspective was missing?</text>
+				<text action="hide" target="guide">Close guide</text>
+			</view>
+		</view>
+		<view style="row">
+			<text>Bring a copy</text>
+			<switch name="bring" value={ map[bool]string{true: "on", false: "off"}[pick.bring] }></switch>
+		</view>
+		if submitted && pick.title != "" {
+			<view>
+				<text style="label">{ "Next pick: " + pick.title }</text>
+				<text>{ pick.summary() }</text>
+			</view>
 		}
 		<text>
 			Preview
