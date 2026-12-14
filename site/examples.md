@@ -32,8 +32,8 @@ adb -e shell am start -n demo.reading/.Reading
 On an Apple silicon Mac with Xcode and a booted simulator:
 
 ```sh
-EXAMPLE=offline bash ios/build.sh
-xcrun simctl install booted ios/build/Bandcash.app
+bash ios/host.sh offline
+xcrun simctl install booted ios/build/Reading.app
 xcrun simctl launch booted demo.reading
 ```
 
@@ -61,8 +61,8 @@ adb -e shell am start -n demo.club/.Club
 ### iOS
 
 ```sh
-EXAMPLE=plain bash ios/build.sh
-xcrun simctl install booted ios/build/Bandcash.app
+bash ios/host.sh plain
+xcrun simctl install booted ios/build/Club.app
 xcrun simctl launch booted demo.club
 ```
 
@@ -102,41 +102,3 @@ Type a different title on each client. Click **Pause previews** in the browser. 
 Stop and restart the server. The native apps reconnect and keep their drafts. The [walkthrough](examples/live/README.md) also covers failed navigation, malformed responses and dropped submissions.
 
 Source: [Go handlers](examples/live/main.go), [HTML and HXML](examples/live/live.templ), [SwiftUI](examples/live/Live.swift) and [Compose](examples/live/Live.kt).
-
-## Bandcash
-
-Bandcash serves HTML to browsers and HXML to native apps. The same Go handlers validate expenses, record payments and publish updates. Data is fictional and resets when the server restarts.
-
-Start the server on port 8787 with Go 1.26 or later:
-
-```sh
-make run
-```
-
-### Android
-
-With one emulator running, use another terminal:
-
-```sh
-make install
-```
-
-### iOS
-
-On a Mac running the server:
-
-```sh
-bash ios/build.sh
-xcrun simctl install booted ios/build/Bandcash.app
-xcrun simctl launch booted demo.hypermedia
-```
-
-### Watch a payment arrive
-
-1. Leave the dashboard open in a browser.
-2. On the phone, tap **Unpaid expenses** and select **Van hire**.
-3. Confirm **Record payment**. The remaining 48,000 Ft comes out of the tour card. Cash and unpaid expenses drop together on the dashboard.
-
-Open the menu and choose **Expenses** to see all payments. Add another expense and watch the unpaid total rise.
-
-Source: [Go handlers](/source/main.go), [HTML](ui/web.templ) and [HXML](ui/native.templ).

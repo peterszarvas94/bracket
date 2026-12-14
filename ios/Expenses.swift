@@ -32,6 +32,7 @@ struct Expenses: View {
                     .padding(.vertical, 4)
                     Facts(items: Array(facts.dropFirst()))
                 }
+                .listRowBackground(BandcashTheme.surface)
             }
             Section {
                 if let empty = entries?.part("muted") { Text(empty.text).foregroundStyle(.secondary) }
@@ -48,7 +49,9 @@ struct Expenses: View {
                     }
                 }
             }
+            .listRowBackground(BandcashTheme.surface)
         }
+        .bandcashPage()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -125,7 +128,7 @@ private struct Status: View {
         let partial = tone == "partial"
         HStack(spacing: 4) {
             Image(systemName: paid ? "checkmark.circle.fill" : partial ? "circle.lefthalf.filled" : "circle")
-                .foregroundStyle(paid ? Color.green : partial ? Color.orange : Color.secondary)
+                .foregroundStyle(paid ? BandcashTheme.paid : partial ? BandcashTheme.partial : Color.secondary)
                 .accessibilityHidden(true)
             Text(row.value("status")).foregroundStyle(.secondary)
         }
@@ -138,7 +141,8 @@ private struct Summary: View {
 
     var body: some View {
         let home = runtime.document?.children.first?.child("body")
-        List { Facts(items: home?.part("facts")?.facts ?? []) }
+        List { Facts(items: home?.part("facts")?.facts ?? []).listRowBackground(BandcashTheme.surface) }
+            .bandcashPage()
             .navigationTitle(home?.part("tools")?.value("summary") ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }
@@ -160,17 +164,22 @@ private struct Detail: View {
                         Text(row.value("amount")).font(.largeTitle.bold())
                         Status(row: row)
                     } header: { Text(row.value("reference")) }
+                    .listRowBackground(BandcashTheme.surface)
                     Section {
                         LabeledContent("Date", value: row.value("date"))
                         LabeledContent("Wallet", value: row.value("wallet"))
                         if let paid = row.part("progress") { LabeledContent("Paid", value: paid.text) }
                         if let date = row.part("paid-at") { LabeledContent("Paid on", value: date.text) }
                     }
+                    .listRowBackground(BandcashTheme.surface)
                     if let action = row.part("action") {
                         HXMLView(action, registry: runtime.registry, follow: runtime.follow)
+                            .bandcashPrimaryButton()
+                            .listRowBackground(BandcashTheme.surface)
                             .disabled(runtime.saving || runtime.loading)
                     }
                 }
+                .bandcashPage()
                 .navigationTitle(row.value("headline"))
                 .toolbar { Button("Done") { dismiss() } }
             } else {

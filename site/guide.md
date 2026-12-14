@@ -131,7 +131,7 @@ setContent {
 
 Use `runtime`, `controls` or `datastar` in place of `renderer` for optional libraries. Gradle resolves their dependencies. See [Reading.kt](android/offline/src/main/java/demo/reading/Reading.kt) for a complete activity.
 
-To upgrade, publish a new version with `ORG_GRADLE_PROJECT_bracketVersion=0.1.0-local.2 make publish-android`, then update the app’s coordinates. For source development, include the modules as Gradle projects as in the [demo build](android/build.gradle.kts).
+To upgrade, publish a new version with `ORG_GRADLE_PROJECT_bracketVersion=0.1.0-local.2 make publish-android`, then update the app’s coordinates.
 
 ## Navigation and forms
 
