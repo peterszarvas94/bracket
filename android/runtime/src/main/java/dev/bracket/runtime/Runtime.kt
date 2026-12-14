@@ -19,6 +19,7 @@ interface RuntimePlugin {
     fun receive(event: String, data: List<String>): Element?
     fun body(action: Element): String?
     fun submitted(fragment: Element)
+    fun clear() {}
 }
 
 enum class RuntimeIssue(val message: String) {
@@ -27,10 +28,17 @@ enum class RuntimeIssue(val message: String) {
     Reconnecting("Reconnecting…")
 }
 
-open class Runtime(origin: String, val registry: Registry = Registry(), private val plugin: RuntimePlugin? = null) : ViewModel() {
+open class Runtime(
+    origin: String,
+    val registry: Registry = Registry(),
+    private val plugin: RuntimePlugin? = null,
+    headers: (URL, String) -> Map<String, String> = { _, _ -> emptyMap() },
+    onResponse: (HttpResponse) -> Unit = {}
+) : ViewModel() {
+    private val http = Http(headers, onResponse)
     private var subscription: Job? = null
     private var document by mutableStateOf<Element?>(null)
-    private var path = URL(origin)
+    private var path = URL(origin).resolve(origin)
     private var destination = path
     private val stack = mutableStateListOf<String>()
     val canGoBack get() = stack.isNotEmpty()
@@ -61,6 +69,21 @@ open class Runtime(origin: String, val registry: Registry = Registry(), private 
         load()
     }
 
+    /** Retire this runtime before changing accounts. The host owns the cookie store. */
+    fun close() {
+        if (!viewModelScope.isActive) return
+        viewModelScope.cancel()
+        document = null
+        stack.clear()
+        drafts = Drafts()
+        plugin?.clear()
+        loading = false
+        saving = false
+        navigationFailed = false
+        updateUnconfirmed = false
+        reconnecting = false
+    }
+
     fun back() {
         if (canGoBack && !saving && !loading) stack.removeAt(stack.lastIndex)
     }
@@ -82,13 +105,13 @@ open class Runtime(origin: String, val registry: Registry = Registry(), private 
     }
 
     private fun navigate(url: URL) {
-        if (saving || loading) return
+        if (!viewModelScope.isActive || saving || loading) return
         destination = url
         navigationFailed = false
         loading = true
         viewModelScope.launch {
             try {
-                val doc = fetch(url)
+                val doc = http.fetch(url)
                 val screens = doc.children.filter { it.tag == "screen" }
                 require(doc.tag == "doc" && screens.isNotEmpty() && screens.all { screen ->
                     screen.children.any { it.tag == "body" }
@@ -120,7 +143,7 @@ open class Runtime(origin: String, val registry: Registry = Registry(), private 
         val context = currentCoroutineContext()
         while (context.isActive) {
             try {
-                subscribe(stream) { event, data ->
+                http.subscribe(stream) { event, data ->
                     context.ensureActive()
                     reconnecting = false
                     try {
@@ -146,7 +169,7 @@ open class Runtime(origin: String, val registry: Registry = Registry(), private 
     // Top-level links GET a fresh document. Push opens an embedded screen
     // while the screen underneath continues to receive live patches.
     fun follow(link: Element, form: Element? = null) {
-        if (saving || loading) return
+        if (!viewModelScope.isActive || saving || loading) return
         when (link["action"]) {
             "back" -> return back()
             "navigate" -> {
@@ -166,7 +189,7 @@ open class Runtime(origin: String, val registry: Registry = Registry(), private 
         viewModelScope.launch {
             try {
                 val fields = form?.let { drafts.fields(it, registry) }.orEmpty()
-                val replacement = fetch(path.resolve(link["href"]), fields, plugin?.body(link))
+                val replacement = http.fetch(path.resolve(link["href"]), fields, plugin?.body(link))
                 val target = link["target"]
                 require(replacement["id"] == target)
                 val next = document?.replace(target, replacement)
@@ -179,7 +202,7 @@ open class Runtime(origin: String, val registry: Registry = Registry(), private 
                     it.tag == "behavior" && it["trigger"] == "load" && it["action"] == "back"
                 } && canGoBack) stack.removeAt(stack.lastIndex)
             } catch (e: Exception) {
-                if (e is CancellationException) throw e
+                ensureActive()
                 updateUnconfirmed = true
             } finally {
                 saving = false

@@ -5,6 +5,12 @@ session:
 build:
     framework: ios
     profiles:
+        sessions:
+            ios:
+                app_id: d16b9022-8d7c-430a-8b53-55af98b1a04a
+                build_commands:
+                    - bash ios/host.sh session
+                output_path: ios/build/Sessions.app
         reading:
             ios:
                 app_id: 13d7e21f-d9d3-46ee-96eb-d1f7a0373d12

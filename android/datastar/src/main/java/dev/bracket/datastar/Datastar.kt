@@ -74,6 +74,8 @@ class Datastar : RuntimePlugin {
         }
     }
 
+    override fun clear() = signals.clear()
+
     override fun begin(document: Element): String {
         signals.clear()
         submitted(document)

@@ -22,6 +22,11 @@ public enum RuntimeIssue {
     func receive(event: String, data: [String]) throws -> Element?
     func body(for action: Element) throws -> Data?
     func submitted(_ fragment: Element)
+    func clear()
+}
+
+public extension RuntimePlugin {
+    func clear() {}
 }
 
 private final class NoRedirect: NSObject, URLSessionTaskDelegate {
@@ -52,11 +57,20 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     private let origin: URL
     private var page: URL
     private var destination: URL
-    private var stream: URLRequest?
+    private var stream: URL?
     private let plugin: RuntimePlugin?
-    private let session = URLSession(configuration: .default, delegate: NoRedirect(), delegateQueue: nil)
+    private let session: URLSession
+    private let headers: (URL, String) -> [String: String]
+    private let onResponse: (HTTPURLResponse, URL?) -> Void
+    private var closed = false
 
-    public init(origin: URL, registry: Registry = Registry(), plugin: RuntimePlugin? = nil) {
+    public init(origin: URL, registry: Registry = Registry(), plugin: RuntimePlugin? = nil,
+                configuration: URLSessionConfiguration = .default,
+                headers: @escaping (URL, String) -> [String: String] = { _, _ in [:] },
+                onResponse: @escaping (HTTPURLResponse, URL?) -> Void = { _, _ in }) {
+        session = URLSession(configuration: configuration, delegate: NoRedirect(), delegateQueue: nil)
+        self.headers = headers
+        self.onResponse = onResponse
         self.origin = origin
         self.page = origin
         self.destination = origin
@@ -67,29 +81,59 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
 
     deinit { session.invalidateAndCancel() }
 
+    /// Retire this runtime before changing accounts. Cookie ownership stays with the host.
+    public func close() {
+        guard !closed else { return }
+        closed = true
+        revision = UUID()
+        session.invalidateAndCancel()
+        stream = nil
+        document = nil
+        stack = []
+        drafts = Drafts()
+        plugin?.clear()
+        saving = false
+        loading = false
+        navigationFailed = false
+        updateUnconfirmed = false
+        reconnecting = false
+    }
+
     public var screen: Element? {
         document?.children.first { $0.tag == "screen" && $0["id"] == stack.last } ?? document?.child("screen")
     }
 
-    private func request(_ path: String, relativeTo base: URL? = nil, accept: String = hxml) throws -> URLRequest {
+    private func resolve(_ path: String, relativeTo base: URL? = nil) throws -> URL {
         guard let url = URL(string: path, relativeTo: base ?? page)?.absoluteURL,
               ["http", "https"].contains(url.scheme ?? ""), url.scheme == origin.scheme,
-              url.host == origin.host, url.port == origin.port else { throw URLError(.badURL) }
+              url.host == origin.host, url.port == origin.port, url.user == nil, url.password == nil
+        else { throw URLError(.badURL) }
+        return url
+    }
+
+    private func request(_ url: URL, method: String = "GET", accept: String = hxml) -> URLRequest {
         var result = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 35)
+        result.httpMethod = method
+        for (key, value) in headers(url, method) { result.setValue(value, forHTTPHeaderField: key) }
         result.setValue(accept, forHTTPHeaderField: "Accept")
         return result
     }
 
     private func check(_ response: URLResponse, _ type: String) throws {
-        guard (response as? HTTPURLResponse)?.statusCode == 200, response.mimeType?.lowercased() == type
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        var redirect: URL?
+        if (300..<400).contains(http.statusCode), let location = http.value(forHTTPHeaderField: "Location"),
+           !location.isEmpty { redirect = try? resolve(location, relativeTo: http.url) }
+        onResponse(http, redirect)
+        guard !closed, http.statusCode == 200, response.mimeType?.lowercased() == type
         else { throw URLError(.badServerResponse) }
     }
 
     public func navigate(_ link: Element? = nil) {
-        guard !saving, !loading else { return }
+        guard !closed, !saving, !loading else { return }
         if let link {
             guard link["action"] == "navigate",
-                  let target = try? request(link["href"]).url else { return }
+                  let target = try? resolve(link["href"]) else { return }
             destination = target
         } else if !navigationFailed {
             destination = page
@@ -112,7 +156,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     }
 
     public func follow(_ action: Element, form: Element? = nil) {
-        guard !saving && !loading else { return }
+        guard !closed && !saving && !loading else { return }
         switch action["action"] {
         case "navigate": navigate(action)
         case "back": back()
@@ -129,11 +173,12 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
 
     // Scope the connection to .task(id: runtime.revision) on the host view.
     public func connect() async {
+        guard !closed else { return }
         let current = revision
         if loading {
             let target = destination
             do {
-                let (data, response) = try await session.data(for: request(target.absoluteString))
+                let (data, response) = try await session.data(for: request(resolve(target.absoluteString)))
                 guard !Task.isCancelled, current == revision else { return }
                 try check(response, hxml)
                 let doc = try Document.parse(data)
@@ -149,7 +194,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
                 reconnecting = false
                 stream = nil
                 if let path = plugin?.begin(doc), !path.isEmpty {
-                    stream = try? request(path, relativeTo: target, accept: "text/event-stream, \(hxml)")
+                    stream = try? resolve(path, relativeTo: target)
                     if stream == nil { print("Ignoring invalid stream URL") }
                 }
             } catch {
@@ -172,8 +217,9 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         }
     }
 
-    private func subscribe(_ live: URLRequest, _ current: UUID) async throws {
-        let (bytes, response) = try await session.bytes(for: live)
+    private func subscribe(_ live: URL, _ current: UUID) async throws {
+        let (bytes, response) = try await session.bytes(for: request(live, accept: "text/event-stream, \(hxml)"))
+        guard !Task.isCancelled, current == revision else { return }
         try check(response, "text/event-stream")
         var event = ""
         var data: [String] = []
@@ -209,13 +255,12 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     }
 
     private func submit(_ action: Element, items: [URLQueryItem]) async -> Bool {
-        guard action["action"] == "replace", action["verb"] == "post", !saving, !loading else { return false }
+        guard !closed, action["action"] == "replace", action["verb"] == "post", !saving, !loading else { return false }
         updateUnconfirmed = false
         saving = true
         defer { saving = false }
         do {
-            var post = try request(action["href"], accept: fragmentType)
-            post.httpMethod = "POST"
+            var post = try request(resolve(action["href"]), method: "POST", accept: fragmentType)
             if let body = try plugin?.body(for: action) {
                 post.setValue("application/json", forHTTPHeaderField: "Content-Type")
                 post.httpBody = body
@@ -226,6 +271,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
                 post.httpBody = fields.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B").data(using: .utf8)
             }
             let (data, response) = try await session.data(for: post)
+            guard !closed else { return false }
             try check(response, fragmentType)
             let fragment = try Document.parse(data)
             guard fragment["id"] == action["target"], !fragment["id"].isEmpty else {
@@ -240,7 +286,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
                 $0.tag == "behavior" && $0["trigger"] == "load" && $0["action"] == "back"
             }
         } catch {
-            updateUnconfirmed = true
+            if !closed { updateUnconfirmed = true }
             return false
         }
     }
