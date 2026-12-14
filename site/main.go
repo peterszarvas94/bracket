@@ -55,10 +55,8 @@ func chapters(section, base, path string) []page {
 			`</table>`, `</table></div>`,
 			`<pre>`, `<div class="code-block"><pre tabindex="0" role="region" aria-label="Code example">`,
 			`</pre>`, `</pre></div>`,
-			`href="ui/`, `href="/source/ui/`,
 			`href="examples/`, `href="/source/examples/`,
 			`href="android/`, `href="/source/android/`,
-			`href="COMPATIBILITY.md"`, `href="/reference"`,
 		).Replace(html.String())
 		pages = append(pages, page{section, title, url, template.HTML(content)})
 	}
@@ -70,7 +68,6 @@ func main() {
 	pages := chapters("Guide", "/docs", "site/guide.md")
 	pages = append(pages, chapters("Reference", "/reference", "COMPATIBILITY.md")...)
 	pages = append(pages, page{Section: "Reference", Title: "Component matrix", Path: "/reference/components"})
-	pages = append(pages, chapters("Reference", "/reference/platform", "PLATFORM.md")...)
 	pages = append(pages, chapters("Examples", "/examples", "site/examples.md")...)
 	mux := http.NewServeMux()
 	render := func(path string, data view) {
@@ -84,11 +81,8 @@ func main() {
 	render("/{$}", view{Reading: read("examples/offline/reading.hxml")})
 	for i, p := range pages {
 		data := view{page: p, Pages: pages}
-		switch p.Path {
-		case "/reference/components":
+		if p.Path == "/reference/components" {
 			data.Matrix = components
-		case "/reference/platform":
-			data.Matrix = capabilities
 		}
 		if i > 0 {
 			data.Prev = &pages[i-1]
@@ -106,10 +100,7 @@ func main() {
 		"examples/plain/shelf.templ", "examples/plain/Club.swift", "android/plain/src/main/java/demo/club/Club.kt",
 		"examples/host/build.gradle.kts", "examples/live/README.md", "examples/live/main.go",
 		"examples/live/live.templ", "examples/live/Live.swift", "examples/live/Live.kt",
-		"examples/session/Sessions.swift", "android/session/src/main/java/demo/sessions/Sessions.kt",
-		"examples/session/Editors.swift", "android/session/src/main/java/demo/sessions/Editors.kt",
-		"android/session/src/main/java/demo/sessions/Cookies.kt",
-		"ui/native.templ", "ui/web.templ", "android/build.gradle.kts", "main.go", "Package.swift",
+		"Package.swift",
 	} {
 		mux.HandleFunc("GET /source/"+path, func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")

@@ -74,7 +74,8 @@ No DTDs. The parser limits nesting to 128 elements.
   See the [Book club form](examples/plain/shelf.templ).
 - A press uses the element's `action` or its first matching `behavior` child.
   The default trigger is `press`. The alert namespace is
-  `https://hyperview.org/hyperview-alert`; see [the payment action](ui/native.templ).
+  `https://hyperview.org/hyperview-alert`. See the **Preview** confirmation
+  in the [Book club form](examples/plain/shelf.templ).
 - Local actions require an explicit `target` matching an `id` within the
   rendered screen or subtree. Missing targets do nothing. No `href` is needed.
   `show`, `hide` and `toggle` override `hide` without changing field values.
@@ -119,10 +120,8 @@ in memory. The app owns persistence, expiry and environment isolation.
   `clear()` hook. Datastar drops its signals. Discard the closed runtime.
   The host ends the server session and clears its cookies separately.
 
-The [Swift](examples/session/Sessions.swift) and
-[Kotlin](android/session/src/main/java/demo/sessions/Sessions.kt) examples
-handle known `303` destinations explicitly. A successful verification starts
-a new GET for `/groups`. Neither host forwards the POST.
+After sign-in, create a runtime for the first authenticated page. Use the
+same cookie store for login, document requests, form posts and live updates.
 
 Remote image URLs, web views, custom JavaScript, arbitrary style properties and other
 Hyperview actions are outside this subset. Unknown elements are skipped with

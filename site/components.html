@@ -1,34 +1,15 @@
 {{define "equivalent"}}<span>{{if .Recipe}}<span class="recipe">Build</span> {{end}}{{.Label}}</span>{{end}}
 
 {{define "matrix"}}
-{{$platform := eq .Path "/reference/platform"}}
-{{$ios := "SwiftUI"}}{{$android := "Compose"}}
-{{if $platform}}
-{{$ios = "iOS"}}{{$android = "Android"}}
-<p>Compare Bandcash tasks across platforms. <strong>Ready</strong>, <strong>Partial</strong> and <strong>Gap</strong> describe Bracket support. <strong>App</strong> belongs in Swift or Kotlin. <strong>Server</strong> belongs in Go.</p>
-<p><a href="/reference/platform?support=work">Bracket gaps</a> · <a href="/reference/platform?support=App">Native app</a> · <a href="#scope">First checks</a></p>
-{{else}}
 <p>Compare SwiftUI on iOS, Jetpack Compose on Android and the web. <span class="recipe">Build</span> means combining primitives instead of using a dedicated API.</p>
-<p>Bracket shows what both native clients support. The web uses a separate HTML template. <a href="#scope">How to read the matrix</a> · <a href="/reference/components?platforms=3&amp;support=Gap">Shared gaps</a></p>
-{{end}}
-<form id="filters" role="search" aria-label="Filter {{.Title}}" {{if $platform}}data-platform-map{{end}} hidden>
-  <label>Search<input type="search" name="q" placeholder="{{if $platform}}Task or API{{else}}Component or API{{end}}"></label>
-  <label>Category<select name="family">
+<p>Bracket shows what both native clients support. The web uses a separate HTML template. <a href="#scope">How to read the matrix</a></p>
+<form id="filters" role="search" aria-label="Filter {{.Title}}" hidden>
+  <label for="q">Search<input id="q" type="search" name="q" placeholder="Component or API"></label>
+  <label for="family">Category<select id="family" name="family">
     <option value="">All categories</option>
     {{range .Matrix}}<option>{{.Name}}</option>{{end}}
   </select></label>
-  {{if $platform}}
-  <label>Responsibility<select name="support">
-    <option value="">All tasks</option>
-    <option value="work">All Bracket gaps</option>
-    <option value="Gap">Missing in Bracket</option>
-    <option value="Partial">Partial in Bracket</option>
-    <option value="Ready">Ready in Bracket</option>
-    <option value="App">Native app</option>
-    <option value="Server">Server</option>
-  </select></label>
-  {{else}}
-  <label>Built into<select name="platforms">
+  <label for="platforms">Built into<select id="platforms" name="platforms">
     <option value="">Any combination</option>
     <option value="3">All three</option>
     <option value="2">Exactly two</option>
@@ -43,13 +24,12 @@
       <option value="w">Web only</option>
     </optgroup>
   </select></label>
-  <label>Bracket<select name="support">
+  <label for="support">Bracket<select id="support" name="support">
     <option value="">All statuses</option>
     <option value="available">All supported</option>
     <option>Core</option><option>Runtime</option><option>Controls</option>
     <option>Partial</option><option>Host</option><option>Example</option><option>Gap</option>
   </select></label>
-  {{end}}
   <div><output aria-live="polite"></output><button type="button">Reset</button></div>
 </form>
 <div id="matrix">
@@ -57,31 +37,27 @@
   <table>
     <caption>{{.Name}}</caption>
     <thead><tr>
-      <th scope="col">{{if $platform}}Task{{else}}Component{{end}}</th><th scope="col">{{$ios}}</th><th scope="col">{{$android}}</th><th scope="col">Web</th><th scope="col">{{if $platform}}Next step{{else}}Bracket{{end}}</th>
+      <th scope="col">Component</th><th scope="col">SwiftUI</th><th scope="col">Compose</th><th scope="col">Web</th><th scope="col">Bracket</th>
     </tr></thead>
     <tbody>
       {{range .Rows}}
-      <tr data-support="{{.Support}}" {{if not $platform}}data-platforms="{{if not .IOS.Recipe}}s{{end}}{{if not .Android.Recipe}}c{{end}}{{if not .Web.Recipe}}w{{end}}"{{end}}>
+      <tr data-support="{{.Support}}" data-platforms="{{if not .IOS.Recipe}}s{{end}}{{if not .Android.Recipe}}c{{end}}{{if not .Web.Recipe}}w{{end}}">
         <th scope="row">{{.Name}}</th>
-        <td data-label="{{$ios}}">{{template "equivalent" .IOS}}</td>
-        <td data-label="{{$android}}">{{template "equivalent" .Android}}</td>
+        <td data-label="SwiftUI">{{template "equivalent" .IOS}}</td>
+        <td data-label="Compose">{{template "equivalent" .Android}}</td>
         <td data-label="Web">{{template "equivalent" .Web}}</td>
-        <td data-label="{{if $platform}}Next step{{else}}Bracket{{end}}"><span><strong>{{.Support}}</strong> {{.Detail}}</span></td>
+        <td data-label="Bracket"><span><strong>{{.Support}}</strong> {{.Detail}}</span></td>
       </tr>
       {{end}}
     </tbody>
   </table>
   {{end}}
 </div>
-{{if $platform}}
-<h2 id="scope">First migration checks</h2>
-{{else}}
 <h2 id="scope">How to read the matrix</h2>
 <p>Built-in means a dedicated first-party control, style or API for the task, including Material 3, AndroidX, HTML, CSS and browser APIs. It does not guarantee identical appearance or availability on every OS or browser version. For example, iOS has a switch, but a square checkbox needs a custom label.</p>
 <ul>
   <li><a href="/reference">Core</a> works offline. <strong>Runtime</strong> adds navigation and HTTP. <a href="/reference/extensions">Controls</a> adds optional native widgets.</li>
   <li><strong>Partial</strong> covers part of the interaction. <strong>Host</strong> means the app supplies it. <strong>Example</strong> means a demo implements it locally. <strong>Gap</strong> means no shared Bracket API.</li>
 </ul>
-<p>Compare the <a href="/source/ui/native.templ">HXML</a> and <a href="/source/ui/web.templ">HTML</a> for the same Bandcash actions. Platform references: <a href="https://developer.apple.com/documentation/swiftui/views-and-controls">SwiftUI</a>, <a href="https://developer.android.com/develop/ui/compose/components">Compose</a>, <a href="https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements">HTML</a> and <a href="https://www.w3.org/WAI/ARIA/apg/patterns/">accessible patterns</a>.</p>
-{{end}}
+<p>Compare the <a href="/source/examples/live/live.templ">HXML and HTML templates</a> in Live books. Platform references: <a href="https://developer.apple.com/documentation/swiftui/views-and-controls">SwiftUI</a>, <a href="https://developer.android.com/develop/ui/compose/components">Compose</a>, <a href="https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements">HTML</a> and <a href="https://www.w3.org/WAI/ARIA/apg/patterns/">accessible patterns</a>.</p>
 {{end}}
