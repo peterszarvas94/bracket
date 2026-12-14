@@ -140,18 +140,20 @@ private final class StopRedirects: NSObject, URLSessionTaskDelegate {
                             SecureField("Email code", text: $account.code)
                                 .textContentType(.oneTimeCode).keyboardType(.numberPad)
                             Button("Sign in") { Task { await account.perform(.verify) } }
-                                .buttonStyle(.borderedProminent).disabled(account.code.count != 6)
+                                .bandcashPrimaryButton().disabled(account.code.count != 6)
                             Button("Start over") { account.resetForm() }
                         } else {
                             TextField("Email", text: $account.email)
                                 .textContentType(.emailAddress).keyboardType(.emailAddress)
                                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                             Button("Send code") { Task { await account.perform(.sendCode) } }
-                                .buttonStyle(.borderedProminent).disabled(account.email.isEmpty)
+                                .bandcashPrimaryButton().disabled(account.email.isEmpty)
                         }
                     }
                 }
                 .padding()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .bandcashPage()
                 .textFieldStyle(.roundedBorder)
                 .navigationTitle("Bandcash")
                 .toolbar {
@@ -160,7 +162,7 @@ private final class StopRedirects: NSObject, URLSessionTaskDelegate {
                     }
                 }
             }
-            .tint(Color(red: 0.74, green: 0.30, blue: 0.04))
+            .tint(BandcashTheme.accent)
         }
     }
 }

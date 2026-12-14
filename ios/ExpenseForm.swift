@@ -22,6 +22,7 @@ struct ExpenseForm: View {
             }
             .padding()
         }
+        .bandcashPage()
         .onChange(of: runtime.stack) { _, stack in if stack.isEmpty { dismiss() } }
         .onDisappear { if runtime.stack.last == id { runtime.back() } }
         .disabled(runtime.saving)

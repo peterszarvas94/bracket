@@ -25,11 +25,7 @@ struct Bandcash: App {
                 }
             }
             .environmentObject(runtime)
-            .tint(Color(uiColor: UIColor { traits in
-                traits.userInterfaceStyle == .dark
-                    ? UIColor(red: 1, green: 0.72, blue: 0.42, alpha: 1)
-                    : UIColor(red: 0.76, green: 0.25, blue: 0.05, alpha: 1)
-            }))
+            .tint(BandcashTheme.accent)
             .task(id: runtime.revision) { await runtime.connect() }
         }
     }
@@ -103,7 +99,7 @@ struct Pages: View {
                         .accessibilityAddTraits(link.selected ? .isSelected : [])
                     }
                 }
-                .background(Color(uiColor: .systemBackground))
+                .background(BandcashTheme.surface)
                 .overlay(alignment: .top) { Divider() }
             }
         }
@@ -121,7 +117,9 @@ struct Pages: View {
                         }
                     }
                     .foregroundStyle(.primary)
+                    .listRowBackground(BandcashTheme.surface)
                 }
+                .bandcashPage()
                 .navigationTitle(header?.value("title") ?? "")
                 .searchable(text: $search, prompt: "Find a page")
                 .toolbar { Button("Done") { menu = false } }
@@ -139,9 +137,11 @@ private struct Overview: View {
             RuntimeNotice(runtime)
             if let balances = home.part("balances") {
                 Section { Facts(items: balances.facts) }
+                    .listRowBackground(BandcashTheme.surface)
             }
             if let preview = home.part("preview") {
                 Facts(items: preview.facts)
+                    .listRowBackground(BandcashTheme.surface)
             }
             ForEach(home.children.filter { $0.role == "card" }) { card in
                 Section {
@@ -166,8 +166,10 @@ private struct Overview: View {
                         HStack { Text(card.value("heading")); Spacer(); Image(systemName: "chevron.right") }
                     }
                 }
+                .listRowBackground(BandcashTheme.surface)
             }
         }
+        .bandcashPage()
         .id(home.value("heading"))
     }
 }

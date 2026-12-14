@@ -13,6 +13,7 @@ host=$(mktemp -d)
 trap 'rm -rf "$host"' EXIT
 mkdir -p "$host/Sources/$name"
 cp "examples/$1/"*.swift "$host/Sources/$name/"
+if [[ $1 == session ]]; then cp ios/BandcashTheme.swift "$host/Sources/$name/"; fi
 export BRACKET_ROOT="$PWD" HOST_NAME="$name" HOST_PRODUCTS="$products"
 cp ios/Host.swift "$host/Package.swift"
 sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
