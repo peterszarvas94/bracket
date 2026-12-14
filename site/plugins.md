@@ -338,4 +338,4 @@ For direct access to a field, `context.binding("day")` returns a SwiftUI binding
 - `Registry.field` connects a native control to a single string value.
 - `Registry.attribute` changes presentation or input bindings.
 - `Registry.behavior` handles an action by name.
-- `RuntimePlugin` handles document setup, events, request bodies and submission results. Pass one instance to `Runtime` alongside any registry extensions.
+- Use `RuntimePlugin` only for protocol work. Implement just the hooks you need. For example, a JSON encoder can implement `body` alone and return `nil` or `null` for ordinary forms.

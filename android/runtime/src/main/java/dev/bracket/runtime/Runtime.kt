@@ -20,11 +20,11 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
 
 interface RuntimePlugin {
-    fun install(registry: Registry)
-    fun begin(document: Element): String?
-    fun receive(event: String, data: List<String>): Element?
-    fun body(action: Element): String?
-    fun submitted(fragment: Element)
+    fun install(registry: Registry) {}
+    fun begin(document: Element): String? = null
+    fun receive(event: String, data: List<String>): Element? = null
+    fun body(action: Element): String? = null
+    fun submitted(fragment: Element) {}
     fun clear() {}
 }
 

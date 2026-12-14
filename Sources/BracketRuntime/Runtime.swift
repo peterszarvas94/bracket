@@ -27,6 +27,11 @@ public enum RuntimeIssue {
 }
 
 public extension RuntimePlugin {
+    func install(in registry: Registry) {}
+    func begin(_ document: Element) throws -> String? { nil }
+    func receive(event: String, data: [String]) throws -> Element? { nil }
+    func body(for action: Element) throws -> Data? { nil }
+    func submitted(_ fragment: Element) throws {}
     func clear() {}
 }
 
