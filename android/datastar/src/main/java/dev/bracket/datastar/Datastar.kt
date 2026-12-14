@@ -77,7 +77,9 @@ class Datastar : RuntimePlugin {
     override fun clear() = signals.clear()
 
     override fun begin(document: Element): String {
+        val initial = document[DATASTAR, "signals"].takeIf(String::isNotEmpty)?.let { JSONObject(it) }
         signals.clear()
+        if (initial != null) signals.patch(initial)
         submitted(document)
         return document[DATASTAR, "stream"]
     }

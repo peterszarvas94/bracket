@@ -53,9 +53,10 @@ private suspend fun Http.checkResponse(connection: HttpURLConnection, expected: 
     check(type.equals(expected, ignoreCase = true))
 }
 
-internal suspend fun Http.fetch(url: URL, fields: List<Pair<String, String>>? = null, json: String? = null) = withContext(Dispatchers.IO) {
+internal suspend fun Http.fetch(url: URL, method: String = "GET", fields: List<Pair<String, String>>? = null,
+                                json: String? = null) = withContext(Dispatchers.IO) {
     val expected = if (fields == null) DOCUMENT else FRAGMENT
-    val connection = connect(url, expected, if (fields == null) "GET" else "POST")
+    val connection = connect(url, expected, method)
     try {
         if (fields != null) {
             fun encode(s: String) = URLEncoder.encode(s, "UTF-8")

@@ -81,8 +81,16 @@ public final class Datastar: RuntimePlugin {
 
     public func clear() { signals.clear() }
 
-    public func begin(_ document: Element) -> String? {
+    public func begin(_ document: Element) throws -> String? {
+        let seed = document[datastarNamespace, "signals"]
+        var initial: Object = [:]
+        if !seed.isEmpty {
+            guard let object = try JSONSerialization.jsonObject(with: Data(seed.utf8)) as? Object
+            else { throw URLError(.cannotParseResponse) }
+            initial = object
+        }
         signals.clear()
+        signals.patch(initial)
         submitted(document)
         return document[datastarNamespace, "stream"]
     }

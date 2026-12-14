@@ -2,9 +2,9 @@
 
 ## Platform map
 
-**Phase 8 verified expense payments.** Both native apps recorded payments
-against the same development ledger. The next check is finding and editing
-expenses. See the [roadmap](#roadmap), [workflow inventory](#workflow-inventory)
+**Phase 9 verified expense edits.** Both native apps returned to the same
+position in a filtered list after saving. Next: attachments and PDF sharing.
+See the [roadmap](#roadmap), [workflow inventory](#workflow-inventory)
 and [demo setup](#bandcash-demo).
 
 ### Where the demo differs
@@ -12,7 +12,7 @@ and [demo setup](#bandcash-demo).
 Bandcash normally sends a **finite response to each Datastar action**.
 It can include several HTML and signal patches, a notification, or browser
 script navigation. A validation notification can travel on HTTP 200; an
-unhandled validation response can be 422. Native POSTs accept a matching
+unhandled validation response can be 422. Native POST and PUT accept a matching
 HXML fragment or a same-origin 303 and keep edits on 422. The optional
 long-lived event stream is a separate request with different retry rules.
 
@@ -23,7 +23,7 @@ explicit navigation instead of interpreting HTML or scripts on the device.
 ### Audit scope
 
 The original review compared Bracket `b42d1fc` and Bandcash `6884ac14`.
-Phases 7 and 8 update the session and payment rows with device results. The development server
+Phases 7–9 update the session, payment and navigation rows with device results. The development server
 used temporary HXML views and a seeded database. App and server rows assign responsibility;
 they do not imply that every integration exists or is required for launch.
 Platform APIs are options, not new dependencies. The inventory includes
@@ -67,15 +67,16 @@ After a lost response, neither phone repeated the write. Manually sending
 the same form again produced one payment per submission ID. Both phones
 and the browser agreed on the remaining amount and wallet balance.
 
-### Phase 9 · Find and edit expenses
+### Phase 9 · [Find and edit expenses](PHASE-9.md)
 
-**Next.** Filter and page through a band’s expenses, open a detail, edit it and go
-back. Preserve the filter, scroll position and unsaved input where appropriate.
-Let the handlers determine which methods, redirects and response types to add.
+**Verified.** Both apps opened an expense on the second page of rental
+results, corrected a rejected PUT and returned to the same row. The list
+reloaded from the server. A failed Back request kept the unsaved title
+until Retry fetched the saved detail.
 
 ### Phase 10 · Attach and share files
 
-Attach a file to an event, download a private statement and share its PDF.
+**Next.** Attach a file to an event, download a private statement and share its PDF.
 Use platform pickers, previews and sharing. Verify cancellation, denied
 access and recovery from an interrupted transfer.
 
@@ -118,7 +119,7 @@ work that belongs in a native host or on the server.
 | Send typed payment data | Int64 | Long | Datastar JSON signals | Ready | Store the amount as a number. Use ds:send to select the amount, date and submission ID for nested JSON. |
 | Prevent duplicate payments | Keep submission ID | Keep submission ID | Dialog submission ID | Server | Preserve the same submissionId for the same attempt. Deduplicate in the ledger. |
 | Confirm before paying | confirmationDialog | AlertDialog | Form confirmation | Ready | An alert can cancel or dispatch a POST. |
-| Refresh one region | Replace by ID | Replace by ID | Patch a fragment | Ready | POST can replace one matching HXML target on HTTP 200. |
+| Refresh one region | Replace by ID | Replace by ID | Patch a fragment | Ready | POST or PUT can replace one matching HXML target on HTTP 200. |
 | Report invalid input | RuntimeIssue | RuntimeIssue | 422 or feedback patch | Ready | A 422 keeps edits and reports rejection. Return a 200 form fragment for field errors. |
 | Recover a lost response | RuntimeIssue | RuntimeIssue | Review the ledger | Ready | Keep the draft and warn that the result is unknown. Never automatically repeat a payment. |
 
@@ -138,7 +139,7 @@ work that belongs in a native host or on the server.
 | Task | iOS | Android | Web | Responsibility | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Open a relative URL | URL resolution | URL resolution | Link resolution | Ready | Resolve against the last successful page and restrict requests to its origin. |
-| Navigate back to results | NavigationStack | Navigation back stack | Browser history | Partial | Local back works. Expose the committed URL for host history; remote navigation clears the local stack. |
+| Navigate back to results | ScrollViewReader | ScrollState | Browser history | Ready | Push a detail URL. Back reloads the previous query and restores the scroll offset. |
 | Handle system Back | Navigation destination, dismiss | BackHandler | History and dialog dismissal | App | Close the top presentation first. Coordinate local back with the app’s stack. |
 | Open an invitation | Universal Links, onOpenURL | Verified App Links, intent | HTTPS link | App | Register trusted routes, preserve the return path and leave public share links in the browser. |
 | Build the app shell | TabView, toolbar | NavigationBar, Scaffold | Links and landmarks | App | Use native navigation and theming. The demo’s custom dock belongs to its host. |
@@ -152,7 +153,7 @@ work that belongs in a native host or on the server.
 | Sort, filter or paginate | URLComponents | Uri.Builder | GET query string | Ready | Follow server-built links with the complete table query. |
 | Search as you type | Task cancellation | Coroutine cancellation | Fetch, AbortController | Partial | Full-page links work. Targeted GETs need query values and cancellation of stale results. |
 | Submit repeated values | URLQueryItem | Form encoding | FormData | Ready | Multiple choices send repeated names in document order. |
-| Update or delete a resource | URLRequest.httpMethod | Request method | Fetch methods | Gap | Runtime actions only POST. Bandcash uses PUT for edits and DELETE for expenses and sessions. |
+| Update or delete a resource | URLRequest.httpMethod | Request method | Fetch methods | Partial | PUT edits use the same response contract as POST. DELETE remains host-owned. |
 | Handle empty success | HTTP status | HTTP status | 204 No Content | Gap | Allow acknowledged actions without a replacement body. Keep empty responses distinct from broken fragments. |
 | Receive several patches | URLSession bytes | Response stream | Finite Datastar response | Gap | Process an action’s own event stream in order and finish at EOF. Do not reconnect or replay the write. |
 | Send native feedback | Local state or HXML | Local state or HXML | HTML toast or script | Server | Return native fragments, signals or a redirect. Never send browser scripts as native instructions. |

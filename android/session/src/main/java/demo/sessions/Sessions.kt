@@ -3,6 +3,7 @@ package demo.sessions
 import android.app.Application
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -59,7 +60,7 @@ class Account(app: Application) : AndroidViewModel(app) {
         val plugin = Datastar()
         val registry = Registry().apply { installEditors(plugin.signals) }
         runtime = Runtime("$ORIGIN/groups", registry = registry, plugin = plugin,
-            headers = { _, method -> if (method == "POST") cookies.writeHeaders() else emptyMap() },
+            headers = { _, method -> if (method == "GET") emptyMap() else cookies.writeHeaders() },
             onResponse = { response ->
                 when {
                     response.status == 401 || response.redirect?.path == "/login" -> {
@@ -181,7 +182,10 @@ class Sessions : ComponentActivity() {
                             }
                         }
                         Spacer(Modifier.height(16.dp))
-                        if (runtime != null) key(runtime) { RemoteScreen(runtime) }
+                        if (runtime != null) key(runtime) {
+                            BackHandler(runtime.canGoBack) { runtime.back() }
+                            RemoteScreen(runtime)
+                        }
                         else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
                             horizontalAlignment = Alignment.CenterHorizontally) {
                             if (account.message.isNotEmpty()) Text(account.message)

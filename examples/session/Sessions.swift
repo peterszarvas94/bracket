@@ -34,7 +34,7 @@ private final class StopRedirects: NSObject, URLSessionTaskDelegate {
         registry.installEditors(plugin.signals)
         runtime = Runtime(
             origin: origin.appending(path: "groups"), registry: registry, plugin: plugin, configuration: configuration,
-            headers: { [weak self] _, method in method == "POST" ? self?.writeHeaders ?? [:] : [:] }
+            headers: { [weak self] _, method in method == "GET" ? [:] : self?.writeHeaders ?? [:] }
         ) { [weak self] response, redirect in
             guard let self else { return }
             if response.statusCode == 401 || redirect?.path == "/login" {

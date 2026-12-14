@@ -19,7 +19,7 @@ public enum RuntimeIssue {
 
 @MainActor public protocol RuntimePlugin: AnyObject {
     func install(in registry: Registry)
-    func begin(_ document: Element) -> String?
+    func begin(_ document: Element) throws -> String?
     func receive(event: String, data: [String]) throws -> Element?
     func body(for action: Element) throws -> Data?
     func submitted(_ fragment: Element)
@@ -36,6 +36,13 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
         completionHandler(nil)
     }
+}
+
+// A return address never retains a protected document or a form.
+@MainActor private final class Visit {
+    let url: URL
+    var offset: CGFloat = 0
+    init(_ url: URL) { self.url = url }
 }
 
 @MainActor public final class Runtime: ObservableObject {
@@ -56,7 +63,11 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     public let registry: Registry
     public private(set) var drafts = Drafts()
     private let origin: URL
-    private var page: URL
+    private var page: URL { visit.url }
+    @Published fileprivate var visit: Visit
+    private var history: [Visit] = []
+    private enum Move { case replace, push, back }
+    private var move = Move.replace
     private var destination: URL
     private var stream: URL?
     private let plugin: RuntimePlugin?
@@ -73,7 +84,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         self.headers = headers
         self.onResponse = onResponse
         self.origin = origin
-        self.page = origin
+        self.visit = Visit(origin)
         self.destination = origin
         self.registry = registry
         self.plugin = plugin
@@ -90,6 +101,9 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         session.invalidateAndCancel()
         stream = nil
         document = nil
+        history.removeAll()
+        visit = Visit(origin)
+        destination = origin
         stack = []
         drafts = Drafts()
         plugin?.clear()
@@ -143,8 +157,10 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
             guard link["action"] == "navigate",
                   let target = try? resolve(link["href"]) else { return }
             destination = target
+            move = .replace
         } else if !navigationFailed {
             destination = page
+            move = .replace
         }
         startNavigation()
     }
@@ -163,8 +179,17 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         updateIssue = nil
     }
 
+    public var canGoBack: Bool { !stack.isEmpty || !history.isEmpty }
+
     public func back() {
-        if !saving && !loading && !stack.isEmpty { stack.removeLast() }
+        guard !closed, !saving, !loading else { return }
+        if !stack.isEmpty {
+            stack.removeLast()
+        } else if let previous = history.last {
+            destination = previous.url
+            move = .back
+            startNavigation()
+        }
     }
 
     public func follow(_ action: Element, form: Element? = nil) {
@@ -173,8 +198,13 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         case "navigate": navigate(action)
         case "back": back()
         case "push":
-            if action["href"].hasPrefix("#"), document?.body(action.destination) != nil {
-                stack.append(action.destination)
+            let href = action["href"]
+            if href.hasPrefix("#") {
+                if document?.body(action.destination) != nil { stack.append(action.destination) }
+            } else if !href.isEmpty, let target = try? resolve(href) {
+                destination = target
+                move = .push
+                startNavigation()
             }
         case "replace":
             let fields = form.map { drafts.fields(in: $0, registry: registry) } ?? []
@@ -198,14 +228,23 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
                 guard doc.tag == "doc", !screens.isEmpty, screens.allSatisfy({ $0.child("body") != nil }) else {
                     throw URLError(.cannotParseResponse)
                 }
-                page = target
+                let live = try plugin?.begin(doc)
+                // Commit history only after the destination is usable. Retry
+                // keeps the pending move, including a failed Back request.
+                switch move {
+                case .push:
+                    history.append(visit)
+                    visit = Visit(target)
+                case .back: visit = history.removeLast()
+                case .replace: visit = Visit(target)
+                }
                 updateIssue = nil
                 drafts = Drafts()
                 stack = []
                 document = doc
                 reconnecting = false
                 stream = nil
-                if let path = plugin?.begin(doc), !path.isEmpty {
+                if let path = live, !path.isEmpty {
                     stream = try? resolve(path, relativeTo: target)
                     if stream == nil { print("Ignoring invalid stream URL") }
                 }
@@ -267,29 +306,30 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     }
 
     private func submit(_ action: Element, items: [URLQueryItem]) async -> Bool {
-        guard !closed, action["action"] == "replace", action["verb"] == "post", !saving, !loading else { return false }
+        guard !closed, action["action"] == "replace", ["post", "put"].contains(action["verb"]),
+              !saving, !loading else { return false }
         updateIssue = nil
         saving = true
         defer { saving = false }
         do {
-            var post = try request(resolve(action["href"]), method: "POST", accept: fragmentType)
+            var write = try request(resolve(action["href"]), method: action["verb"].uppercased(), accept: fragmentType)
             if let body = try plugin?.body(for: action) {
-                post.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                post.httpBody = body
+                write.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                write.httpBody = body
             } else {
-                post.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+                write.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
                 var fields = URLComponents()
                 fields.queryItems = items
-                post.httpBody = fields.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B").data(using: .utf8)
+                write.httpBody = fields.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B").data(using: .utf8)
             }
-            let (data, response) = try await session.data(for: post)
+            let (data, response) = try await session.data(for: write)
             guard !closed else { return false }
             try check(response, fragmentType)
             let fragment = try Document.parse(data)
             guard fragment["id"] == action["target"], !fragment["id"].isEmpty else {
                 throw URLError(.cannotParseResponse)
             }
-            // A filtered stream can remove the target before its POST returns.
+            // A filtered stream can remove the target before its write returns.
             guard document?.replace(fragment) == true else { return false }
             drafts.clear(fragment["id"])
             drafts.resetVisibility(in: fragment)
@@ -303,6 +343,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         } catch HTTPFailure.seeOther(let target) {
             // Only the GET can be retried if the next document fails.
             destination = target
+            move = history.last?.url == target ? .back : .replace
             startNavigation()
             return false
         } catch {
@@ -338,10 +379,32 @@ public struct RemoteScreen: View {
             if runtime.loading || runtime.saving { ProgressView() }
             RuntimeNotice(runtime)
             if let screen = runtime.screen {
-                ScrollView {
-                    HXMLView(screen, registry: runtime.registry, drafts: runtime.drafts, follow: runtime.follow)
-                        .disabled(runtime.saving || runtime.loading)
+                let visit = runtime.visit
+                let restore = visit.offset
+                ScrollViewReader { reader in
+                    ScrollView {
+                        HXMLView(screen, registry: runtime.registry, drafts: runtime.drafts, follow: runtime.follow)
+                            .disabled(runtime.saving || runtime.loading)
+                            .id(ObjectIdentifier(visit))
+                            .background {
+                                GeometryReader { geometry in
+                                    Color.clear.onAppear {
+                                        guard restore > 0, let viewport = geometry.bounds(of: .scrollView) else { return }
+                                        // scrollTo aligns the same fractional point in
+                                        // the content and viewport, yielding y * travel.
+                                        let travel = geometry.size.height - viewport.height
+                                        guard travel > 0 else { return }
+                                        reader.scrollTo(ObjectIdentifier(visit),
+                                            anchor: UnitPoint(x: 0.5, y: min(restore / travel, 1)))
+                                    }
+                                }
+                            }
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView) } action: { frame in
+                                visit.offset = max(0, -frame.minY)
+                            }
+                    }
                 }
+                .id(ObjectIdentifier(visit))
             }
         }
         .task(id: runtime.revision) { await runtime.connect() }
