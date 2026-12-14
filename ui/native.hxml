@@ -1,0 +1,100 @@
+{{define "screen"}}<doc xmlns="https://hyperview.org/hyperview"
+     xmlns:live="urn:demo:live" live:href="{{.Stream}}">
+  <screen id="home">
+    <body>
+      <header>
+        <text style="title">{{.Title}}</text>
+        <view style="drawer">
+          {{template "destination" .Breakdown}}
+          {{template "destination" .Create}}
+        </view>
+        <view style="menu">
+          {{range .Menu}}<text action="navigate" href="{{.Href}}" {{if .Selected}}style="selected"{{end}}>{{.Label}}</text>{{end}}
+        </view>
+      </header>
+      {{template "metric" .Metric}}
+      {{template "list" .List}}
+      <view style="navigation">
+        {{range .Tabs}}<text action="navigate" href="{{.Href}}" style="{{.Icon}}{{if .Selected}} selected{{end}}">{{.Label}}</text>{{end}}
+      </view>
+      <text style="fab" action="push" href="#{{.Create.ID}}">{{.Create.Label}}</text>
+    </body>
+  </screen>
+  <screen id="{{.Breakdown.ID}}">
+    <body>
+      <header>
+        <text style="title">{{.Summary.Label}}</text>
+        <text action="back">Back</text>
+      </header>
+      {{template "summary" .Summary}}
+    </body>
+  </screen>
+  <screen id="{{.Create.ID}}">
+    <body>
+      <header>
+        <text style="title">{{.Form.Submit.Label}}</text>
+        <text action="back">Back</text>
+      </header>
+      {{template "form" .Form}}
+    </body>
+  </screen>
+</doc>{{end}}
+
+{{define "destination"}}<text action="push" href="#{{.ID}}" style="{{.Icon}}">{{.Label}}</text>{{end}}
+
+{{define "summary"}}<list xmlns="https://hyperview.org/hyperview" id="{{.ID}}">
+  {{range .Items}}
+  <item key="{{.ID}}">
+    <text style="headline">{{.Title}}</text>
+    <text style="trailing">{{.Value}}</text>
+  </item>
+  {{end}}
+</list>{{end}}
+
+{{define "metric"}}<view xmlns="https://hyperview.org/hyperview" id="{{.ID}}" style="banner">
+  <text style="caption">{{.Label}}</text>
+  <text style="display">{{.Value}}</text>
+</view>{{end}}
+
+{{define "form"}}<form xmlns="https://hyperview.org/hyperview" id="{{.ID}}">
+  {{if .Saved}}<behavior trigger="load" action="back"/>{{end}}
+  {{range .Fields}}
+    {{if .Options}}
+    <picker-field name="{{.Name}}" placeholder="{{.Label}}" value="{{.Value}}">
+      {{range .Options}}<picker-item label="{{.}}" value="{{.}}"/>{{end}}
+    </picker-field>
+    {{else}}
+    <text-field name="{{.Name}}" placeholder="{{.Label}}" value="{{.Value}}"
+      {{if .Numeric}}keyboard-type="number-pad"{{end}}/>
+    {{end}}
+  {{end}}
+  {{if .Error}}<text style="error">{{.Error}}</text>{{end}}
+  <text style="primary" href="{{.Submit.Href}}" verb="post" action="replace" target="{{.ID}}">{{.Submit.Label}}</text>
+</form>{{end}}
+
+{{define "list"}}<view xmlns="https://hyperview.org/hyperview" id="{{.ID}}">
+  <view style="row">
+    <text style="heading">{{.Label}}</text>
+    <text style="badge">{{len .Items}}</text>
+  </view>
+  {{if .Items}}<list>
+    {{range .Items}}{{template "item" .}}{{end}}
+  </list>{{else}}<text style="muted">{{.Empty}}</text>{{end}}
+</view>{{end}}
+
+{{define "item"}}<item xmlns="https://hyperview.org/hyperview" xmlns:alert="https://hyperview.org/hyperview-alert"
+      id="{{.ID}}" key="{{.ID}}" style="details">
+  <text style="headline">{{.Title}}</text>
+  <text style="muted">{{.Detail}}</text>
+  <text style="amount">{{.Value}}</text>
+  {{if .Status}}<text style="badge">{{.Status}}</text>{{end}}
+  {{range .Actions}}
+  <view style="action">
+    <text>{{.Label}}</text>
+    <behavior action="alert" alert:title="{{.Confirm.Title}}" alert:message="{{.Confirm.Message}}">
+      <alert:option alert:label="{{.Confirm.Cancel}}" alert:style="cancel"/>
+      <alert:option alert:label="{{.Label}}" href="{{.Href}}" verb="post" action="replace" target="{{$.ID}}"/>
+    </behavior>
+  </view>
+  {{end}}
+</item>{{end}}
