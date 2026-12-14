@@ -148,6 +148,17 @@ Give the element an `id` and use it as the action’s `target`. These actions ne
 
 **Writing prompt** shows or hides the question. Use `show` and `hide` for separate buttons. **Clear note** edits the field without submitting the form.
 
+### Share a value
+
+```xml
+<form id="book">
+  <text-field name="title" value="Kindred"/>
+  <text bind="title"/>
+</form>
+```
+
+The text updates as you type. An unnamed input with `bind="title"` can edit the same value. Only the named field submits. Bindings stay inside the form and work offline, including with [custom fields](/plugins/custom-plugins).
+
 ### Load a remote screen
 
 Add `BracketRuntime` or `:runtime` for HTTP. Create a runtime for the initial URL and pass it to `RemoteScreen`. Keep it alive across redraws with `@StateObject` or an Android `ViewModel`.

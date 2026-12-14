@@ -46,7 +46,7 @@ var components = []family{
 		{"Search", "searchable", "SearchBar", "<input type=search>", "Gap", "Query and clear action"},
 		{"Email field", "+TextField, email keyboard", "+TextField, email keyboard", "<input type=email>", "Partial", "Keyboard hint only"},
 		{"Autocomplete", "searchSuggestions", "+Dropdown with filtered options", "<datalist>", "Gap", "Suggestions"},
-		{"Date picker", "DatePicker", "DatePicker", "<input type=date>", "Gap", "Calendar date"},
+		{"Date picker", "DatePicker", "DatePicker", "<input type=date>", "Example", "fields:date in Book club"},
 		{"Time picker", "DatePicker, hour and minute", "TimePicker", "<input type=time>", "Gap", "Local time"},
 		{"Date range", "+Two date pickers", "DateRangePicker", "+two date inputs", "Gap", "Start and end"},
 		{"Color picker", "ColorPicker", "+Palette and sliders", "<input type=color>", "Gap", "Color value"},

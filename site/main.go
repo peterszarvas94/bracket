@@ -109,6 +109,7 @@ func main() {
 	for _, path := range []string{
 		"examples/offline/reading.hxml", "examples/offline/Reading.swift", "android/offline/src/main/java/demo/reading/Reading.kt",
 		"examples/plain/shelf.templ", "examples/plain/Club.swift", "android/plain/src/main/java/demo/club/Club.kt",
+		"examples/fields/DateField.swift", "examples/fields/DateField.kt",
 		"examples/host/build.gradle.kts", "examples/live/README.md", "examples/live/main.go",
 		"examples/live/live.templ", "examples/live/Live.swift", "examples/live/Live.kt",
 		"Package.swift",

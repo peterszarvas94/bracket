@@ -12,12 +12,14 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import demo.fields.installDateField
 import dev.bracket.controls.installControls
 import dev.bracket.renderer.Registry
 import dev.bracket.runtime.RemoteScreen
 import dev.bracket.runtime.Runtime
 
 class ClubRuntime(omit: String?) : Runtime("http://10.0.2.2:8790/", Registry().apply {
+    installDateField()
     if (omit != "controls") installControls()
     if (omit != "featured") element("urn:example:shelf", "featured") { node ->
         Card {

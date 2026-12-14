@@ -66,11 +66,11 @@ xcrun simctl install booted ios/build/Club.app
 xcrun simctl launch booted demo.club
 ```
 
-Choose **Solaris**. The new cover arrives in the same response as the title and author. Open **Next meeting**, then try **Suggest a title**.
+Choose **Solaris**. The new cover arrives in the same response as the title and author. Open **Suggest a title** and choose a **Meeting date**. The [native date picker](/plugins/custom-plugins) submits a calendar day alongside the other fields.
 
 1. Select **Audio**, tap **All** and turn on **Bring a copy**. Open the **Discussion guide**. Confirm a preview without a title. The server returns an error, closes the guide and keeps your choices.
 2. Enter **Dune**, tap **Preview** and cancel. Only confirmed previews appear in the server log.
-3. Confirm the next preview. Tap **None**, turn off **Bring a copy** and preview again. The summary now shows only **Audio**.
+3. Confirm the next preview. Tap **None**, turn off **Bring a copy** and preview again. The summary now shows the date and **Audio**.
 
 Source: [HXML template](examples/plain/shelf.templ), [SwiftUI](examples/plain/Club.swift) and [Compose](android/plain/src/main/java/demo/club/Club.kt).
 
