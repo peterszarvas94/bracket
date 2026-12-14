@@ -93,7 +93,9 @@ No DTDs. The parser limits nesting to 128 elements.
   `<behavior trigger="load" action="back"/>` in that response pops the screen.
   General load triggers and remote navigation stacks are outside this subset.
 - HTTP links resolve against the active page and must stay on the original
-  origin. Automatic redirects are disabled. Use HTTPS beyond local development.
+  origin. Transport redirects are disabled. Only a POST `303` with a valid
+  same-origin `Location` starts a new document GET. Resolve `Location`
+  against the POST URL. Use HTTPS beyond local development.
 
 ### App-owned HTTP sessions
 
@@ -135,18 +137,23 @@ custom shell. `runtime.issue` exposes a `RuntimeIssue` without parsing text.
 
 - **Failed GET** (`.navigation` in Swift, `Navigation` in Kotlin). Keep the
   screen, local stack, drafts and base URL. `retryNavigation()` retries
-  the failed destination.
+  the failed destination, including after a POST `303`. It sends only a GET.
+- **Rejected POST** (`.updateRejected`, `UpdateRejected`). Return `422` when
+  the server rejected the input without saving. The runtime keeps the draft
+  and shows a dismissible notice. It does not render the response body.
 - **Unconfirmed POST** (`.updateUnconfirmed`, `UpdateUnconfirmed`). Keep the
   input. `dismissUpdateNotice()` clears the notice without sending a request.
   A pending navigation retry becomes visible again.
 - **Stream interrupted** (`.reconnecting`, `Reconnecting`). Retry automatically.
   `runtime.reconnecting` remains observable while another notice is visible.
 
-HTTP success requires status 200 and the expected media type. A document
-(`application/vnd.hyperview+xml`) must contain screens with bodies. A POST
-response (`application/vnd.hyperview_fragment+xml`) must match the target ID.
-Return a valid form fragment for field errors. A lost or invalid response
-cannot establish whether a write happened. The runtime never replays it.
+A GET requires `200` and a document (`application/vnd.hyperview+xml`) with
+screens containing bodies. A `200` POST response must be a fragment
+(`application/vnd.hyperview_fragment+xml`) matching the target ID. For
+field-specific errors, return that fragment with the draft and messages.
+For a fresh document, return `303` instead. A missing or off-origin `Location`,
+other redirects and lost responses leave the write unconfirmed. The runtime
+never replays it.
 
 On iOS, attach `runtime.connect()` to `.task(id: runtime.revision)` in a
 custom shell. Navigation restarts that task; after failure the displayed

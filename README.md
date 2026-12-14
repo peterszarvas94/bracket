@@ -9,9 +9,9 @@ Datastar as needed. See [Compatibility](COMPATIBILITY.md) for the HXML and
 Datastar subsets, [Phase 1](PHASE-1.md) for the design, [Phase 2](PHASE-2.md)
 for standalone hosts and recovery, [Phase 3](PHASE-3.md) for native forms,
 [Phase 4](PHASE-4.md) for local actions, [Phase 5](PHASE-5.md) for images,
-[Phase 6](PHASE-6.md) for grouped lists and [Phase 7](PHASE-7.md) for
-app-owned HTTP sessions. The [roadmap](PLATFORM.md#roadmap) follows real
-Bandcash workflows, starting with a signed-in expense list.
+[Phase 6](PHASE-6.md) for grouped lists, [Phase 7](PHASE-7.md) for
+app-owned HTTP sessions and [Phase 8](PHASE-8.md) for recording an expense
+payment. The [roadmap](PLATFORM.md#roadmap) follows real Bandcash workflows.
 
 Run `make docs` and open **Component matrix** under **Reference** at
 `/reference/components` to compare SwiftUI, Android Compose and the web.

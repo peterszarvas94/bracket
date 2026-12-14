@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.bracket.datastar.Datastar
+import dev.bracket.renderer.Registry
 import dev.bracket.runtime.RemoteScreen
 import dev.bracket.runtime.Runtime
 import java.net.CookieHandler
@@ -55,7 +56,9 @@ class Account(app: Application) : AndroidViewModel(app) {
 
     fun openGroups() {
         denied = false
-        runtime = Runtime("$ORIGIN/groups", plugin = Datastar(),
+        val plugin = Datastar()
+        val registry = Registry().apply { installEditors(plugin.signals) }
+        runtime = Runtime("$ORIGIN/groups", registry = registry, plugin = plugin,
             headers = { _, method -> if (method == "POST") cookies.writeHeaders() else emptyMap() },
             onResponse = { response ->
                 when {

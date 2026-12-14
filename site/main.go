@@ -107,6 +107,7 @@ func main() {
 		"examples/host/build.gradle.kts", "examples/live/README.md", "examples/live/main.go",
 		"examples/live/live.templ", "examples/live/Live.swift", "examples/live/Live.kt",
 		"examples/session/Sessions.swift", "android/session/src/main/java/demo/sessions/Sessions.kt",
+		"examples/session/Editors.swift", "android/session/src/main/java/demo/sessions/Editors.kt",
 		"android/session/src/main/java/demo/sessions/Cookies.kt",
 		"ui/native.templ", "ui/web.templ", "android/build.gradle.kts", "main.go", "Package.swift",
 	} {

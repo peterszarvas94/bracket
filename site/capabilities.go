@@ -18,12 +18,12 @@ var capabilities = []family{
 	{"First expense payment", []matrixRow{
 		{"Open and cancel a form", "Embedded screen, Back", "Embedded screen, Back", "Dialog or route", "Ready", "Use push and back for screens in the same document."},
 		{"Enter an amount and date", "FormatStyle, DatePicker", "NumberFormat, DatePicker", "Localized fields", "App", "Keep display text separate from the integer amount and calendar date."},
-		{"Submit a native field", "Binding", "Compose state", "Named form control", "Partial", "Registered elements render but ordinary form collection skips them. Allow a native value to join submission."},
-		{"Send typed payment data", "Encodable", "JSONObject", "Datastar JSON signals", "Partial", "ds:send selects nested values. Text bindings emit strings. A host can supply a typed request body today."},
+		{"Submit a native field", "Binding", "Compose state", "Named form control", "Partial", "Registered editors can write signals for ds:send. Ordinary URL-encoded form collection skips custom elements."},
+		{"Send typed payment data", "Int64", "Long", "Datastar JSON signals", "Ready", "Store the amount as a number. Use ds:send to select the amount, date and submission ID for nested JSON."},
 		{"Prevent duplicate payments", "Keep submission ID", "Keep submission ID", "Dialog submission ID", "Server", "Preserve the same submissionId for the same attempt. Deduplicate in the ledger."},
 		{"Confirm before paying", "confirmationDialog", "AlertDialog", "Form confirmation", "Ready", "An alert can cancel or dispatch a POST."},
 		{"Refresh one region", "Replace by ID", "Replace by ID", "Patch a fragment", "Ready", "POST can replace one matching HXML target on HTTP 200."},
-		{"Report invalid input", "HTTPURLResponse", "Response code and error body", "422 or feedback patch", "Partial", "A 200 form fragment works. Distinguish a known rejection from an unknown write outcome and retain edits."},
+		{"Report invalid input", "RuntimeIssue", "RuntimeIssue", "422 or feedback patch", "Ready", "A 422 keeps edits and reports rejection. Return a 200 form fragment for field errors."},
 		{"Recover a lost response", "RuntimeIssue", "RuntimeIssue", "Review the ledger", "Ready", "Keep the draft and warn that the result is unknown. Never automatically repeat a payment."},
 	}},
 	{"Sessions and identity", []matrixRow{

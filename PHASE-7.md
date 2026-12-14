@@ -70,4 +70,4 @@ Verified on the Asimov Android emulator and a Revyl iOS simulator:
 - Both hosts sent `DELETE /session`. The server had zero active sessions
   afterwards. Cold launches showed email sign-in again.
 
-The next check is an actual payment, including validation and a lost response.
+[Phase 8](PHASE-8.md) uses the same sessions to record an expense payment.
