@@ -14,7 +14,7 @@ templ shelf(solaris bool) {
 	<doc xmlns="https://hyperview.org/hyperview" xmlns:books="urn:example:shelf" xmlns:controls="urn:bracket:controls">
 		<screen id="shelf">
 			<styles>
-				<style id="title" fontSize="30" fontWeight="bold"></style>
+				<style id="title" fontRole="largeTitle" fontWeight="bold"></style>
 				<style id="row" flexDirection="row"></style>
 				<style id="cover" width="80" height="112" resizeMode="contain"></style>
 			</styles>
@@ -40,8 +40,8 @@ templ shelf(solaris bool) {
 		</screen>
 		<screen id="suggest">
 			<styles>
-				<style id="title" fontSize="28" fontWeight="bold"></style>
-				<style id="label" fontSize="16" fontWeight="bold"></style>
+				<style id="title" fontRole="title" fontWeight="bold"></style>
+				<style id="label" fontRole="headline" fontWeight="bold"></style>
 				<style id="row" flexDirection="row"></style>
 			</styles>
 			<body>

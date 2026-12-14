@@ -283,7 +283,15 @@ class RenderContext internal constructor(
                 "text" -> {
                     val label: @Composable () -> Unit = {
                         Text(bound?.value ?: props.text, color = color(style["color"], Color.Unspecified),
-                            fontSize = style["fontSize"]?.toFloatOrNull()?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,
+                            style = when (style["fontRole"]) {
+                                "largeTitle" -> MaterialTheme.typography.displaySmall
+                                "title" -> MaterialTheme.typography.headlineMedium
+                                "headline" -> MaterialTheme.typography.titleMedium
+                                "caption" -> MaterialTheme.typography.labelSmall
+                                else -> LocalTextStyle.current.let { base ->
+                                    style["fontSize"]?.toFloatOrNull()?.let { base.copy(fontSize = it.sp) } ?: base
+                                }
+                            },
                             fontWeight = if (style["fontWeight"] == "bold") FontWeight.Bold else null)
                     }
                     if (action != null) Button(onClick = ::press, modifier = modifier, enabled = enabled) { label() }

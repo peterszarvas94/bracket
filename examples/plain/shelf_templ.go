@@ -36,7 +36,7 @@ func shelf(solaris bool) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<doc xmlns=\"https://hyperview.org/hyperview\" xmlns:books=\"urn:example:shelf\" xmlns:controls=\"urn:bracket:controls\"><screen id=\"shelf\"><styles><style id=\"title\" fontSize=\"30\" fontWeight=\"bold\"></style><style id=\"row\" flexDirection=\"row\"></style><style id=\"cover\" width=\"80\" height=\"112\" resizeMode=\"contain\"></style></styles><body><header><text style=\"title\">Book club</text></header><books:featured>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<doc xmlns=\"https://hyperview.org/hyperview\" xmlns:books=\"urn:example:shelf\" xmlns:controls=\"urn:bracket:controls\"><screen id=\"shelf\"><styles><style id=\"title\" fontRole=\"largeTitle\" fontWeight=\"bold\"></style><style id=\"row\" flexDirection=\"row\"></style><style id=\"cover\" width=\"80\" height=\"112\" resizeMode=\"contain\"></style></styles><body><header><text style=\"title\">Book club</text></header><books:featured>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -51,7 +51,7 @@ func shelf(solaris bool) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</books:featured> <controls:menu label=\"Choose a book\"><text action=\"navigate\" href=\"/\">Kindred</text> <text action=\"navigate\" href=\"/?book=solaris\">Solaris</text></controls:menu> <controls:sheet label=\"Next meeting\"><text>Thursday at 6 pm</text> <text>Main library, room 2</text></controls:sheet> <text action=\"push\" href=\"#suggest\">Suggest a title</text></body></screen> <screen id=\"suggest\"><styles><style id=\"title\" fontSize=\"28\" fontWeight=\"bold\"></style><style id=\"label\" fontSize=\"16\" fontWeight=\"bold\"></style><style id=\"row\" flexDirection=\"row\"></style></styles><body><text action=\"back\">Back</text> <text style=\"title\">Suggest a title</text>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</books:featured> <controls:menu label=\"Choose a book\"><text action=\"navigate\" href=\"/\">Kindred</text> <text action=\"navigate\" href=\"/?book=solaris\">Solaris</text></controls:menu> <controls:sheet label=\"Next meeting\"><text>Thursday at 6 pm</text> <text>Main library, room 2</text></controls:sheet> <text action=\"push\" href=\"#suggest\">Suggest a title</text></body></screen> <screen id=\"suggest\"><styles><style id=\"title\" fontRole=\"title\" fontWeight=\"bold\"></style><style id=\"label\" fontRole=\"headline\" fontWeight=\"bold\"></style><style id=\"row\" flexDirection=\"row\"></style></styles><body><text action=\"back\">Back</text> <text style=\"title\">Suggest a title</text>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

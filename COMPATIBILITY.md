@@ -57,6 +57,9 @@ No DTDs. The parser limits nesting to 128 elements.
 - Give each form a unique `id` and each field a unique `name` within that form.
   Fields can be direct children or inside `view`, `header`, list rows and
   section titles. Both lists collect fields in display order through `items`.
+- Prefer `fontRole="largeTitle"`, `title`, `headline` or `caption` for text.
+  Roles use SwiftUI text styles and Material typography, taking precedence
+  over a numeric `fontSize`.
   Custom inputs registered with `Registry.field` contribute one string under
   their `name`. Submission skips unnamed fields, nested forms and ordinary
   custom elements, including their children.

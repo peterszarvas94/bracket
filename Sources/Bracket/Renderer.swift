@@ -396,8 +396,15 @@ private struct Node: View {
                 .accessibilityHidden(node.press == nil)
         } else if node.tag == "text" {
             let size = Double(rule["fontSize"] ?? "")
+            let role: Font? = switch rule["fontRole"] {
+            case "largeTitle": .largeTitle
+            case "title": .title
+            case "headline": .headline
+            case "caption": .caption
+            default: nil
+            }
             Text(context.binding(node["bind"])?.wrappedValue ?? props.text)
-                .font(size.map { .system(size: CGFloat($0)) } ?? .body)
+                .font(role ?? size.map { .system(size: CGFloat($0)) } ?? .body)
                 .fontWeight(rule["fontWeight"] == "bold" ? .bold : nil)
                 .foregroundColor(color(rule["color"]))
                 .accessibilityAddTraits(context.inSectionTitle && node.press == nil ? .isHeader : [])
