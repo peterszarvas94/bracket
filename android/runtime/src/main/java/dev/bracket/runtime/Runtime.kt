@@ -2,7 +2,7 @@ package dev.bracket.runtime
 
 import android.util.Log
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.ui.Modifier
@@ -39,10 +39,17 @@ open class Runtime(
     private val http = Http(headers, onResponse)
     private var subscription: Job? = null
     private var document by mutableStateOf<Element?>(null)
-    private var path = URL(origin).resolve(origin)
+    private val initial = URL(origin).resolve(origin)
+    private var path = initial
     private var destination = path
+    private enum class Move { Replace, Push, Back }
+    private var move = Move.Replace
+    private class Visit(val url: URL, val scroll: ScrollState)
+    private val history = mutableStateListOf<Visit>()
+    internal var scroll by mutableStateOf(ScrollState(0))
+        private set
     private val stack = mutableStateListOf<String>()
-    val canGoBack get() = stack.isNotEmpty()
+    val canGoBack get() = stack.isNotEmpty() || history.isNotEmpty()
     val root get() = document?.children?.firstOrNull { it.tag == "screen" }
     val screen get() = document?.children?.let { screens ->
         screens.find { it.tag == "screen" && it["id"] == stack.lastOrNull() } ?: root
@@ -75,6 +82,10 @@ open class Runtime(
         viewModelScope.cancel()
         document = null
         stack.clear()
+        history.clear()
+        path = initial
+        destination = initial
+        scroll = ScrollState(0)
         drafts = Drafts()
         plugin?.clear()
         loading = false
@@ -85,7 +96,9 @@ open class Runtime(
     }
 
     fun back() {
-        if (canGoBack && !saving && !loading) stack.removeAt(stack.lastIndex)
+        if (saving || loading) return
+        if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
+        else history.lastOrNull()?.let { navigate(it.url, Move.Back) }
     }
 
     // Dock destinations are peers: switching tabs doesn't pile up Back entries.
@@ -94,7 +107,7 @@ open class Runtime(
         follow(link)
     }
 
-    fun load() = navigate(if (navigationFailed) destination else path)
+    fun load() = if (navigationFailed) navigate(destination, move) else navigate(path)
 
     fun retryNavigation() {
         if (navigationFailed) load()
@@ -104,13 +117,14 @@ open class Runtime(
         updateIssue = null
     }
 
-    private fun navigate(url: URL) {
+    private fun navigate(url: URL, direction: Move = Move.Replace) {
         if (!viewModelScope.isActive || saving || loading) return
-        startNavigation(url)
+        startNavigation(url, direction)
     }
 
-    private fun startNavigation(url: URL) {
+    private fun startNavigation(url: URL, direction: Move) {
         destination = url
+        move = direction
         navigationFailed = false
         loading = true
         viewModelScope.launch {
@@ -120,13 +134,16 @@ open class Runtime(
                 require(doc.tag == "doc" && screens.isNotEmpty() && screens.all { screen ->
                     screen.children.any { it.tag == "body" }
                 })
+                val live = plugin?.begin(doc)
                 subscription?.cancel()
                 reconnecting = false
+                // Commit history only after a valid GET. Retry keeps its direction.
+                if (direction == Move.Push) history.add(Visit(path, scroll))
+                scroll = if (direction == Move.Back) history.removeAt(history.lastIndex).scroll else ScrollState(0)
                 path = url
                 updateIssue = null
                 stack.clear()
                 drafts = Drafts()
-                val live = plugin?.begin(doc)
                 document = doc
                 if (!live.isNullOrEmpty()) {
                     val stream = runCatching { path.resolve(live) }.getOrNull()
@@ -170,8 +187,7 @@ open class Runtime(
         }
     }
 
-    // Top-level links GET a fresh document. Push opens an embedded screen
-    // while the screen underneath continues to receive live patches.
+    // Only a local push shares the current document's drafts and stream.
     fun follow(link: Element, form: Element? = null) {
         if (!viewModelScope.isActive || saving || loading) return
         when (link["action"]) {
@@ -181,11 +197,17 @@ open class Runtime(
                 return navigate(target)
             }
             "push" -> {
-                val id = link["href"].removePrefix("#")
-                if (link["href"].startsWith("#") && document?.children?.any { it.tag == "screen" && it["id"] == id } == true) stack.add(id)
+                val href = link["href"]
+                if (href.startsWith("#")) {
+                    val id = href.drop(1)
+                    if (document?.children?.any { it.tag == "screen" && it["id"] == id } == true) stack.add(id)
+                } else if (href.isNotEmpty()) {
+                    val target = runCatching { path.resolve(href) }.getOrNull() ?: return
+                    navigate(target, Move.Push)
+                }
                 return
             }
-            "replace" -> if (link["verb"] != "post") return
+            "replace" -> if (link["verb"] != "post" && link["verb"] != "put") return
             else -> { Log.w("Bracket", "Unsupported HXML action: ${link["action"]}"); return }
         }
         dismissUpdateNotice()
@@ -193,7 +215,7 @@ open class Runtime(
         viewModelScope.launch {
             try {
                 val fields = form?.let { drafts.fields(it, registry) }.orEmpty()
-                val replacement = http.fetch(path.resolve(link["href"]), fields, plugin?.body(link))
+                val replacement = http.fetch(path.resolve(link["href"]), link["verb"].uppercase(), fields, plugin?.body(link))
                 val target = link["target"]
                 require(replacement["id"] == target)
                 val next = document?.replace(target, replacement)
@@ -204,14 +226,20 @@ open class Runtime(
                 plugin?.submitted(replacement)
                 if (replacement.children.any {
                     it.tag == "behavior" && it["trigger"] == "load" && it["action"] == "back"
-                } && canGoBack) stack.removeAt(stack.lastIndex)
+                }) {
+                    saving = false
+                    back()
+                }
             } catch (e: Exception) {
                 ensureActive()
                 val response = (e as? HttpFailure)?.response
                 when {
                     response?.status == 422 -> updateIssue = RuntimeIssue.UpdateRejected
                     // Retry only the GET if the next document fails.
-                    response?.status == 303 && response.redirect != null -> startNavigation(response.redirect)
+                    response?.status == 303 && response.redirect != null -> {
+                        val returning = history.lastOrNull()?.url?.toExternalForm() == response.redirect.toExternalForm()
+                        startNavigation(response.redirect, if (returning) Move.Back else Move.Replace)
+                    }
                     else -> updateIssue = RuntimeIssue.UpdateUnconfirmed
                 }
             } finally {
@@ -240,8 +268,10 @@ open class Runtime(
     Column {
         if (runtime.loading || runtime.saving) LinearProgressIndicator()
         RuntimeNotice(runtime)
-        Column(Modifier.verticalScroll(rememberScrollState())) {
-            runtime.screen?.let { RuntimeContent(it, runtime) }
+        key(runtime.scroll) {
+            Column(Modifier.verticalScroll(runtime.scroll)) {
+                runtime.screen?.let { RuntimeContent(it, runtime) }
+            }
         }
     }
 }

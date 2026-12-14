@@ -86,17 +86,23 @@ No DTDs. The parser limits nesting to 128 elements.
   `on` or `off`. `select-all` targets `select-multiple`. `unselect-all`
   clears either selection type. These actions update the target's draft,
   even from outside the form. See [Reading list](examples/offline/reading.hxml).
-- `RemoteScreen` uses a runtime. `push` opens `href="#id"` in the current
-  document, `back` pops it and `navigate` fetches a new document. A
-  `verb="post"` action with `action="replace"` submits URL-encoded fields
+- `push` opens `href="#id"` in the current document, sharing its drafts.
+  With a same-origin URL it loads a new document and remembers the previous
+  URL, including its query. `navigate` replaces the current entry.
+  `back` pops a local screen first, then fetches the previous URL.
+  `RemoteScreen` restores the scroll offset, limited by the new content.
+  History is in memory and holds no documents. `close()` clears it.
+  Custom hosts can use `runtime.canGoBack` and `runtime.back()`.
+- `action="replace"` with `verb="post"` or `verb="put"` submits URL-encoded fields
   (`application/x-www-form-urlencoded`, not multipart)
   and replaces `target` with a fragment of the same ID. A direct
   `<behavior trigger="load" action="back"/>` in that response pops the screen.
-  General load triggers and remote navigation stacks are outside this subset.
+  Other load triggers are outside this subset.
 - HTTP links resolve against the active page and must stay on the original
-  origin. Transport redirects are disabled. Only a POST `303` with a valid
+  origin. Transport redirects are disabled. Only a POST or PUT `303` with a valid
   same-origin `Location` starts a new document GET. Resolve `Location`
-  against the POST URL. Use HTTPS beyond local development.
+  against the write URL. If it matches the previous entry, return to that
+  entry; otherwise replace the current one. Use HTTPS beyond local development.
 
 ### App-owned HTTP sessions
 
@@ -136,18 +142,19 @@ custom shell. `runtime.issue` exposes a `RuntimeIssue` without parsing text.
 
 - **Failed GET** (`.navigation` in Swift, `Navigation` in Kotlin). Keep the
   screen, local stack, drafts and base URL. `retryNavigation()` retries
-  the failed destination, including after a POST `303`. It sends only a GET.
-- **Rejected POST** (`.updateRejected`, `UpdateRejected`). Return `422` when
+  the failed destination, including after a `303`. It sends only a GET.
+  The history change commits once the new document loads.
+- **Rejected write** (`.updateRejected`, `UpdateRejected`). Return `422` when
   the server rejected the input without saving. The runtime keeps the draft
   and shows a dismissible notice. It does not render the response body.
-- **Unconfirmed POST** (`.updateUnconfirmed`, `UpdateUnconfirmed`). Keep the
+- **Unconfirmed write** (`.updateUnconfirmed`, `UpdateUnconfirmed`). Keep the
   input. `dismissUpdateNotice()` clears the notice without sending a request.
   A pending navigation retry becomes visible again.
 - **Stream interrupted** (`.reconnecting`, `Reconnecting`). Retry automatically.
   `runtime.reconnecting` remains observable while another notice is visible.
 
 A GET requires `200` and a document (`application/vnd.hyperview+xml`) with
-screens containing bodies. A `200` POST response must be a fragment
+screens containing bodies. A `200` POST or PUT response must be a fragment
 (`application/vnd.hyperview_fragment+xml`) matching the target ID. For
 field-specific errors, return that fragment with the draft and messages.
 For a fresh document, return `303` instead. A missing or off-origin `Location`,
@@ -214,7 +221,8 @@ scoped to the loaded document and shared across local screens.
 | `datastar-patch-signals` | JSON object merge | Same | Datastar |
 | `ds:text`, `ds:show`, `ds:disabled` | Text and Boolean state | Same | Datastar |
 | `ds:bind` | String binding for text fields, pickers and switches | Same | Datastar |
-| `ds:send` | Explicit JSON POST fields | Same | Datastar |
+| `ds:signals` | Initial JSON object on `doc` | Same | Datastar |
+| `ds:send` | Explicit JSON fields for POST or PUT | Same | Datastar |
 | Scripts, expressions, computed signals, CSS selectors, DOM operations | Unsupported | Unsupported | — |
 
 ```xml
@@ -231,6 +239,11 @@ scoped to the loaded document and shared across local screens.
   </body></screen>
 </doc>
 ```
+
+Use `ds:signals='{"draft":{"edition":2,"published":true}}'` on `doc` to
+initialize typed values before applying string bindings. Send `$draft` to
+include the whole object. An invalid seed fails navigation before clearing
+the current draft.
 
 Use direct `$name` or `$object.field` paths, not expressions. Missing text
 uses the original content; missing Boolean state is false. Bound fields start
