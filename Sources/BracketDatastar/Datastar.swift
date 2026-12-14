@@ -81,25 +81,33 @@ public final class Datastar: RuntimePlugin {
 
     public func clear() { signals.clear() }
 
-    public func begin(_ document: Element) throws -> String? {
-        let seed = document[datastarNamespace, "signals"]
-        var initial: Object = [:]
+    private func apply(_ root: Element, reset: Bool) throws {
+        let seed = root[datastarNamespace, "signals"]
+        var delta: Object = [:]
         if !seed.isEmpty {
             guard let object = try JSONSerialization.jsonObject(with: Data(seed.utf8)) as? Object
             else { throw URLError(.cannotParseResponse) }
-            initial = object
+            delta = object
         }
-        signals.clear()
-        signals.patch(initial)
-        submitted(document)
+        if reset { signals.clear() }
+        signals.patch(delta)
+        bind(root)
+    }
+
+    public func begin(_ document: Element) throws -> String? {
+        try apply(document, reset: true)
         return document[datastarNamespace, "stream"]
     }
 
     // Explicit form responses own their fields. Background patches never reset drafts.
-    public func submitted(_ fragment: Element) {
+    public func submitted(_ fragment: Element) throws {
+        try apply(fragment, reset: false)
+    }
+
+    private func bind(_ fragment: Element) {
         let ref = fragment[datastarNamespace, "bind"]
         if !ref.isEmpty { signals[ref] = fragment["value"] }
-        for child in fragment.children { submitted(child) }
+        for child in fragment.children { bind(child) }
     }
 
     public func body(for action: Element) throws -> Data? {

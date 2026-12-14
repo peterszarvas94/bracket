@@ -2,8 +2,8 @@
 
 ## Platform map
 
-**Phase 10 verified file transfers.** Both native apps attached files to
-events and shared a signed-in member’s statement through the system share sheet.
+**Phase 11 verified participant editing.** Both native apps edited multiple
+payouts, recovered rejected drafts and removed rows saved in Chrome.
 See the [roadmap](#roadmap), [workflow inventory](#workflow-inventory)
 and [demo setup](#bandcash-demo).
 
@@ -23,7 +23,7 @@ explicit navigation instead of interpreting HTML or scripts on the device.
 ### Audit scope
 
 The original review compared Bracket `b42d1fc` and Bandcash `6884ac14`.
-Phases 7–10 update the session, payment, navigation and file rows with device results. The development server
+Phases 7–11 cover sessions, payments, navigation, files and participant edits. The development server
 used temporary HXML views and a seeded database. App and server rows assign responsibility;
 they do not imply that every integration exists or is required for launch.
 Platform APIs are options, not new dependencies. The inventory includes
@@ -80,6 +80,13 @@ until Retry fetched the saved detail.
 file selection, upload, PDF preview and sharing. Both recovered from a
 lost upload response with a GET, kept denied and incomplete statements
 out of the preview and shared only the downloaded file.
+
+### Phase 11 · [Edit event participants](PHASE-11.md)
+
+**Verified.** Both apps added, copied and removed rows, selected members
+and saved cuts, expenses and notes together. A malformed response and a
+duplicate member left the drafts intact. Chrome and SQLite confirmed the
+same four payouts across two events.
 
 ### How to extend Bracket
 
@@ -158,7 +165,7 @@ work that belongs in a native host or on the server.
 | Handle empty success | HTTP status | HTTP status | 204 No Content | Gap | Allow acknowledged actions without a replacement body. Keep empty responses distinct from broken fragments. |
 | Receive several patches | URLSession bytes | Response stream | Finite Datastar response | Gap | Process an action’s own event stream in order and finish at EOF. Do not reconnect or replay the write. |
 | Send native feedback | Local state or HXML | Local state or HXML | HTML toast or script | Server | Return native fragments, signals or a redirect. Never send browser scripts as native instructions. |
-| Edit participant rows | Ordered state | Ordered state | Nested signals | App | Use the existing editor’s row IDs and draft payload. Keep business validation in Go. |
+| Edit participant rows | Picker and nested signals | Picker and nested signals | Nested signals | Ready | [Verified](PHASE-11.md) with the existing draft actions and bulk save. Go owns row IDs, order and validation. |
 | Subscribe to live updates | URLSession.AsyncBytes | Buffered response reader | EventSource or Datastar | Ready | Optional SSE reconnects and handles outer ID patches and JSON signals. Separate from finite action responses. |
 
 ### Files and sharing

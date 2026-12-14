@@ -76,18 +76,24 @@ class Datastar : RuntimePlugin {
 
     override fun clear() = signals.clear()
 
+    private fun applySignals(root: Element, reset: Boolean) {
+        val delta = root[DATASTAR, "signals"].takeIf(String::isNotEmpty)?.let { JSONObject(it) }
+        if (reset) signals.clear()
+        if (delta != null) signals.patch(delta)
+        bind(root)
+    }
+
     override fun begin(document: Element): String {
-        val initial = document[DATASTAR, "signals"].takeIf(String::isNotEmpty)?.let { JSONObject(it) }
-        signals.clear()
-        if (initial != null) signals.patch(initial)
-        submitted(document)
+        applySignals(document, reset = true)
         return document[DATASTAR, "stream"]
     }
 
-    override fun submitted(fragment: Element) {
+    override fun submitted(fragment: Element) = applySignals(fragment, reset = false)
+
+    private fun bind(fragment: Element) {
         val ref = fragment[DATASTAR, "bind"]
         if (reference.matches(ref)) signals[ref] = fragment["value"]
-        fragment.children.forEach(::submitted)
+        fragment.children.forEach(::bind)
     }
 
     override fun body(action: Element) = action[DATASTAR, "send"].takeIf(String::isNotEmpty)?.let(signals::select)
