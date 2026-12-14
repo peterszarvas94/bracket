@@ -1,8 +1,7 @@
 # Bracket compatibility
 
-The tables describe the supported native subset;
-the browser uses stock Datastar JS. The renderer does not embed a browser or
-evaluate JavaScript.
+This reference covers the renderer and HTTP runtime. See
+[Built-in plugins](site/plugins.md) for optional extensions.
 
 ## HXML
 
@@ -29,7 +28,6 @@ No DTDs. The parser limits nesting to 128 elements.
 | `select-all`, `unselect-all` | Bulk selection | Same | Renderer |
 | `alert` with cancel and confirm options | Confirmation dialog | Alert dialog | Renderer |
 | `push`, `back`, `navigate`, `replace` | Yes | Yes | Runtime |
-| `menu`, `sheet` in `urn:bracket:controls` | Menu, sheet | Dropdown, bottom sheet | Controls |
 
 - `HXMLView` accepts a document, screen or subtree. A document starts at its
   first screen. The host supplies scrolling and safe-area layout. Use plain text
@@ -79,8 +77,7 @@ No DTDs. The parser limits nesting to 128 elements.
 - Local actions require an explicit `target` matching an `id` within the
   rendered screen or subtree. Missing targets do nothing. No `href` is needed.
   `show`, `hide` and `toggle` override `hide` without changing field values.
-  A false `ds:show` still hides the element. Replacing a region restores
-  the visibility declared in the incoming markup.
+  Replacing a region restores the visibility declared in the incoming markup.
 - `set-value` requires `new-value`. An empty string clears a text field.
   For pickers and single choices, use an option value; for switches, use
   `on` or `off`. `select-all` targets `select-multiple`. `unselect-all`
@@ -113,7 +110,7 @@ The runtime owns a separate `URLSession` using that store. On Android,
 in memory. The app owns persistence, expiry and environment isolation.
 
 - `headers(url, method)` supplies trusted request headers after origin
-  validation, including on each stream connection. It runs on the main actor
+  validation. It runs on the main actor
   in Swift and an I/O dispatcher on Android. Keep credentials out of HXML.
 - `onResponse` runs on the main thread before status and media type checks.
   Swift passes `HTTPURLResponse` and a validated redirect URL. Kotlin passes
@@ -123,11 +120,11 @@ in memory. The app owns persistence, expiry and environment isolation.
   mean the account is valid but has lost access to this resource.
 - Call `close()` before replacing an account's runtime. It cancels runtime
   work, clears the document, stack and drafts, and calls the plugin's
-  `clear()` hook. Datastar drops its signals. Discard the closed runtime.
+  `clear()` hook if installed. Discard the closed runtime.
   The host ends the server session and clears its cookies separately.
 
 After sign-in, create a runtime for the first authenticated page. Use the
-same cookie store for login, document requests, form posts and live updates.
+same cookie store for login, document requests and form submissions.
 
 Remote image URLs, web views, custom JavaScript, arbitrary style properties and other
 Hyperview actions are outside this subset. Unknown elements are skipped with
@@ -150,8 +147,6 @@ custom shell. `runtime.issue` exposes a `RuntimeIssue` without parsing text.
 - **Unconfirmed write** (`.updateUnconfirmed`, `UpdateUnconfirmed`). Keep the
   input. `dismissUpdateNotice()` clears the notice without sending a request.
   A pending navigation retry becomes visible again.
-- **Stream interrupted** (`.reconnecting`, `Reconnecting`). Retry automatically.
-  `runtime.reconnecting` remains observable while another notice is visible.
 
 A GET requires `200` and a document (`application/vnd.hyperview+xml`) with
 screens containing bodies. A `200` POST or PUT response must be a fragment
@@ -162,111 +157,9 @@ other redirects and lost responses leave the write unconfirmed. The runtime
 never replays it.
 
 On iOS, attach `runtime.connect()` to `.task(id: runtime.revision)` in a
-custom shell. Navigation restarts that task; after failure the displayed
-page resubscribes. On Android the `ViewModel` retains its subscription until
-a new document succeeds. Both discard stale events and reset drafts on
-successful navigation. Android uses a 10-second HTTP read timeout and
-35 seconds for streams; iOS uses a 35-second request timeout.
-
-## Extensions
-
-Register plugins once per host before rendering. XML names match by namespace
-URI and local name, regardless of prefix. `element` supplies a native view,
-`attribute` modifies presentation or input bindings, and `behavior` handles an
-action name. Duplicate registrations are programmer errors. Plugins can render
-children using the current form, styles and action dispatcher.
-
-```xml
-<doc xmlns="https://hyperview.org/hyperview" xmlns:library="urn:example:shelf"
-     xmlns:ui="urn:bracket:controls">
-  <screen><body>
-    <library:featured><text>Kindred</text></library:featured>
-    <ui:sheet label="Next meeting"><text>Thursday at 6 pm</text></ui:sheet>
-  </body></screen>
-</doc>
-```
-
-```swift
-let registry = Registry()
-registry.installControls()
-registry.element("urn:example:shelf", "featured") { node, context in
-    AnyView(GroupBox { context.children(node) })
-}
-// Pass registry to HXMLView or Runtime.
-```
-
-```kotlin
-val registry = Registry().apply {
-    installControls()
-    element("urn:example:shelf", "featured") { node ->
-        Card { Children(node) }
-    }
-}
-```
-
-`menu` expects a `label` and direct text actions. `sheet` expects a `label`
-and renders children on demand. See the [Swift](examples/plain/Club.swift)
-and [Kotlin](android/plain/src/main/java/demo/club/Club.kt) hosts for working examples.
-
-## Datastar
-
-Install `Datastar()` as the runtime's `plugin`. Keep the instance if custom
-views need to observe or write `plugin.signals["$draft.title"]` (escape `$` in
-Kotlin strings). The store uses Swift Observation or Compose state. It is
-scoped to the loaded document and shared across local screens.
-
-| Feature | SwiftUI | Compose | Package |
-| --- | --- | --- | --- |
-| `datastar-patch-elements` | One HXML root by ID | Same | Datastar |
-| `datastar-patch-signals` | JSON object merge | Same | Datastar |
-| `ds:text`, `ds:show`, `ds:disabled` | Text and Boolean state | Same | Datastar |
-| `ds:bind` | String binding for text fields, pickers and switches | Same | Datastar |
-| `ds:signals` | Initial JSON object on `doc` | Same | Datastar |
-| `ds:send` | Explicit JSON fields for POST or PUT | Same | Datastar |
-| Scripts, expressions, computed signals, CSS selectors, DOM operations | Unsupported | Unsupported | — |
-
-```xml
-<doc xmlns="https://hyperview.org/hyperview"
-     xmlns:ds="urn:bracket:datastar" ds:stream="/live">
-  <screen><body>
-    <text ds:text="$count">0</text>
-    <form id="edit">
-      <text-field name="title" placeholder="Title" ds:bind="$draft.title"/>
-      <text ds:show="$saving">Saving…</text>
-      <text action="replace" target="edit" verb="post" href="/save"
-            ds:send="$draft.title" ds:disabled="$saving">Save</text>
-    </form>
-  </body></screen>
-</doc>
-```
-
-Use `ds:signals='{"draft":{"edition":2,"published":true}}'` on `doc` to
-initialize typed values before applying string bindings. Send `$draft` to
-include the whole object. An invalid seed fails navigation before clearing
-the current draft.
-
-Use direct `$name` or `$object.field` paths, not expressions. Missing text
-uses the original content; missing Boolean state is false. Bound fields start
-from their `value` and update on explicit form responses. Live element patches
-leave unrelated drafts alone. `ds:send` is a space-separated list of paths:
-the example sends `{"draft":{"title":"…"}}` to `datastar.ReadSignals`.
-Without it, the runtime submits ordinary form data.
-
-The stream response is `text/event-stream`. The native request also advertises
-`application/vnd.hyperview+xml`. Each connection must send the current state;
-clients reconnect after two seconds and cancel stale streams on navigation.
-Send periodic comments to keep idle streams open. There is no event replay.
-
-- Elements: one standalone HXML fragment with a stable existing ID, default
-  `outer` mode. Replaces that subtree, without DOM morphing. Multiline
-  `elements` rows are joined. Other modes, selectors, missing targets and
-  scripts are skipped.
-- Signals: send JSON objects. Nested objects merge, arrays replace, `null`
-  deletes keys and `onlyIfMissing true` preserves existing values.
-  Use the same signal payload on web and native. No JavaScript object literals,
-  script execution helpers or client-side expression evaluator.
-
-Reference: https://data-star.dev/reference/sse_events
+custom shell. Navigation restarts that task. Android uses a `ViewModel`.
+Both reset drafts on successful navigation. Android uses a 10-second HTTP
+read timeout; iOS uses a 35-second request timeout.
 
 ## Go and templ
 
@@ -278,18 +171,6 @@ Pass `true` for a fragment (`application/vnd.hyperview_fragment+xml`).
 ```go
 views := brackethttp.Views{HTML: Web(model), HXML: Native(model)}
 views.Respond(w, r, false)
-```
-
-For streams set `Vary` before starting SSE. Stock `PatchElementTempl` renders
-only the selected component and calls `PatchElements` internally:
-
-```go
-w.Header().Add("Vary", "Accept")
-sse := datastar.NewSSE(w, r)
-if err := sse.MarshalAndPatchSignals(map[string]int{"count": count}); err != nil {
-    return err
-}
-return sse.PatchElementTempl(views.Select(r))
 ```
 
 Use explicit closing tags for HXML and escape dynamic text and attributes via

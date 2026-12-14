@@ -13,6 +13,15 @@
 [hidden] { display: none }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
 .site-nav { flex-wrap: wrap }
+@media (max-width: 460px) {
+  .nav-links { gap: 0 }
+  .nav-links a { padding-inline: 5px; font-size: .8125rem }
+  .nav-links li:has(.nav-icon) { display: none }
+}
+@media (max-width: 380px) {
+  .site-nav { gap: 3px; padding-inline: 8px }
+  .nav-links a { padding-inline: 3px; font-size: .75rem }
+}
 .btn, .sidebar-toggle { font-family: inherit; font-size: .9rem; font-weight: 600 }
 .btn.btn--primary { color: var(--ink); background: var(--lime); border-color: #94ce3e }
 .btn.btn--primary:hover { background: #afe854 }
