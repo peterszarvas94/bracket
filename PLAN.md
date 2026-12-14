@@ -25,21 +25,24 @@ and together. Add an abstraction only when the simple version falls short.
 - **HTTP:** use the native client. Check the response before replacing a
   screen or form. Keep rejected edits. Retry reads, never replay a write.
 
-## Next
+## Verified in development
 
-1. Verify native Back on a local form and a remote expense detail, including
-   a failed refresh. Accept platform differences.
-2. Simplify HTTP, document updates and plugins where real workflows reveal
-   duplication. Defer custom routers, transports and new binding syntax.
-3. **Live data comes last, if needed.** The backend decides what changed
-   and who can see it. Prove the flow with ordinary requests first.
+[Native-first report](reports/native-first/index.html) · Open the HTML file
+locally for the changes, tradeoffs, device screenshots and verification matrix.
+Both hosts kept local drafts and recovered the filtered expense list after
+an offline Back. Android’s edge gesture and the iOS Back button worked.
+The iOS edge gesture still needs a physical-device check.
+
+**Live data comes last, if needed.** Prove the ordinary request first.
+The server decides what changed and who can see it. The optional stream
+can reconnect without replaying writes.
 
 ## Source
 
 | | SwiftUI | Compose |
 | --- | --- | --- |
 | Renderer | [Renderer.swift](Sources/Bracket/Renderer.swift) | [Renderer.kt](android/renderer/src/main/java/dev/bracket/renderer/Renderer.kt) |
-| Navigation and HTTP | [Runtime.swift](Sources/BracketRuntime/Runtime.swift) | [Runtime.kt](android/runtime/src/main/java/dev/bracket/runtime/Runtime.kt) · [Http.kt](android/runtime/src/main/java/dev/bracket/runtime/Http.kt) |
+| Navigation and HTTP | [Runtime.swift](Sources/BracketRuntime/Runtime.swift) · [HTTP.swift](Sources/BracketRuntime/HTTP.swift) | [Runtime.kt](android/runtime/src/main/java/dev/bracket/runtime/Runtime.kt) · [Http.kt](android/runtime/src/main/java/dev/bracket/runtime/Http.kt) |
 | Native field | [DateField.swift](examples/fields/DateField.swift) | [DateField.kt](examples/fields/DateField.kt) |
 | Signed-in host | [Sessions.swift](examples/session/Sessions.swift) | [Sessions.kt](android/session/src/main/java/demo/sessions/Sessions.kt) |
 

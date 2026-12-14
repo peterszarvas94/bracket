@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Native first · Bracket development report</title>
+  <link rel="stylesheet" href="report.css">
+</head>
+<body>
+<header id="top">
+  <div class="wrap">
+    <div class="brand"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 128 128"><path fill="#c1fa68" d="M17 25h36l-5 14H32v50h9l-5 14H17zm94 78H75l5-14h16V39h-9l5-14h19z"/><path fill="#fafaf5" d="M71 25h15l-29 78H42z"/></svg>Bracket</div>
+    <nav aria-label="Report"><a href="#design">Design</a><a href="#back">Back</a><a href="#bandcash">Bandcash</a><a href="#live">Live</a><a href="#checks">Checks</a><a href="#changes">Commits</a></nav>
+  </div>
+</header>
+<main>
+  <div class="hero">
+    <div class="wrap">
+      <div>
+        <p class="kicker">Development report · 15 Dec 2026</p>
+        <h1>One form.<br><em>Two native UIs.</em></h1>
+        <p class="lede">Book club sent the same document to both phones. Each used its own controls, kept the draft across Back and submitted the same four choices.</p>
+        <p>On a remote screen, Back now finishes even if the server is down. The real test was returning to page two of a filtered expense list.</p>
+      </div>
+      <div class="pair">
+        <figure><a href="images/club-ios.png"><img src="images/club-ios.png" width="1320" height="2868" fetchpriority="high" alt="Dune in SwiftUI with Audio selected in a segmented picker and both topics toggled on"></a><figcaption>iOS · SwiftUI</figcaption></figure>
+        <figure><a href="images/club-android.png"><img src="images/club-android.png" width="1080" height="2400" alt="Dune in Compose with Audio selected and both topic checkboxes checked"></a><figcaption>Android · Compose</figcaption></figure>
+      </div>
+    </div>
+  </div>
+  <section class="wrap" id="design">
+    <p class="index">01 / Design</p>
+    <h2>Who owns each decision?</h2>
+    <p class="lede">Start with a working native screen. Use Bracket to read a document, follow its links and submit its forms. Add a plugin when the server actually needs it.</p>
+    <dl class="rules">
+      <div><dt>Don’t fight the platform</dt><dd>Let SwiftUI and Compose own navigation, scrolling, focus, gestures and control presentation. They can look different.</dd></div>
+      <div><dt>Hypermedia is the network protocol</dt><dd>Go supplies data and actions. Separate HTML and HXML templates describe what the user can do. Native hosts run no scripts.</dd></div>
+      <div><dt>State in the right place</dt><dd>The server authorizes, validates and persists. A screen holds unsaved values. A picker knows whether it’s open.</dd></div>
+      <div><dt>Prefer deletion over abstraction</dt><dd>Remove duplicate owners before adding an interface. No route interception, replacement transport or expression language was needed.</dd></div>
+    </dl>
+    <div class="table" role="region" aria-label="Module choices" tabindex="0">
+      <table>
+        <caption>Choose the smallest host</caption>
+        <thead><tr><th scope="col">Layer</th><th scope="col">Responsibility</th><th scope="col">What stays outside</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Renderer</th><td>Parse bundled HXML and render native elements, registered fields and local actions offline.</td><td>HTTP, authentication and subscriptions. Embedded views use their host’s layout by default.</td></tr>
+          <tr><th scope="row">Controls</th><td>Register native menus and sheets with the renderer.</td><td>Network requests and signal storage. A menu can dispatch an ordinary link.</td></tr>
+          <tr><th scope="row">Runtime</th><td>Fetch, follow and submit. Check origin, redirects, status, media type, document shape and fragment target before replacing content.</td><td>The host owns the session and supplies headers and response hooks. Use URLSession or HttpURLConnection directly.</td></tr>
+          <tr><th scope="row">Datastar</th><td>Bind explicit paths, select nested JSON for writes and decode supported events. A JSON write can run without a subscription.</td><td>Plain named inputs, formulas and business rules. Browser Datastar continues to work on HTML.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>One value per field</h3>
+    <p><code>name</code> declares the field. <code>bind</code> reads or edits it from another control. <code>bind:label</code> supplies a component input. A native date picker adapts a calendar day through <code>Registry.field</code>. Display, local edits and submission resolve the same value. An alias contributes no extra field.</p>
+    <div class="shots">
+      <figure><a href="images/shelf-ios.png"><img loading="lazy" src="images/shelf-ios.png" alt="Book club shelf after choosing Solaris on iOS"></a><figcaption>SwiftUI · A menu changed the book and its cover.</figcaption></figure>
+      <figure><a href="images/shelf-android.png"><img loading="lazy" src="images/shelf-android.png" alt="Kindred and the Book club actions on Android"></a><figcaption>Compose · The shelf after an edge swipe.</figcaption></figure>
+      <figure><a href="images/validation-ios.png"><img loading="lazy" src="images/validation-ios.png" alt="SwiftUI shows Enter a book title with Audio and both topics selected"></a><figcaption>iOS · The server returned a field message.</figcaption></figure>
+      <figure><a href="images/validation-android.png"><img loading="lazy" src="images/validation-android.png" alt="Android missing-title message with the same date, format and topics"></a><figcaption>Android · The other values survived.</figcaption></figure>
+    </div>
+    <p>Both hosts received the validation message in a <code>200</code> form fragment. We typed <strong>Dune</strong>, left without submitting and reopened the same local screen. Preview returned <strong>2026-12-22 · Audio · Story · Characters</strong> on each. Repeated topic fields arrived intact. The extra Back link was removed after it appeared beside SwiftUI’s own Back button.</p>
+  </section>
+  <section class="wrap" id="back">
+    <p class="index">02 / Navigation</p>
+    <h2>Back finishes before the GET.</h2>
+    <p class="lede">A phone should be able to leave a screen without waiting for the server’s permission. NavigationStack and Navigation Compose now own the history.</p>
+    <ol class="flow">
+      <li><strong>1. Replace with <code>navigate</code></strong>Filters and page links update the current route. Its URL includes the query.</li>
+      <li><strong>2. Open with <code>push</code></strong>A local <code>#id</code> shares the document and draft. A remote URL opens a new document after validation.</li>
+      <li><strong>3. Return with Back</strong>Pop immediately. Reuse the local document or fetch the previous URL. A failed refresh offers Retry there.</li>
+    </ol>
+    <div class="shots">
+      <figure><a href="images/list-ios.png"><img loading="lazy" src="images/list-ios.png" alt="Seed Data Lab rental filter, page 2 of 2 in iOS"></a><figcaption>iOS · 66 matching expenses across two pages.</figcaption></figure>
+      <figure><a href="images/list-android.png"><img loading="lazy" src="images/list-android.png" alt="Scrolled Android list showing March van rental"></a><figcaption>Android · Scrolled to March van rental.</figcaption></figure>
+      <figure><a href="images/detail-android.png"><img loading="lazy" src="images/detail-android.png" alt="Android expense EXP-26-270 now titled Studio van rental"></a><figcaption>Android · Corrected the title and saved.</figcaption></figure>
+      <figure><a href="images/detail-ios.png"><img loading="lazy" src="images/detail-ios.png" alt="iOS shows Studio van rental and 15,768 euros remaining"></a><figcaption>iOS · A second account saw the change.</figcaption></figure>
+    </div>
+    <p>In the signed-in development app, an empty title produced a <code>422</code>. Correcting it to <strong>Studio van rental</strong> returned to EXP-26-270. SQLite contained one matching expense. The other phone opened it, submitted the edit form and returned to the same detail.</p>
+    <h3>Then we stopped the server.</h3>
+    <div class="shots">
+      <figure><a href="images/offline-ios.png"><img loading="lazy" src="images/offline-ios.png" alt="SwiftUI unavailable screen with Retry after Back"></a><figcaption>iOS · Back button, server offline.</figcaption></figure>
+      <figure><a href="images/offline-android.png"><img loading="lazy" src="images/offline-android.png" alt="Android centered Retry after the detail screen was dismissed"></a><figcaption>Android · Edge swipe, server offline.</figcaption></figure>
+      <figure><a href="images/return-ios.png"><img loading="lazy" src="images/return-ios.png" alt="Rental page 2 restored on iOS"></a><figcaption>iOS · Retry loaded the previous URL.</figcaption></figure>
+      <figure><a href="images/return-android.png"><img loading="lazy" src="images/return-android.png" alt="Rental page 2 restored on Android"></a><figcaption>Android · Same query, page and count.</figcaption></figure>
+    </div>
+    <p class="note"><strong>What survived:</strong> <code>rental</code> and <strong>2 / 2 · 66</strong>. The runtime keeps route identity, not a second history of protected documents. Exact scroll offset is a platform detail. A remote return costs a GET; offline, the prior content is unavailable.</p>
+    <p class="note caution"><strong>Still open:</strong> Revyl’s edge swipes and drags didn’t pop the iOS stack. The native toolbar button worked on both local and remote screens. Check interactive Back on an iPhone before relying on it. Android’s edge gesture worked in the emulator.</p>
+  </section>
+  <section class="wrap" id="bandcash">
+    <p class="index">03 / Bandcash · Development only</p>
+    <h2>Two different tests of the same runtime</h2>
+    <p class="lede">Silver Pines is the in-memory dashboard demo. Seed Data Lab uses the signed-in development handlers and an isolated SQLite copy. Their data and currencies are separate.</p>
+    <h3>Silver Pines · Custom host</h3>
+    <div class="split">
+      <figure><a href="images/dashboard-web.png"><img loading="lazy" src="images/dashboard-web.png" alt="Chrome opens Silver Pines on the dashboard with balances, events and offers"></a><figcaption>Before · Chrome opens on the dashboard.</figcaption></figure>
+      <figure><a href="images/expenses-web.png"><img loading="lazy" src="images/expenses-web.png" alt="Chrome shows Stands and Studio cables, 10 expenses and a 299,800 Ft total"></a><figcaption>After · Chrome read both native additions.</figcaption></figure>
+    </div>
+    <div class="shots">
+      <figure><a href="images/dashboard-android.png"><img loading="lazy" src="images/dashboard-android.png" alt="Silver Pines Android dashboard"></a><figcaption>Android · Dashboard first.</figcaption></figure>
+      <figure><a href="images/dashboard-ios.png"><img loading="lazy" src="images/dashboard-ios.png" alt="Silver Pines iOS dashboard"></a><figcaption>iOS · Native navigation and tabs.</figcaption></figure>
+      <figure><a href="images/sheet-android.png"><img loading="lazy" src="images/sheet-android.png" alt="Android Add expense sheet with Studio cables for 4900"></a><figcaption>Compose · Studio cables, 4,900 Ft.</figcaption></figure>
+      <figure><a href="images/sheet-ios.png"><img loading="lazy" src="images/sheet-ios.png" alt="SwiftUI Add expense sheet with Stands for 8600"></a><figcaption>SwiftUI · Stands, 8,600 Ft.</figcaption></figure>
+    </div>
+    <p>The host decides that <code>#create</code> is a sheet. The active screen supplies its identity. The returned form’s load action closes it after a successful save. Android went from 8 to <a href="images/saved-android.png">9 expenses</a>. iOS saw that row and added the <a href="images/saved-ios.png">tenth</a>. Chrome confirmed <strong>286,300 + 4,900 + 8,600 = 299,800 Ft</strong>. Cancel on iOS also returned to the list.</p>
+    <h3>Seed Data Lab · Typed writes</h3>
+    <p>Ordinary form fields work for Book club. Payments need an integer, a date and a hidden submission ID under <code>$payment</code>. The native editor writes the integer directly into the optional Datastar plugin. The server decides whether the amount is valid and owns the receipt.</p>
+    <div class="shots">
+      <figure><a href="images/rejected-android.png"><img loading="lazy" src="images/rejected-android.png" alt="Empty expense title still editable after rejection"></a><figcaption>Editing · A rejected title stayed empty.</figcaption></figure>
+      <figure><a href="images/over-android.png"><img loading="lazy" src="images/over-android.png" alt="Android shows Not saved and retains the 20000 euro payment draft"></a><figcaption>Payment · €20,000 rejected. Zero receipts.</figcaption></figure>
+      <figure><a href="images/paid-android.png"><img loading="lazy" src="images/paid-android.png" alt="Android shows the first 120 euro payment"></a><figcaption>Android · Corrected to €120.</figcaption></figure>
+      <figure><a href="images/paid-ios.png"><img loading="lazy" src="images/paid-ios.png" alt="iOS payment history includes 120 and 85 euros"></a><figcaption>iOS · Added €85 from another account.</figcaption></figure>
+    </div>
+    <p class="note"><strong>Ledger check:</strong> EXP-26-230 started at €14,152. SQLite recorded two distinct submission IDs, two payment rows and two authors. Both phones showed €205 paid and €13,947 remaining after Android refreshed.</p>
+    <h3>Participant rows · A response can arrive late</h3>
+    <p>Each host copied Casey’s row in Late Night Jazz Room #365. The new row had no member, but retained the €8,300 cut, €85 expense and Soundcheck note. Removing the copy exercised the hidden row order and nested values. Save All returned through a <code>303</code> to the two original participants.</p>
+    <div class="shots">
+      <figure><a href="images/rows-ios.png"><img loading="lazy" src="images/rows-ios.png" alt="Copied iOS participant row retains numbers and note without a member"></a><figcaption>iOS · Copied draft.</figcaption></figure>
+      <figure><a href="images/rows-android.png"><img loading="lazy" src="images/rows-android.png" alt="Android participant copy with a blank member picker"></a><figcaption>Android · Same draft operation.</figcaption></figure>
+      <figure><a href="images/participants-ios.png"><img loading="lazy" src="images/participants-ios.png" alt="Casey and Riley after iOS removed the copy and saved"></a><figcaption>iOS · Two saved rows.</figcaption></figure>
+      <figure><a href="images/participants-android.png"><img loading="lazy" src="images/participants-android.png" alt="Casey and Riley after Android saved"></a><figcaption>Android · SQLite matched both amounts.</figcaption></figure>
+    </div>
+    <p>We paused the development server, tapped Save All and went Back twice before resuming the process. The writes reached SQLite. The late redirects didn’t reopen the editor or event: <a href="images/late-ios.png">iOS</a> and <a href="images/late-android.png">Android</a> stayed on the event list. Leaving a screen does not cancel a server transaction.</p>
+  </section>
+  <section class="wrap" id="live">
+    <p class="index">04 / Optional live data</p>
+    <h2>Three reconnects. Zero extra writes.</h2>
+    <p class="lede">Live Books tested what happens when the screen, a write and a subscription fail independently. The server’s counters distinguished reconnects from submissions.</p>
+    <div class="shots">
+      <figure><a href="images/failed-android.png"><img loading="lazy" src="images/failed-android.png" alt="Android still shows Solaris and Retry after a wrong content type"></a><figcaption>Android · Wrong GET media type.</figcaption></figure>
+      <figure><a href="images/failed-ios.png"><img loading="lazy" src="images/failed-ios.png" alt="iOS retains Dune after receiving a screen without a body"></a><figcaption>iOS · Missing screen body.</figcaption></figure>
+      <figure><a href="images/unconfirmed-android.png"><img loading="lazy" src="images/unconfirmed-android.png" alt="Android unconfirmed-write notice and retained draft"></a><figcaption>Android · Server dropped the response.</figcaption></figure>
+      <figure><a href="images/unconfirmed-ios.png"><img loading="lazy" src="images/unconfirmed-ios.png" alt="iOS unconfirmed-write notice for a mismatched fragment"></a><figcaption>iOS · Wrong fragment ID.</figcaption></figure>
+    </div>
+    <p>The shelf, base URL and input survived each failed forward request. Each tap on Preview counted once. Dismissing the write warning revealed the pending GET Retry. Chrome then paused previews. Both native hosts applied nested values, defaults and a two-line chapter patch without disturbing the drafts.</p>
+    <div class="shots">
+      <figure><a href="images/live-ios.png"><img loading="lazy" src="images/live-ios.png" alt="iOS Dune draft with Paused, Solaris, Thursday and two chapters"></a><figcaption>iOS · Still subscribed after a failed GET.</figcaption></figure>
+      <figure><a href="images/live-android.png"><img loading="lazy" src="images/live-android.png" alt="Android Solaris draft and the same paused state"></a><figcaption>Android · Preview disabled by a signal.</figcaption></figure>
+      <figure><a href="images/reconnected-ios.png"><img loading="lazy" src="images/reconnected-ios.png" alt="iOS title changed to Kindred, draft still Dune"></a><figcaption>Reconnected · Kindred, draft Dune.</figcaption></figure>
+      <figure><a href="images/reconnected-android.png"><img loading="lazy" src="images/reconnected-android.png" alt="Android title changed to Kindred, draft still Solaris"></a><figcaption>Reconnected · Kindred, draft Solaris.</figcaption></figure>
+    </div>
+    <div class="table" role="region" aria-label="Stream counts" tabindex="0">
+      <table>
+        <caption>Live Books · /status snapshots</caption>
+        <thead><tr><th scope="col">Moment</th><th scope="col">Clients</th><th scope="col">Connections</th><th scope="col">POSTs</th><th scope="col">Observed result</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Before disconnect</th><td>3</td><td>4</td><td>2</td><td>Chrome and both phones on the shelf. Two unconfirmed submissions.</td></tr>
+          <tr><th scope="row">After reconnect</th><td>3</td><td>7</td><td>2</td><td>All three received Kindred. No duplicate subscriptions or repeated writes.</td></tr>
+          <tr><th scope="row">After Resume</th><td>1</td><td>7</td><td>4</td><td>Two deliberate previews returned the original titles. iOS retried the GET to the meeting. Android left the foreground.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>SwiftUI runs separate view tasks; Android uses separate jobs. The server sends current shared state on connect. Datastar decodes the event. The runtime applies a matching region without clearing a dirty form. Only a successful form response can clear that form’s draft.</p>
+  </section>
+  <section class="wrap" id="checks">
+    <p class="index">05 / Verification</p>
+    <h2>What ran, and where</h2>
+    <p>The screenshots are original captures from the Asimov Android emulator, Revyl iOS simulators and Chrome. Open any image at full size. The checks used development builds and seeded data.</p>
+    <div class="table" role="region" aria-label="Verification matrix" tabindex="0">
+      <table>
+        <caption>Integrated builds · 15 December 2026</caption>
+        <thead><tr><th scope="col">Workflow</th><th scope="col">Android</th><th scope="col">iOS</th><th scope="col">Independent check</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Plain form</th><td>Radio, checkboxes, edge Back and reopen.</td><td>Segmented picker, toggles, toolbar Back and reopen.</td><td>Go returned the same date, format and both topics for Dune.</td></tr>
+          <tr><th scope="row">Remote list</th><td>Scrolled, edited and corrected a rejected write.</td><td>Scrolled, read the edit and saved.</td><td>One matching title in SQLite.</td></tr>
+          <tr><th scope="row">Offline Back</th><td>Edge swipe, Retry, page 2.</td><td>Toolbar, Retry, page 2. Edge swipe unverified.</td><td>Server stopped before Back, restarted before Retry.</td></tr>
+          <tr><th scope="row">Dashboard</th><td>Sheet saved 4,900 Ft.</td><td>Sheet saved 8,600 Ft. Cancel worked.</td><td>Chrome showed 10 items and 299,800 Ft.</td></tr>
+          <tr><th scope="row">Typed payment</th><td>422, correct, save and refresh.</td><td>Second account saved another payment.</td><td>Two receipts, €205 total.</td></tr>
+          <tr><th scope="row">Participants</th><td>Copy, remove, save, delayed response.</td><td>Copy, remove, save, delayed response.</td><td>Two original rows in SQLite. No late navigation.</td></tr>
+          <tr><th scope="row">Live Books</th><td>Wrong type, lost response, reconnect.</td><td>Missing body, mismatched ID, reconnect.</td><td>Chrome paused and resumed previews. Server counted no POST on reconnect.</td></tr>
+          <tr><th scope="row">Toolchain</th><td>Renderer, runtime and Datastar lint. Dashboard, Club, Sessions and standalone Live debug builds.</td><td>Revyl built Sessions, Club, Preview and Live. All four launched.</td><td>templ generation, Go tests, vet and Git whitespace checks passed.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <details>
+      <summary>Reproduce the build checks</summary>
+      <p>From the task checkout run <code>make generate</code>, <code>go test ./...</code>, <code>go vet ./...</code> and <code>git diff --check</code>.</p>
+      <p>Android: <code>mise x java@21 gradle@8.13.0 android-sdk@22.0 -- gradle -p android :renderer:lintDebug :runtime:lintDebug :datastar:lintDebug :plain:assembleDebug :session:assembleDebug :assembleDebug publishAllPublicationsToBracketRepository</code>. The repository is local. Build the standalone host with <code>mise x java@21 gradle@8.13.0 android-sdk@22.0 -- bash android/host.sh live</code>.</p>
+      <p>iOS: <code>revyl build --build-profile PROFILE --platform ios --remote</code>. Use <code>sessions</code>, <code>club</code>, <code>preview</code> or <code>live</code>. Tunnel the matching development port: 8792, 8790, 8787 or 8791.</p>
+      <p>Sessions requires the separate Bandcash development checkout. The <a href="https://github.com/peterszarvas94/bracket/blob/992b3c4b250daee839e295ba8f0c321840232c89/PLAN.md#verification-history">earlier verification record</a> covers its setup and prior experiments, including offline rendering, files and account permissions.</p>
+    </details>
+    <details>
+      <summary>Public guide and reference screenshots</summary>
+      <p>The guide uses standalone examples. The report and development workflow evidence stay in the repository.</p>
+      <div class="split">
+        <figure><a href="images/guide.png"><img loading="lazy" src="images/guide.png" alt="Navigation and forms guide in Chrome"></a><figcaption>Navigation and forms · <a href="images/mobile.png">Mobile view</a></figcaption></figure>
+        <figure><a href="images/matrix.png"><img loading="lazy" src="images/matrix.png" alt="Component matrix showing new selection behavior"></a><figcaption>Component matrix</figcaption></figure>
+        <figure><a href="images/check-reference.png"><img loading="lazy" src="images/check-reference.png" alt="HXML font roles reference"></a><figcaption>Typography</figcaption></figure>
+        <figure><a href="images/check-recovery.png"><img loading="lazy" src="images/check-recovery.png" alt="Recovery guide showing separate SwiftUI tasks"></a><figcaption>Recovery</figcaption></figure>
+        <figure><a href="images/check-bridge.png"><img loading="lazy" src="images/check-bridge.png" alt="Datastar reference for explicit signal paths"></a><figcaption>Datastar · <a href="images/check-plugin.png">Custom plugin hooks</a></figcaption></figure>
+        <figure><a href="images/check-subscribe.png"><img loading="lazy" src="images/check-subscribe.png" alt="Reconnection guidance"></a><figcaption>Live updates</figcaption></figure>
+      </div>
+    </details>
+  </section>
+  <section class="wrap" id="changes">
+    <p class="index">06 / Change log</p>
+    <h2>What got simpler?</h2>
+    <p>Less duplicated state, fewer host decisions and a smaller public signal API. The implementation grew: across Sources, Android, iOS and examples, 754 lines were added and 512 removed, including generated Go. The runtime alone grew by 184 lines. That cost buys native stack integration, checks and separate subscription lifetimes.</p>
+    <div class="table" role="region" aria-label="Change log" tabindex="0">
+      <table>
+        <caption>Implementation commits · base 992b3c4</caption>
+        <thead><tr><th scope="col">Commit</th><th scope="col">Change</th><th scope="col">Tradeoff or migration</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><a href="https://github.com/peterszarvas94/bracket/commit/cae1f8c">cae1f8c</a></th><td>Shorten the plan and lead with four principles.</td><td>Earlier decisions and screenshots live at a pinned revision.</td></tr>
+          <tr><th scope="row"><a href="https://github.com/peterszarvas94/bracket/commit/0dcb189">0dcb189</a></th><td>Hand Back and history to the platform.</td><td>Navigation Compose adds a dependency. Remote Back refreshes after dismissal.</td></tr>
+          <tr><th scope="row"><a href="https://github.com/peterszarvas94/bracket/commit/dff5517">dff5517</a></th><td>Reject malformed patch fields.</td><td>Skip a bad event rather than accepting ambiguous input.</td></tr>
+          <tr><th scope="row"><a href="https://github.com/peterszarvas94/bracket/commit/5428fd7">5428fd7</a></th><td>Use semantic typography roles.</td><td>Native text styles take precedence over a fixed size.</td></tr>
+          <tr><th scope="row"><a href="https://github.com/peterszarvas94/bracket/commit/a1be4c3">a1be4c3</a></th><td>Resolve bindings consistently for edits and submission.</td><td>Named fields remain the only submitted owners.</td></tr>
+          <tr><th scope="row"><a href="https://github.com/peterszarvas94/bracket/commit/f365894">f365894</a></th><td>Use SwiftUI pickers and toggles.</td><td>Simple horizontal choices can be segmented. Richer options keep their labels.</td></tr>
+          <tr><th scope="row"><a href="https://github.com/peterszarvas94/bracket/commit/daf1f1e">daf1f1e</a></th><td>Use List and LazyColumn for plain top-level lists.</td><td>Styled and nested groups stay intact. Embedded views opt in with <code>scrollable</code>.</td></tr>
+          <tr><th scope="row"><a href="https://github.com/peterszarvas94/bracket/commit/62b2482">62b2482</a></th><td>Remove the separate Signals store.</td><td>Read <code>plugin[path]</code> instead of <code>plugin.signals[path]</code>. Patching is internal.</td></tr>
+          <tr><th scope="row"><a href="https://github.com/peterszarvas94/bracket/commit/1bfb1a1">1bfb1a1</a></th><td>Default unused plugin hooks.</td><td>An encoder can implement only <code>body</code>. A runtime still accepts one protocol plugin.</td></tr>
+          <tr><th scope="row"><a href="https://github.com/peterszarvas94/bracket/commit/9f1a8ca">9f1a8ca</a></th><td>Centralize native HTTP validation.</td><td>Headers and response hooks suffice. No interchangeable transport layer.</td></tr>
+          <tr><th scope="row"><a href="https://github.com/peterszarvas94/bracket/commit/2a1ed60">2a1ed60</a></th><td>Share replacement and derive sheet state.</td><td>Use <code>screen</code> rather than inspecting a synthetic stack. Android tabs call <code>follow</code>.</td></tr>
+          <tr><th scope="row"><a href="https://github.com/peterszarvas94/bracket/commit/809ed57">809ed57</a></th><td>Show Retry where the screen belongs.</td><td>With content, notices stay inline. Only reads offer Retry.</td></tr>
+          <tr><th scope="row"><a href="https://github.com/peterszarvas94/bracket/commit/1e7e0fc">1e7e0fc</a></th><td>Separate finite requests from live subscriptions.</td><td>Custom SwiftUI shells use <code>.bracketTasks(runtime)</code>. Streams are optional but their transport still ships in the runtime.</td></tr>
+          <tr><th scope="row"><a href="https://github.com/peterszarvas94/bracket/commit/c565eaa">c565eaa</a></th><td>Remove Book club’s redundant Back link.</td><td>System navigation supplies the action. Only the server template changed.</td></tr>
+          <tr><th scope="row"><a href="https://github.com/peterszarvas94/bracket/commit/8e47b25">8e47b25</a></th><td>Update the component matrix.</td><td>Document which controls and list layouts vary by platform.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>Before adopting it</h3>
+    <p>Try interactive Back on a physical iPhone. Decide whether the extra remote GET is acceptable on a slow connection. Keep a custom router, transport, signal expressions and additional update sources out until a workflow demonstrates a need. Production migration, billing and a public release are separate decisions.</p>
+  </section>
+</main>
+<footer><div class="wrap"><span>Bracket · Native-first development report</span><a href="#top">Back to top</a></div></footer>
+</body>
+</html>
