@@ -1,5 +1,10 @@
 # Bracket
 
+- For every task in `peterszarvas94/bracket`, once the relevant checks and
+  verification pass, commit, push, open a GitHub PR and merge it into `master`
+  without asking for approval. Delete the merged remote task branch and
+  fast-forward the base checkout. This approval covers Bracket only; public
+  releases require a separate request.
 - Keep the documentation site and README about the generic runtime. Use
   standalone examples. Keep consumer integrations, roadmaps, progress and
   verification evidence in repository-only Markdown, outside the site.
