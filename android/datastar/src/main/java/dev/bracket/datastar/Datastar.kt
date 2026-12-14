@@ -102,6 +102,7 @@ class Datastar : RuntimePlugin {
         val lines = mutableListOf<String>()
         var missing = false
         for (row in data) {
+            require(row.substringBefore(' ').isNotEmpty())
             val value = row.substringAfter(' ', "")
             when (event to row.substringBefore(' ')) {
                 "datastar-patch-elements" to "elements", "datastar-patch-signals" to "signals" -> lines.add(value)

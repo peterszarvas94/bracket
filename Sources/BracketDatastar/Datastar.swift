@@ -120,6 +120,7 @@ public final class Datastar: RuntimePlugin {
         var missing = false
         for row in data {
             let pair = row.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: false)
+            guard !pair[0].isEmpty else { throw URLError(.cannotParseResponse) }
             let value = pair.count == 2 ? String(pair[1]) : ""
             switch (event, pair[0]) {
             case ("datastar-patch-elements", "elements"), ("datastar-patch-signals", "signals"):
