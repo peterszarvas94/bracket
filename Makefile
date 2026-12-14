@@ -1,4 +1,7 @@
-.PHONY: run docs generate android install
+.PHONY: run docs generate android install publish-android
+
+publish-android:
+	mise x java@21 gradle@8.13.0 android-sdk@22.0 -- gradle -p android publishAllPublicationsToBracketRepository
 
 docs:
 	go run ./site

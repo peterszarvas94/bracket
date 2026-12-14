@@ -10,7 +10,7 @@ swift=(xcrun --sdk iphonesimulator swiftc -parse-as-library -swift-version 5
     -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)"
     -target arm64-apple-ios17.0-simulator -I "$out")
 modules=(Bracket)
-sources=(ios/*.swift)
+sources=(ios/Bandcash.swift ios/ExpenseForm.swift ios/Expenses.swift)
 if [[ ${EXAMPLE:-} == plain ]]; then
     sources=(examples/plain/Club.swift)
     modules+=(BracketRuntime BracketControls)

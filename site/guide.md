@@ -33,9 +33,17 @@ Follow the [SwiftUI](/docs/swiftui) or [Compose](/docs/compose) setup to render 
 
 Controls depend only on the renderer. Datastar uses the HTTP runtime. Neither requires the other. See [HXML](/reference) for the supported elements and platform differences.
 
+### When do I rebuild?
+
+For remote screens, change the HXML or server logic and reload the screen. A live patch can update an open screen immediately. With Go and templ, run `make generate` after template edits and restart the server.
+
+Rebuild the affected app when you change bundled files, the native shell, or the renderer and its plugins. Ship support for new elements before serving them to clients that need them.
+
 ## SwiftUI
 
-Use iOS 17 or later. In Xcode, choose **File**, **Add Package Dependencies**, then **Add Local**. Select the Bracket checkout and link the `Bracket` product to your app.
+Use iOS 17+, Swift 5.9+ and Xcode 15+. Choose **File**, **Add Package Dependencies** and enter `https://github.com/peterszarvas94/bracket.git`. Select **Commit**, pin a full Git revision and link `Bracket`. To upgrade, update the revision and resolve packages again.
+
+For local development, choose **Add Local** and select the checkout instead. The [package manifest](/source/Package.swift) lists the optional products.
 
 Add [hello.hxml](/docs) to the app target’s **Copy Bundle Resources**. Load it once and pass the parsed document to `HXMLView`.
 
@@ -65,20 +73,22 @@ The host provides scrolling, padding and navigation. To embed just one screen, p
 
 ## Compose
 
-Use Android API 26 or later. Start with a Compose app. Configure the Android library, Kotlin Android and Compose plugins as in the [example build](android/build.gradle.kts).
+Start with a Compose app targeting Android API 26 or later. The [example build](examples/host/build.gradle.kts) uses SDK 36, Gradle 8.13, Android Gradle Plugin 8.13.2, Kotlin 2.2.21 and the matching Compose plugin. Use JDK 17 or later.
 
-Add the renderer to `settings.gradle.kts`. Adjust the relative path to your checkout.
+Run `make publish-android` from the Bracket checkout. Add its local Maven directory to `dependencyResolutionManagement.repositories` in your app’s `settings.gradle.kts` alongside Google and Maven Central. Adjust the path to your checkout.
 
 ```kotlin
-include(":renderer")
-project(":renderer").projectDir = file("../bracket/android/renderer")
+maven {
+    url = uri("../bracket/android/build/repository")
+    content { includeGroup("dev.bracket") }
+}
 ```
 
 In the app’s `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation(project(":renderer"))
+    implementation("dev.bracket:renderer:0.1.0-local")
 }
 ```
 
@@ -101,7 +111,9 @@ setContent {
 }
 ```
 
-For optional libraries, include each module the same way, keeping its module name. See [Reading.kt](android/offline/src/main/java/demo/reading/Reading.kt) for a complete activity with Material theming.
+Use `runtime`, `controls` or `datastar` in place of `renderer` for optional libraries. Gradle resolves their dependencies. See [Reading.kt](android/offline/src/main/java/demo/reading/Reading.kt) for a complete activity.
+
+To upgrade, publish a new version with `ORG_GRADLE_PROJECT_bracketVersion=0.1.0-local.2 make publish-android`, then update the app’s coordinates. For source development, include the modules as Gradle projects as in the [demo build](android/build.gradle.kts).
 
 ## Navigation and forms
 
@@ -160,6 +172,14 @@ Entering **Dune** and tapping **Preview** posts `title=Dune`. Return a standalon
 
 For local navigation, use `action="push" href="#details"` with a sibling screen named `details` and `action="back"` to return. Use `action="navigate"` for a fresh document. See [Book club](/examples/book-club) for a working server.
 
+### Recover from a failed request
+
+`RemoteScreen` shows recovery actions. In a custom host, add `RuntimeNotice(runtime)` or switch on `runtime.issue`.
+
+- **Retry** repeats the failed GET. The current page keeps its drafts and relative links until a valid document arrives.
+- **Dismiss** clears an unconfirmed POST notice. Check the server’s state before submitting again. For validation, return a matching form fragment with the draft and error message.
+- **Reconnecting** means the stream will reopen automatically. Send the latest shared state on connect and leave draft fields out of background updates.
+
 ## Live updates
 
 Add `BracketDatastar` or `:datastar`. Pass `plugin: Datastar()` in Swift or `plugin = Datastar()` in Kotlin when creating your runtime.
@@ -188,3 +208,5 @@ data: elements <text xmlns="https://hyperview.org/hyperview" id="book">Dune</tex
 ```
 
 The label now reads **3** and the book is **Dune**. Native clients observe values directly. They never evaluate JavaScript. See the [Datastar reference](/reference/datastar) for binding, submission and merge rules.
+
+Try [Live books](/examples/live-books) to see all three clients respond to one signal.

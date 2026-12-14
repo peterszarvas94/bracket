@@ -22,7 +22,7 @@ struct Expenses: View {
         let entries = home.children.first { $0.part("count") != nil }
         let facts = home.part("facts")?.facts ?? []
         List {
-            ConnectionNotice()
+            RuntimeNotice(runtime)
             if let total = facts.first {
                 Section {
                     VStack(alignment: .leading, spacing: 4) {
@@ -155,7 +155,7 @@ private struct Detail: View {
         Group {
             if let row {
                 List {
-                    ConnectionNotice()
+                    RuntimeNotice(runtime)
                     Section {
                         Text(row.value("amount")).font(.largeTitle.bold())
                         Status(row: row)
@@ -168,7 +168,7 @@ private struct Detail: View {
                     }
                     if let action = row.part("action") {
                         HXMLView(action, registry: runtime.registry, follow: runtime.follow)
-                            .disabled(runtime.saving || runtime.error != nil)
+                            .disabled(runtime.saving || runtime.loading)
                     }
                 }
                 .navigationTitle(row.value("headline"))

@@ -13,10 +13,10 @@ struct ExpenseForm: View {
         // A grouped Form makes the whole HXML subtree one tappable picker row.
         ScrollView {
             VStack(alignment: .leading) {
-                ConnectionNotice()
+                RuntimeNotice(runtime)
                 if let form {
                     HXMLView(form, registry: runtime.registry, drafts: runtime.drafts, follow: runtime.follow)
-                        .disabled(runtime.error != nil || runtime.loading)
+                        .disabled(runtime.loading)
                         .buttonStyle(.bordered)
                 }
             }

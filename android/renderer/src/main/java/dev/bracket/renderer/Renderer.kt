@@ -60,14 +60,16 @@ class RenderContext internal constructor(
     val form: Element?,
     private val styles: Map<String, Element>,
     private val follow: (Element, Element?) -> Unit,
+    val enabled: Boolean,
 ) {
     fun send(action: Element) {
+        if (!enabled) return
         val run = registry.behaviors[action["action"]]
         if (run != null) run(action) else follow(action, form)
     }
 
     @Composable fun Children(node: Element) {
-        val next = if (node.tag == "form") RenderContext(registry, drafts, node, styles, follow) else this
+        val next = if (node.tag == "form") RenderContext(registry, drafts, node, styles, follow, enabled) else this
         for ((i, child) in node.children.withIndex()) {
             key(child.attributes["id"] ?: child.attributes["key"] ?: i) { next.Render(child) }
         }
@@ -85,7 +87,7 @@ class RenderContext internal constructor(
         val style = buildMap {
             for (id in node["style"].split(' ')) styles[id]?.let { putAll(it.attributes) }
         }
-        val enabled = !props.disabled
+        val enabled = this.enabled && !props.disabled
         val focus = LocalFocusManager.current
         val action = node.press
         var confirming by remember(action) { mutableStateOf(false) }
@@ -161,8 +163,16 @@ private fun color(hex: String?, fallback: Color): Color {
     registry: Registry = remember { Registry() },
     drafts: Drafts = remember { Drafts() },
     follow: (Element, Element?) -> Unit = { _, _ -> },
+) = HXMLView(root, true, registry, drafts, follow)
+
+@Composable fun HXMLView(
+    root: Element,
+    enabled: Boolean,
+    registry: Registry = remember { Registry() },
+    drafts: Drafts = remember { Drafts() },
+    follow: (Element, Element?) -> Unit = { _, _ -> },
 ) {
     val screen = if (root.tag == "doc") root.children.firstOrNull { it.tag == "screen" } ?: return else root
     val styles = screen.children.find { it.tag == "styles" }?.children.orEmpty().associateBy { it["id"] }
-    RenderContext(registry, drafts, null, styles, follow).Render(screen)
+    RenderContext(registry, drafts, null, styles, follow, enabled).Render(screen)
 }

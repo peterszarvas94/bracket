@@ -8,11 +8,14 @@ import BracketRuntime
 
     init() {
         let registry = Registry()
-        registry.installControls()
-        registry.element("urn:example:shelf", "featured") { node, context in
-            AnyView(GroupBox {
-                VStack(alignment: .leading) { context.children(node) }
-            } label: { Label("This month", systemImage: "book") })
+        let omit = ProcessInfo.processInfo.environment["OMIT_PLUGIN"]
+        if omit != "controls" { registry.installControls() }
+        if omit != "featured" {
+            registry.element("urn:example:shelf", "featured") { node, context in
+                AnyView(GroupBox {
+                    VStack(alignment: .leading) { context.children(node) }
+                } label: { Label("This month", systemImage: "book") })
+            }
         }
         _runtime = StateObject(wrappedValue: Runtime(origin: URL(string: "http://localhost:8790/")!,
                                                      registry: registry))

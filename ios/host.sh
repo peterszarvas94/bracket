@@ -1,0 +1,31 @@
+#!/bin/bash
+# Build a standalone iOS simulator app with SwiftPM, outside the Bracket checkout.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+case "${1:-}" in
+    offline) name=Reading; products="Bracket" ;;
+    plain) name=Club; products="Bracket BracketRuntime BracketControls" ;;
+    live) name=Live; products="BracketRuntime BracketDatastar" ;;
+    *) echo "Usage: bash ios/host.sh offline|plain|live" >&2; exit 2 ;;
+esac
+host=$(mktemp -d)
+trap 'rm -rf "$host"' EXIT
+mkdir -p "$host/Sources/$name"
+cp "examples/$1/$name.swift" "$host/Sources/$name/"
+export BRACKET_ROOT="$PWD" HOST_NAME="$name" HOST_PRODUCTS="$products"
+cp ios/Host.swift "$host/Package.swift"
+sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
+args=(--package-path "$host" --triple arm64-apple-ios17.0-simulator --sdk "$sdk")
+swift build "${args[@]}" --product "$name"
+bin=$(swift build "${args[@]}" --show-bin-path)
+app="ios/build/$name.app"
+mkdir -p "$app"
+cp "$bin/$name" "$app/"
+cp ios/Info.plist "$app/"
+if [[ $1 == offline ]]; then cp examples/offline/reading.hxml "$app/"; fi
+id=$(echo "$name" | tr '[:upper:]' '[:lower:]')
+plutil -replace CFBundleIdentifier -string "demo.$id" "$app/Info.plist"
+for key in CFBundleName CFBundleDisplayName CFBundleExecutable; do
+    plutil -replace "$key" -string "$name" "$app/Info.plist"
+done
+codesign --force --sign - "$app"

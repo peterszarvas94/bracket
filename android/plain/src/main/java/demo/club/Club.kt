@@ -5,6 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -15,9 +17,9 @@ import dev.bracket.renderer.Registry
 import dev.bracket.runtime.RemoteScreen
 import dev.bracket.runtime.Runtime
 
-class ClubRuntime : Runtime("http://10.0.2.2:8790/", Registry().apply {
-    installControls()
-    element("urn:example:shelf", "featured") { node ->
+class ClubRuntime(omit: String?) : Runtime("http://10.0.2.2:8790/", Registry().apply {
+    if (omit != "controls") installControls()
+    if (omit != "featured") element("urn:example:shelf", "featured") { node ->
         Card {
             Column(Modifier.fillMaxWidth().padding(20.dp)) {
                 Text("This month", style = MaterialTheme.typography.labelLarge)
@@ -29,7 +31,10 @@ class ClubRuntime : Runtime("http://10.0.2.2:8790/", Registry().apply {
 })
 
 class Club : ComponentActivity() {
-    private val runtime by viewModels<ClubRuntime>()
+    private val runtime by viewModels<ClubRuntime> {
+        viewModelFactory { initializer { ClubRuntime(intent.getStringExtra("omit")) } }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {

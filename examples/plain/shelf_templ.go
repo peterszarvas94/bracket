@@ -26,7 +26,7 @@ func shelf(solaris bool) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<doc xmlns=\"https://hyperview.org/hyperview\" xmlns:library=\"urn:example:shelf\" xmlns:ui=\"urn:bracket:controls\"><screen id=\"shelf\"><styles><style id=\"title\" fontSize=\"30\" fontWeight=\"bold\"></style></styles><body><header><text style=\"title\">Book club</text></header><library:featured>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<doc xmlns=\"https://hyperview.org/hyperview\" xmlns:books=\"urn:example:shelf\" xmlns:controls=\"urn:bracket:controls\"><screen id=\"shelf\"><styles><style id=\"title\" fontSize=\"30\" fontWeight=\"bold\"></style></styles><body><header><text style=\"title\">Book club</text></header><books:featured>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -41,7 +41,7 @@ func shelf(solaris bool) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</library:featured> <ui:menu label=\"Choose a book\"><text action=\"navigate\" href=\"/\">Kindred</text> <text action=\"navigate\" href=\"/?book=solaris\">Solaris</text></ui:menu> <ui:sheet label=\"Next meeting\"><text>Thursday at 6 pm</text> <text>Main library, room 2</text></ui:sheet> <text action=\"push\" href=\"#suggest\">Suggest a title</text></body></screen> <screen id=\"suggest\"><body><text action=\"back\">Back</text>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</books:featured> <controls:menu label=\"Choose a book\"><text action=\"navigate\" href=\"/\">Kindred</text> <text action=\"navigate\" href=\"/?book=solaris\">Solaris</text></controls:menu> <controls:sheet label=\"Next meeting\"><text>Thursday at 6 pm</text> <text>Main library, room 2</text></controls:sheet> <text action=\"push\" href=\"#suggest\">Suggest a title</text></body></screen> <screen id=\"suggest\"><body><text action=\"back\">Back</text>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -74,7 +74,7 @@ func preview(title string, submitted bool) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<form xmlns=\"https://hyperview.org/hyperview\" id=\"suggestion\"><text-field name=\"title\" placeholder=\"Book title\" value=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<form xmlns=\"https://hyperview.org/hyperview\" xmlns:alert=\"https://hyperview.org/hyperview-alert\" id=\"suggestion\"><text-field name=\"title\" placeholder=\"Book title\" value=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -117,7 +117,7 @@ func preview(title string, submitted bool) templ.Component {
 				}
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<text href=\"/preview\" action=\"replace\" verb=\"post\" target=\"suggestion\">Preview</text></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<text>Preview <behavior action=\"alert\" alert:title=\"Preview this title?\"><alert:option alert:label=\"Cancel\" alert:style=\"cancel\"></alert:option> <alert:option alert:label=\"Preview\" href=\"/preview\" action=\"replace\" verb=\"post\" target=\"suggestion\"></alert:option></behavior></text></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

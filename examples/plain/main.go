@@ -18,6 +18,7 @@ func main() {
 		}
 	})
 	mux.HandleFunc("POST /preview", func(w http.ResponseWriter, r *http.Request) {
+		log.Print("POST /preview")
 		r.Body = http.MaxBytesReader(w, r.Body, 4096)
 		title := strings.TrimSpace(r.PostFormValue("title"))
 		w.Header().Set("Content-Type", brackethttp.Fragment+"; charset=utf-8")

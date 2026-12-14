@@ -1,7 +1,9 @@
 # Bracket · Phase 1
 
-**Status: approved and implemented locally.** See the [compatibility table](COMPATIBILITY.md)
-for the supported subset and the [README](README.md) for runnable examples.
+**Status: merged in [PR #1](https://github.com/peterszarvas94/bracket/pull/1).**
+See the [compatibility table](COMPATIBILITY.md) for the supported subset and the
+[README](README.md) for runnable examples. [Phase 2](PHASE-2.md) records
+the follow-up checks on both platforms.
 
 Extract the working demo into libraries that can render the same Hyperview XML
 (HXML) on iOS and Android. The smallest useful app opens a bundled document in
