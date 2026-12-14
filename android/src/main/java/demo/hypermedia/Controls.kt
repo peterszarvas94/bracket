@@ -16,6 +16,8 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import dev.bracket.renderer.*
 import dev.bracket.runtime.Runtime
+import dev.bracket.runtime.RuntimeContent
+import dev.bracket.runtime.RuntimeNotice
 
 @Composable
 fun Overview(body: Element, runtime: Runtime) {
@@ -217,6 +219,7 @@ private fun DetailSheet(row: Element, runtime: Runtime, dismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = dismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+            RuntimeNotice(runtime)
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(row.value("reference"), style = MaterialTheme.typography.labelLarge)
                 Text(row.value("headline"), style = MaterialTheme.typography.headlineSmall)
@@ -231,7 +234,7 @@ private fun DetailSheet(row: Element, runtime: Runtime, dismiss: () -> Unit) {
             row.part("action")?.let {
                 Surface(Modifier.padding(16.dp).fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
                     color = MaterialTheme.colorScheme.primary) {
-                    HXMLView(it, runtime.registry, runtime.drafts, runtime::follow)
+                    RuntimeContent(it, runtime)
                 }
             }
         }

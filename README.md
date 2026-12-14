@@ -6,7 +6,8 @@ Native HXML rendering for SwiftUI and Jetpack Compose.
 
 Start with a local document. Add navigation and HTTP, native controls, or
 Datastar as needed. See [Compatibility](COMPATIBILITY.md) for the HXML and
-Datastar subsets, and [Phase 1](PHASE-1.md) for the design.
+Datastar subsets, [Phase 1](PHASE-1.md) for the design and the
+[Phase 2 verification](PHASE-2.md) for the standalone hosts and recovery checks.
 
 | Swift package product | Android module | Adds |
 | --- | --- | --- |
@@ -53,17 +54,62 @@ import dev.bracket.renderer.*
 }
 ```
 
+## Standalone hosts
+
+The host scripts copy the chosen example into a temporary project. Use
+`offline` (Reading list), `plain` (Book club) or `live` (Live books).
+The latter two need `go run ./examples/plain` or `go run ./examples/live`
+running on the simulator host.
+
+**SwiftPM:** use Swift 5.9+, Xcode 15+ and an Apple silicon Mac. In Xcode,
+add `https://github.com/peterszarvas94/bracket.git` with the **Commit**
+dependency rule and choose the products above. Update the pin to upgrade.
+From a checkout, resolve a committed revision through Git with:
+
+```sh
+BRACKET_REVISION="$(git rev-parse HEAD)" bash ios/host.sh offline
+xcrun simctl install booted ios/build/Reading.app
+xcrun simctl launch booted demo.reading
+```
+
+Omit `BRACKET_REVISION` to include uncommitted changes via a path dependency.
+For `plain` use `Club.app` and `demo.club`; for `live` use `Live.app` and
+`demo.live`. The [host manifest](ios/Host.swift) selects products explicitly.
+
+**Maven:** install Android SDK 36. The build uses Gradle 8.13, AGP 8.13.2,
+JDK 21 (17 minimum), Kotlin and the Compose compiler plugin 2.2.21.
+
+```sh
+make publish-android
+mise x java@21 gradle@8.13.0 android-sdk@22.0 -- bash android/host.sh offline
+adb -e install -r android/build/reading.apk
+adb -e shell am start -n demo.reading/.Reading
+```
+
+For `plain` use `club.apk` and `demo.club/.Club`; for `live` use `live.apk`
+and `demo.live/.Live`. The script prints the resolved Bracket dependencies.
+In your own app, add `android/build/repository` from this checkout as a
+[Maven repository](examples/host/settings.gradle.kts) and depend on
+`dev.bracket:renderer:0.1.0-local` or the [optional artifacts](examples/host/build.gradle.kts).
+To upgrade, publish a new local version with
+`ORG_GRADLE_PROJECT_bracketVersion=0.1.0-local.2 make publish-android`,
+then use that version in the app or set `BRACKET_VERSION` for `android/host.sh`.
+
+For a host-owned view, register the element's URI and local name with
+[`Registry.element`](COMPATIBILITY.md#extensions) before rendering.
+
 ## Examples
 
 | Example | Server | Android | iOS simulator |
 | --- | --- | --- | --- |
 | [Reading list](examples/offline/reading.hxml) | None | `:offline:installDebug` | `EXAMPLE=offline bash ios/build.sh` |
 | [Book club](examples/plain/shelf.templ) | `go run ./examples/plain` on 8790 | `:plain:installDebug` | `EXAMPLE=plain bash ios/build.sh` |
+| [Live books](examples/live/README.md) | `go run ./examples/live` on 8791 | Standalone `live` host | `bash ios/host.sh live` |
 | [Expenses](ui/native.templ) | `make run` on 8787 | `:installDebug` | `bash ios/build.sh` |
 
 Run each Android task from the root with
 `mise x java@21 gradle@8.13.0 android-sdk@22.0 -- gradle -p android <task>`.
-Open the installed app on the emulator. On a Mac, install the resulting
+Open the installed app on the emulator. For `ios/build.sh`, install the resulting
 `ios/build/Bandcash.app` using `xcrun simctl install booted ios/build/Bandcash.app`.
 Launch `demo.reading`, `demo.club` or `demo.hypermedia` respectively.
 
@@ -128,8 +174,11 @@ xcrun simctl launch booted demo.hypermedia
 
 ### Revyl
 
-The `preview` profile builds both apps from the working tree. Start the Go
-server first. Build the platform you want, then use its build version ID:
+During development, build and test Android locally on Asimov. Use Revyl
+for iOS. Reuse installed apps for server and remote HXML changes; rebuild
+when native code, dependencies or bundled assets change.
+
+Start the Go server first. The `preview` profile builds Bandcash:
 
 ```sh
 revyl build --build-profile preview --platform ios --remote
@@ -137,9 +186,13 @@ revyl device start --platform ios --build-version-id <build-id> --no-open
 revyl device tunnel --session-id <session-id> 8787
 ```
 
-For Android, substitute `android` for `ios`. Keep the tunnel running and tap
-**Reconnect** in the app. Each simulator needs its own tunnel. When finished,
-run `revyl device stop --session-id <session-id>`.
+Keep the tunnel running and tap **Retry** in the app. Each simulator needs
+its own tunnel. When finished, run `revyl device stop --session-id <session-id>`.
+For `reading`, `club` and `live`, use the corresponding build profile and
+respectively no tunnel, port 8790 or port 8791.
+
+After each public release, repeat the full matrix on **both** released apps
+in Revyl. For the Android Bandcash run, substitute `android` for `ios`.
 
 ## Try it
 

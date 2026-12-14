@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import dev.bracket.renderer.*
 import dev.bracket.runtime.Runtime
+import dev.bracket.runtime.RuntimeContent
+import dev.bracket.runtime.RuntimeNotice
 import dev.bracket.datastar.Datastar
 
 class ExpensesRuntime : Runtime(BuildConfig.ORIGIN, plugin = Datastar())
@@ -128,12 +130,7 @@ private fun App(runtime: Runtime) {
         ) { padding ->
             Column(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
                 if (runtime.loading || runtime.saving) LinearProgressIndicator(Modifier.fillMaxWidth())
-                runtime.error?.let { message ->
-                    Snackbar(
-                        modifier = Modifier.padding(16.dp),
-                        action = { TextButton(onClick = runtime::load, enabled = enabled) { Text("Reconnect") } }
-                    ) { Text(message) }
-                }
+                RuntimeNotice(runtime)
                 AnimatedContent(root, contentKey = { it?.get("id") }, label = "Page") { page ->
                     if (page != null) {
                         val body = page.body
@@ -152,9 +149,9 @@ private fun App(runtime: Runtime) {
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(sheet.body.children.first().part("title")?.text.orEmpty(), style = MaterialTheme.typography.headlineSmall)
                 if (runtime.saving) LinearProgressIndicator(Modifier.fillMaxWidth())
-                runtime.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                RuntimeNotice(runtime)
                 sheet.body.children.find { it.tag == "form" }?.let {
-                    HXMLView(it, runtime.registry, runtime.drafts, runtime::follow)
+                    RuntimeContent(it, runtime)
                 }
             }
         }

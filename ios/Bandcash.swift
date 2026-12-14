@@ -18,7 +18,7 @@ struct Bandcash: App {
                     } description: {
                         Text("Check the demo server connection.")
                     } actions: {
-                        Button("Reconnect") { runtime.navigate() }
+                        Button("Retry") { runtime.retryNavigation() }
                     }
                 } else {
                     ProgressView()
@@ -136,7 +136,7 @@ private struct Overview: View {
 
     var body: some View {
         List {
-            ConnectionNotice()
+            RuntimeNotice(runtime)
             if let balances = home.part("balances") {
                 Section { Facts(items: balances.facts) }
             }
@@ -200,21 +200,6 @@ struct Facts: View {
                 if let status = item.part("status") { Text(status.text).font(.caption).foregroundStyle(.secondary) }
                 Text(item.children.last?.text ?? "").monospacedDigit()
             }
-        }
-    }
-}
-
-struct ConnectionNotice: View {
-    @EnvironmentObject var runtime: Runtime
-
-    var body: some View {
-        if let message = runtime.error {
-            HStack {
-                Text(message)
-                Spacer()
-                Button("Reconnect") { runtime.navigate() }
-            }
-            .font(.subheadline)
         }
     }
 }

@@ -14,7 +14,7 @@ fun Registry.installControls() {
     element(CONTROLS, "menu") { node ->
         var open by remember { mutableStateOf(false) }
         Box {
-            TextButton(onClick = { open = true }, enabled = !registry.properties(node).disabled) { Text(node["label"]) }
+            TextButton(onClick = { open = true }, enabled = enabled && !registry.properties(node).disabled) { Text(node["label"]) }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 for (option in node.children) DropdownMenuItem(text = { Text(option.text) },
                     onClick = { open = false; send(option) })
@@ -23,7 +23,7 @@ fun Registry.installControls() {
     }
     element(CONTROLS, "sheet") { node ->
         var open by remember { mutableStateOf(false) }
-        Button(onClick = { open = true }, enabled = !registry.properties(node).disabled) { Text(node["label"]) }
+        Button(onClick = { open = true }, enabled = enabled && !registry.properties(node).disabled) { Text(node["label"]) }
         if (open) ModalBottomSheet(onDismissRequest = { open = false }) {
             Column(Modifier.padding(20.dp)) { Children(node) }
         }

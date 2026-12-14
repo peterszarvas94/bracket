@@ -1,0 +1,111 @@
+package main
+
+func title(book string) string {
+	if book == "b" { return "Kindred" }
+	return "The Left Hand of Darkness"
+}
+
+templ web(book, draft string) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<meta name="color-scheme" content="light dark"/>
+			<title>Live books · Bracket</title>
+			<link rel="stylesheet" href="/site/shared/site.css"/>
+			<link rel="stylesheet" href="/site/bracket.css"/>
+			<style>
+				main.container { max-width: 34rem; padding-block: 2rem; }
+				header, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
+				.card, form { display: grid; gap: .75rem; margin-block: 1rem; }
+				h1, h2, p { margin: 0; }
+				h1 { font-size: 1.6rem; }
+				small { color: var(--muted); }
+				input, .btn { font: inherit; min-height: 3rem; }
+				input { width: 100%; padding-inline: .75rem; border: 1px solid var(--muted); border-radius: .5rem; }
+				button:disabled { opacity: .55; cursor: default; }
+			</style>
+			<script type="module" src="/ui/datastar.js"></script>
+		</head>
+		<body>
+			<main class="container" data-signals='{"demo":{"title":"Ready","nested":{}},"pending":false}' data-init="@get('/live', {openWhenHidden: true, retry: 'always'})">
+				<header><img src="/assets/bracket.svg" alt="" width="32" height="32"/><h1>Live books</h1></header>
+				@webBook(book)
+				<form method="post" action="preview" data-on:submit="@post(el.action, {contentType: 'form'})">
+					<label for="title">Suggest a book</label>
+					<input name="title" id="title" value={ draft } required/>
+					<button class="btn btn--primary" data-attr:disabled="$pending" type="submit">Preview</button>
+					<div role="status">@webPreview(draft)</div>
+				</form>
+				<section class="card">
+					<h2>Live updates</h2>
+					<p aria-live="polite">
+						<span data-text="$demo.title">Ready</span> ·
+						<span data-text="'added' in $demo.nested ? $demo.nested.added : 'No pick'">No pick</span> ·
+						<span data-text="'defaulted' in $demo ? $demo.defaulted : 'No date'">No date</span>
+					</p>
+					<div class="actions">
+						<button class="btn" type="button" data-on:click="@post('/control?action=scenario&amp;case=signal')">Pause previews</button>
+						<button class="btn" type="button" data-on:click="@post('/control?action=scenario&amp;case=enable')">Resume</button>
+					</div>
+					<small>Applies to everyone connected.</small>
+				</section>
+			</main>
+		</body>
+	</html>
+}
+
+templ webBook(book string) {
+	<section class="card" id="book"><small>Now reading</small><h2>{ title(book) }</h2></section>
+}
+
+templ webPreview(draft string) {
+	<p id="preview">
+		if draft != "" {
+			{ "Next pick: " + draft }
+		}
+	</p>
+}
+
+templ native(book string) {
+	<doc xmlns="https://hyperview.org/hyperview" xmlns:ds="urn:bracket:datastar" ds:stream="/live">
+		<screen id="shelf">
+			<styles><style id="heading" fontSize="28" fontWeight="bold"></style></styles>
+			<body>
+				<header><text style="heading">Live books</text></header>
+				@nativeBook(book)
+				@nativeForm("")
+				<text action="navigate" href="/events/b">Next meeting</text>
+				<text ds:text="$demo.title">Ready</text>
+				<text ds:text="$demo.nested.added">No pick</text>
+				<text ds:text="$demo.defaulted">No date</text>
+				<text id="status">Waiting for chapters</text>
+			</body>
+		</screen>
+	</doc>
+}
+
+templ nativeBook(book string) {
+	<text xmlns="https://hyperview.org/hyperview" id="book">{ title(book) }</text>
+}
+
+templ nativeForm(draft string) {
+	<form xmlns="https://hyperview.org/hyperview" xmlns:ds="urn:bracket:datastar" id="suggestion">
+		<text-field name="title" placeholder="Suggest a book" value={ draft } ds:bind="$draft.title"></text-field>
+		<text action="replace" href="preview" verb="post" target="suggestion" ds:send="$draft.title" ds:disabled="$pending">Preview</text>
+		if draft != "" {
+			<text>{ "Next pick: " + draft }</text>
+		}
+	</form>
+}
+
+templ event() {
+	<doc xmlns="https://hyperview.org/hyperview">
+		<screen id="event"><body>
+			<header><text>Next meeting</text></header>
+			<text id="book">Thursday at the library</text>
+			<text action="navigate" href="/books/a">Back to books</text>
+		</body></screen>
+	</doc>
+}

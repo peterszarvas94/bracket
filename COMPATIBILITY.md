@@ -1,6 +1,6 @@
 # Bracket compatibility
 
-This is the supported Phase 1 subset. The tables describe the native clients;
+The tables describe the supported native subset;
 the browser uses stock Datastar JS. The renderer does not embed a browser or
 evaluate JavaScript.
 
@@ -51,6 +51,33 @@ Hyperview actions are outside this subset. Unknown elements are skipped with
 their children. Unsupported attributes have no default behavior.
 
 Reference: https://hyperview.org/docs/reference_index
+
+## Recovery
+
+Use `RemoteScreen` for the default UI, or `RuntimeNotice(runtime)` in a
+custom shell. `runtime.issue` exposes a `RuntimeIssue` without parsing text.
+
+- **Failed GET** (`.navigation` in Swift, `Navigation` in Kotlin). Keep the
+  screen, local stack, drafts and base URL. `retryNavigation()` retries
+  the failed destination.
+- **Unconfirmed POST** (`.updateUnconfirmed`, `UpdateUnconfirmed`). Keep the
+  input. `dismissUpdateNotice()` clears the notice without sending a request.
+  A pending navigation retry becomes visible again.
+- **Stream interrupted** (`.reconnecting`, `Reconnecting`). Retry automatically.
+  `runtime.reconnecting` remains observable while another notice is visible.
+
+HTTP success requires status 200 and the expected media type. A document
+(`application/vnd.hyperview+xml`) must contain screens with bodies. A POST
+response (`application/vnd.hyperview_fragment+xml`) must match the target ID.
+Return a valid form fragment for field errors. A lost or invalid response
+cannot establish whether a write happened. The runtime never replays it.
+
+On iOS, attach `runtime.connect()` to `.task(id: runtime.revision)` in a
+custom shell. Navigation restarts that task; after failure the displayed
+page resubscribes. On Android the `ViewModel` retains its subscription until
+a new document succeeds. Both discard stale events and reset drafts on
+successful navigation. Android uses a 10-second HTTP read timeout and
+35 seconds for streams; iOS uses a 35-second request timeout.
 
 ## Extensions
 

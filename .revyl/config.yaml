@@ -5,6 +5,24 @@ session:
 build:
     framework: ios
     profiles:
+        reading:
+            ios:
+                app_id: 13d7e21f-d9d3-46ee-96eb-d1f7a0373d12
+                build_commands:
+                    - bash ios/host.sh offline
+                output_path: ios/build/Reading.app
+        club:
+            ios:
+                app_id: cbb662f5-720d-4740-b346-ec6ea2821c1b
+                build_commands:
+                    - bash ios/host.sh plain
+                output_path: ios/build/Club.app
+        live:
+            ios:
+                app_id: 01f552c7-9345-416f-ba1d-75eb4d75167e
+                build_commands:
+                    - bash ios/host.sh live
+                output_path: ios/build/Live.app
         preview:
             ios:
                 app_id: 69904cb4-652b-4699-b75b-8602819ddee2

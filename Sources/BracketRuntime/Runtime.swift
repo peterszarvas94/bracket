@@ -4,6 +4,18 @@ import Bracket
 private let hxml = "application/vnd.hyperview+xml"
 private let fragmentType = "application/vnd.hyperview_fragment+xml"
 
+public enum RuntimeIssue {
+    case navigation, updateUnconfirmed, reconnecting
+
+    public var message: String {
+        switch self {
+        case .navigation: return "Couldn’t load the screen."
+        case .updateUnconfirmed: return "Check whether your changes were saved before submitting again."
+        case .reconnecting: return "Reconnecting…"
+        }
+    }
+}
+
 @MainActor public protocol RuntimePlugin: AnyObject {
     func install(in registry: Registry)
     func begin(_ document: Element) -> String?
@@ -25,18 +37,29 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     @Published public private(set) var revision = UUID()
     @Published public private(set) var saving = false
     @Published public private(set) var loading = true
-    @Published public private(set) var error: String?
+    @Published public private(set) var reconnecting = false
+    @Published private var navigationFailed = false
+    @Published private var updateUnconfirmed = false
+    public var issue: RuntimeIssue? {
+        if updateUnconfirmed { return .updateUnconfirmed }
+        if navigationFailed { return .navigation }
+        return reconnecting ? .reconnecting : nil
+    }
+    public var error: String? { issue?.message }
     @Published public private(set) var stack: [String] = []
     public let registry: Registry
     public private(set) var drafts = Drafts()
     private let origin: URL
     private var page: URL
+    private var destination: URL
+    private var stream: URLRequest?
     private let plugin: RuntimePlugin?
     private let session = URLSession(configuration: .default, delegate: NoRedirect(), delegateQueue: nil)
 
     public init(origin: URL, registry: Registry = Registry(), plugin: RuntimePlugin? = nil) {
         self.origin = origin
         self.page = origin
+        self.destination = origin
         self.registry = registry
         self.plugin = plugin
         plugin?.install(in: registry)
@@ -48,8 +71,8 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         document?.children.first { $0.tag == "screen" && $0["id"] == stack.last } ?? document?.child("screen")
     }
 
-    private func request(_ path: String, accept: String = hxml) throws -> URLRequest {
-        guard let url = URL(string: path, relativeTo: page)?.absoluteURL,
+    private func request(_ path: String, relativeTo base: URL? = nil, accept: String = hxml) throws -> URLRequest {
+        guard let url = URL(string: path, relativeTo: base ?? page)?.absoluteURL,
               ["http", "https"].contains(url.scheme ?? ""), url.scheme == origin.scheme,
               url.host == origin.host, url.port == origin.port else { throw URLError(.badURL) }
         var result = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 35)
@@ -57,24 +80,35 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         return result
     }
 
-    private func check(_ response: URLResponse) throws {
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+    private func check(_ response: URLResponse, _ type: String) throws {
+        guard (response as? HTTPURLResponse)?.statusCode == 200, response.mimeType?.lowercased() == type
+        else { throw URLError(.badServerResponse) }
     }
 
     public func navigate(_ link: Element? = nil) {
-        guard !saving else { return }
+        guard !saving, !loading else { return }
         if let link {
-            guard link["action"] == "navigate", !loading,
+            guard link["action"] == "navigate",
                   let target = try? request(link["href"]).url else { return }
-            page = target
+            destination = target
+        } else if !navigationFailed {
+            destination = page
         }
-        error = nil
+        navigationFailed = false
         loading = true
         revision = UUID()
     }
 
+    public func retryNavigation() {
+        if navigationFailed { navigate() }
+    }
+
+    public func dismissUpdateNotice() {
+        updateUnconfirmed = false
+    }
+
     public func back() {
-        if !saving && !stack.isEmpty { stack.removeLast() }
+        if !saving && !loading && !stack.isEmpty { stack.removeLast() }
     }
 
     public func follow(_ action: Element, form: Element? = nil) {
@@ -100,42 +134,51 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     // Scope the connection to .task(id: runtime.revision) on the host view.
     public func connect() async {
         let current = revision
-        do {
-            let (data, response) = try await session.data(for: request(page.absoluteString))
-            try Task.checkCancellation()
-            guard current == revision else { return }
-            try check(response)
-            let doc = try Document.parse(data)
-            guard doc.tag == "doc", doc.child("screen")?.child("body") != nil else {
-                throw URLError(.cannotParseResponse)
-            }
-            let stream = plugin?.begin(doc)
-            drafts = Drafts()
-            stack = []
-            document = doc
-            loading = false
-            guard let stream, !stream.isEmpty else { return }
-            let live = try request(stream, accept: "text/event-stream, \(hxml)")
-            while !Task.isCancelled && current == revision {
-                do {
-                    try await subscribe(live, current)
-                } catch {
-                    guard !Task.isCancelled && current == revision else { return }
-                    self.error = "Reconnecting…"
+        if loading {
+            let target = destination
+            do {
+                let (data, response) = try await session.data(for: request(target.absoluteString))
+                guard !Task.isCancelled, current == revision else { return }
+                try check(response, hxml)
+                let doc = try Document.parse(data)
+                let screens = doc.children.filter { $0.tag == "screen" }
+                guard doc.tag == "doc", !screens.isEmpty, screens.allSatisfy({ $0.child("body") != nil }) else {
+                    throw URLError(.cannotParseResponse)
                 }
-                try await Task.sleep(for: .seconds(2))
+                page = target
+                updateUnconfirmed = false
+                drafts = Drafts()
+                stack = []
+                document = doc
+                reconnecting = false
+                stream = nil
+                if let path = plugin?.begin(doc), !path.isEmpty {
+                    stream = try? request(path, relativeTo: target, accept: "text/event-stream, \(hxml)")
+                    if stream == nil { print("Ignoring invalid stream URL") }
+                }
+            } catch {
+                guard !Task.isCancelled, current == revision else { return }
+                navigationFailed = true
             }
-        } catch {
-            guard !Task.isCancelled && current == revision else { return }
-            self.error = "Couldn’t load the screen."
             loading = false
+        }
+        // A failed navigation or a reappearing host resumes the displayed
+        // document's stream without reinitializing its signals or drafts.
+        guard let live = stream else { return }
+        while !Task.isCancelled && current == revision {
+            do {
+                try await subscribe(live, current)
+            } catch {
+                guard !Task.isCancelled && current == revision else { return }
+                reconnecting = true
+            }
+            try? await Task.sleep(for: .seconds(2))
         }
     }
 
     private func subscribe(_ live: URLRequest, _ current: UUID) async throws {
         let (bytes, response) = try await session.bytes(for: live)
-        try check(response)
-        guard response.mimeType == "text/event-stream" else { throw URLError(.badServerResponse) }
+        try check(response, "text/event-stream")
         var event = ""
         var data: [String] = []
         var line = Data()
@@ -149,12 +192,12 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
             if text.hasPrefix("event:") { event = text.dropFirst(6).trimmingCharacters(in: .whitespaces) }
             if text.hasPrefix("data:") { data.append(String(text.dropFirst(text.hasPrefix("data: ") ? 6 : 5))) }
             if !text.isEmpty { continue }
-            if error == "Reconnecting…" { error = nil }
+            if reconnecting { reconnecting = false }
             if !data.isEmpty {
                 do {
                     if let region = try plugin?.receive(event: event, data: data),
-                       document?.replace(region) != true { print("Missing patch target: \(region.id)") }
-                } catch { print("Skipping invalid \(event) patch") }
+                       document?.replace(region) != true { NSLog("Bracket: Missing patch target %@", region.id) }
+                } catch { NSLog("Bracket: Skipping invalid %@ patch", event) }
             }
             event = ""
             data.removeAll(keepingCapacity: true)
@@ -165,6 +208,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     @discardableResult
     public func submit(_ action: Element, values: [String: String] = [:]) async -> Bool {
         guard action["action"] == "replace", action["verb"] == "post", !saving, !loading else { return false }
+        updateUnconfirmed = false
         saving = true
         defer { saving = false }
         do {
@@ -180,7 +224,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
                 post.httpBody = fields.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B").data(using: .utf8)
             }
             let (data, response) = try await session.data(for: post)
-            try check(response)
+            try check(response, fragmentType)
             let fragment = try Document.parse(data)
             guard fragment["id"] == action["target"], !fragment["id"].isEmpty else {
                 throw URLError(.cannotParseResponse)
@@ -193,8 +237,26 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
                 $0.tag == "behavior" && $0["trigger"] == "load" && $0["action"] == "back"
             }
         } catch {
-            self.error = "Couldn’t confirm the update."
+            updateUnconfirmed = true
             return false
+        }
+    }
+}
+
+public struct RuntimeNotice: View {
+    @ObservedObject private var runtime: Runtime
+    public init(_ runtime: Runtime) { self.runtime = runtime }
+    public var body: some View {
+        if let issue = runtime.issue {
+            HStack {
+                Text(issue.message)
+                switch issue {
+                case .navigation: Button("Retry") { runtime.retryNavigation() }.disabled(runtime.saving)
+                case .updateUnconfirmed: Button("Dismiss") { runtime.dismissUpdateNotice() }
+                case .reconnecting: ProgressView()
+                }
+            }
+            .font(.subheadline)
         }
     }
 }
@@ -205,7 +267,7 @@ public struct RemoteScreen: View {
     public var body: some View {
         VStack {
             if runtime.loading || runtime.saving { ProgressView() }
-            if let error = runtime.error { Button("\(error) Retry") { runtime.navigate() } }
+            RuntimeNotice(runtime)
             if let screen = runtime.screen {
                 ScrollView {
                     HXMLView(screen, registry: runtime.registry, drafts: runtime.drafts, follow: runtime.follow)

@@ -21,10 +21,17 @@ interface RuntimePlugin {
     fun submitted(fragment: Element)
 }
 
+enum class RuntimeIssue(val message: String) {
+    Navigation("Couldn’t load the screen."),
+    UpdateUnconfirmed("Check whether your changes were saved before submitting again."),
+    Reconnecting("Reconnecting…")
+}
+
 open class Runtime(origin: String, val registry: Registry = Registry(), private val plugin: RuntimePlugin? = null) : ViewModel() {
-    private var page: Job? = null
+    private var subscription: Job? = null
     private var document by mutableStateOf<Element?>(null)
     private var path = URL(origin)
+    private var destination = path
     private val stack = mutableStateListOf<String>()
     val canGoBack get() = stack.isNotEmpty()
     val root get() = document?.children?.firstOrNull { it.tag == "screen" }
@@ -35,8 +42,17 @@ open class Runtime(origin: String, val registry: Registry = Registry(), private 
         private set
     var saving by mutableStateOf(false)
         private set
-    var error by mutableStateOf<String?>(null)
+    private var navigationFailed by mutableStateOf(false)
+    private var updateUnconfirmed by mutableStateOf(false)
+    var reconnecting by mutableStateOf(false)
         private set
+    val issue get() = when {
+        updateUnconfirmed -> RuntimeIssue.UpdateUnconfirmed
+        navigationFailed -> RuntimeIssue.Navigation
+        reconnecting -> RuntimeIssue.Reconnecting
+        else -> null
+    }
+    val error get() = issue?.message
 
     var drafts = Drafts()
         private set
@@ -46,62 +62,81 @@ open class Runtime(origin: String, val registry: Registry = Registry(), private 
     }
 
     fun back() {
-        if (canGoBack && !saving) stack.removeAt(stack.lastIndex)
+        if (canGoBack && !saving && !loading) stack.removeAt(stack.lastIndex)
     }
 
     // Dock destinations are peers: switching tabs doesn't pile up Back entries.
     fun selectTab(link: Element) {
         if (saving || loading) return
-        if (canGoBack) back()
         follow(link)
     }
 
-    fun load() = navigate(path.toString())
+    fun load() = navigate(if (navigationFailed) destination else path)
 
-    private fun navigate(destination: String) {
-        if (saving) return
-        error = null
+    fun retryNavigation() {
+        if (navigationFailed) load()
+    }
+
+    fun dismissUpdateNotice() {
+        updateUnconfirmed = false
+    }
+
+    private fun navigate(url: URL) {
+        if (saving || loading) return
+        destination = url
+        navigationFailed = false
         loading = true
-        page?.cancel()
-        page = viewModelScope.launch {
+        viewModelScope.launch {
             try {
-                val url = path.resolve(destination)
                 val doc = fetch(url)
-                require(doc.tag == "doc" && doc.children.any { it.tag == "screen" })
+                val screens = doc.children.filter { it.tag == "screen" }
+                require(doc.tag == "doc" && screens.isNotEmpty() && screens.all { screen ->
+                    screen.children.any { it.tag == "body" }
+                })
+                subscription?.cancel()
+                reconnecting = false
                 path = url
+                updateUnconfirmed = false
                 stack.clear()
                 drafts = Drafts()
                 val live = plugin?.begin(doc)
                 document = doc
-                loading = false
                 if (!live.isNullOrEmpty()) {
-                    val stream = path.resolve(live)
-                    while (isActive) {
-                        try {
-                            subscribe(stream) { event, data ->
-                                if (error == "Reconnecting…") error = null
-                                try {
-                                    val region = plugin?.receive(event, data) ?: return@subscribe
-                                    val next = document?.replace(region["id"], region)
-                                    if (next === document) Log.w("Bracket", "Missing patch target ${region["id"]}")
-                                    else document = next
-                                } catch (e: Exception) {
-                                    Log.w("Bracket", "Skipping invalid $event patch", e)
-                                }
-                            }
-                        } catch (e: Exception) {
-                            ensureActive()
-                            error = "Reconnecting…"
-                        }
-                        delay(2000)
-                    }
+                    val stream = runCatching { path.resolve(live) }.getOrNull()
+                    if (stream == null) Log.w("Bracket", "Ignoring invalid stream URL")
+                    else subscription = viewModelScope.launch { listen(stream) }
                 }
             } catch (e: Exception) {
                 ensureActive()
                 Log.w("Bracket", "Document connection failed", e)
-                error = if (loading) "Couldn’t load the screen." else "Live updates stopped."
+                navigationFailed = true
+            } finally {
                 loading = false
             }
+        }
+    }
+
+    private suspend fun listen(stream: URL) {
+        val context = currentCoroutineContext()
+        while (context.isActive) {
+            try {
+                subscribe(stream) { event, data ->
+                    context.ensureActive()
+                    reconnecting = false
+                    try {
+                        val region = plugin?.receive(event, data) ?: return@subscribe
+                        val next = document?.replace(region["id"], region)
+                        if (next === document) Log.w("Bracket", "Missing patch target ${region["id"]}")
+                        else document = next
+                    } catch (e: Exception) {
+                        Log.w("Bracket", "Skipping invalid $event patch", e)
+                    }
+                }
+            } catch (e: Exception) {
+                context.ensureActive()
+                reconnecting = true
+            }
+            delay(2000)
         }
     }
 
@@ -111,7 +146,10 @@ open class Runtime(origin: String, val registry: Registry = Registry(), private 
         if (saving || loading) return
         when (link["action"]) {
             "back" -> return back()
-            "navigate" -> return navigate(link["href"])
+            "navigate" -> {
+                val target = runCatching { path.resolve(link["href"]) }.getOrNull() ?: return
+                return navigate(target)
+            }
             "push" -> {
                 val id = link["href"].removePrefix("#")
                 if (link["href"].startsWith("#") && document?.children?.any { it.tag == "screen" && it["id"] == id } == true) stack.add(id)
@@ -120,7 +158,7 @@ open class Runtime(origin: String, val registry: Registry = Registry(), private 
             "replace" -> if (link["verb"] != "post") return
             else -> { Log.w("Bracket", "Unsupported HXML action: ${link["action"]}"); return }
         }
-        if (error != null) return
+        dismissUpdateNotice()
         saving = true
         viewModelScope.launch {
             try {
@@ -140,7 +178,7 @@ open class Runtime(origin: String, val registry: Registry = Registry(), private 
                 } && canGoBack) stack.removeAt(stack.lastIndex)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                error = "Couldn’t confirm the update."
+                updateUnconfirmed = true
             } finally {
                 saving = false
             }
@@ -148,10 +186,31 @@ open class Runtime(origin: String, val registry: Registry = Registry(), private 
     }
 }
 
+@Composable fun RuntimeNotice(runtime: Runtime) {
+    val issue = runtime.issue ?: return
+    Snackbar(action = {
+        val foreground = MaterialTheme.colorScheme.inverseOnSurface
+        val colors = ButtonDefaults.textButtonColors(
+            contentColor = foreground, disabledContentColor = foreground.copy(alpha = 0.6f))
+        when (issue) {
+            RuntimeIssue.Navigation -> TextButton(onClick = runtime::retryNavigation, enabled = !runtime.saving, colors = colors) { Text("Retry") }
+            RuntimeIssue.UpdateUnconfirmed -> TextButton(onClick = runtime::dismissUpdateNotice, colors = colors) { Text("Dismiss") }
+            RuntimeIssue.Reconnecting -> Unit
+        }
+    }) { Text(issue.message) }
+}
+
 @Composable fun RemoteScreen(runtime: Runtime) {
-    Column(Modifier.verticalScroll(rememberScrollState())) {
+    Column {
         if (runtime.loading || runtime.saving) LinearProgressIndicator()
-        runtime.error?.let { Button(onClick = runtime::load) { Text("$it Retry") } }
-        runtime.screen?.let { HXMLView(it, runtime.registry, runtime.drafts, runtime::follow) }
+        RuntimeNotice(runtime)
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            runtime.screen?.let { RuntimeContent(it, runtime) }
+        }
     }
+}
+
+@Composable fun RuntimeContent(root: Element, runtime: Runtime) {
+    HXMLView(root, enabled = !runtime.loading && !runtime.saving,
+        registry = runtime.registry, drafts = runtime.drafts, follow = runtime::follow)
 }

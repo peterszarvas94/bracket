@@ -30,7 +30,8 @@ private fun connect(url: URL, accept: String): HttpURLConnection {
 }
 
 internal suspend fun fetch(url: URL, fields: Map<String, String>? = null, json: String? = null) = withContext(Dispatchers.IO) {
-    val connection = connect(url, if (fields == null) DOCUMENT else FRAGMENT)
+    val expected = if (fields == null) DOCUMENT else FRAGMENT
+    val connection = connect(url, expected)
     try {
         if (fields != null) {
             fun encode(s: String) = URLEncoder.encode(s, "UTF-8")
@@ -42,6 +43,7 @@ internal suspend fun fetch(url: URL, fields: Map<String, String>? = null, json: 
             connection.outputStream.use { it.write(body) }
         }
         check(connection.responseCode == 200) { "Document HTTP ${connection.responseCode}" }
+        check(connection.contentType?.substringBefore(';')?.trim().equals(expected, ignoreCase = true))
         connection.inputStream.bufferedReader().use { parseDocument(it.readText()) }
     } finally {
         connection.disconnect()
@@ -56,7 +58,7 @@ internal suspend fun subscribe(url: URL, receive: (String, List<String>) -> Unit
     }
     try {
         check(connection.responseCode == 200) { "Stream HTTP ${connection.responseCode}" }
-        check(connection.contentType?.substringBefore(';') == "text/event-stream")
+        check(connection.contentType?.substringBefore(';')?.trim().equals("text/event-stream", ignoreCase = true))
         connection.inputStream.bufferedReader().use { input ->
             val data = mutableListOf<String>()
             var event = ""

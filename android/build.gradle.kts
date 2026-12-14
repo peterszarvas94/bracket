@@ -5,6 +5,28 @@ plugins {
     kotlin("plugin.compose") version "2.2.21"
 }
 
+subprojects {
+    plugins.withId("com.android.library") {
+        apply(plugin = "maven-publish")
+        group = "dev.bracket"
+        version = providers.gradleProperty("bracketVersion").getOrElse("0.1.0-local")
+        extensions.configure<com.android.build.api.dsl.LibraryExtension> {
+            publishing.singleVariant("release") { withSourcesJar() }
+        }
+        extensions.configure<PublishingExtension> {
+            repositories {
+                maven {
+                    name = "bracket"
+                    url = rootProject.layout.buildDirectory.dir("repository").get().asFile.toURI()
+                }
+            }
+            publications.create<MavenPublication>("release") {
+                afterEvaluate { from(components["release"]) }
+            }
+        }
+    }
+}
+
 android {
     namespace = "demo.hypermedia"
     compileSdk = 36

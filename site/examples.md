@@ -25,7 +25,7 @@ Source: [SwiftUI](examples/offline/Reading.swift) and [Compose](android/offline/
 
 ## Book club
 
-Book club adds HTTP, menus and sheets. The app registers its own `library:featured` element through the same [registry](/reference/extensions) as the built-in controls.
+Book club adds HTTP, menus and sheets. The app registers its own `books:featured` element through the same [registry](/reference/extensions) as the built-in controls.
 
 Start the Go server on port 8790:
 
@@ -50,9 +50,38 @@ xcrun simctl install booted ios/build/Bandcash.app
 xcrun simctl launch booted demo.club
 ```
 
-Choose **Solaris**, open **Next meeting**, then try **Suggest a title**. Submit an empty title to see server validation and enter **Dune** to preview your pick.
+Choose **Solaris**, open **Next meeting**, then try **Suggest a title**. Confirm an empty preview to see server validation. Enter **Dune**, tap **Preview** and cancel. Confirm the next preview to update the form. Only confirmed previews appear in the server log.
 
 Source: [HXML template](examples/plain/shelf.templ), [SwiftUI](examples/plain/Club.swift) and [Compose](android/plain/src/main/java/demo/club/Club.kt).
+
+## Live books
+
+Start the server with `go run ./examples/live`. Open `http://localhost:8791/books/a` in a browser. Install either standalone host in another terminal.
+
+### Android
+
+```sh
+make publish-android
+mise x java@21 gradle@8.13.0 android-sdk@22.0 -- bash android/host.sh live
+adb -e install -r android/build/live.apk
+adb -e shell am start -n demo.live/.Live
+```
+
+### iOS
+
+```sh
+bash ios/host.sh live
+xcrun simctl install booted ios/build/Live.app
+xcrun simctl launch booted demo.live
+```
+
+### Try a signal
+
+Type a different title on each client. Click **Pause previews** in the browser. **Preview** becomes unavailable everywhere. Click **Resume**, then preview one title. Only that client sees its result.
+
+Stop and restart the server. The native apps reconnect and keep their drafts. The [walkthrough](examples/live/README.md) also covers failed navigation, malformed responses and dropped submissions.
+
+Source: [Go handlers](examples/live/main.go), [HTML and HXML](examples/live/live.templ), [SwiftUI](examples/live/Live.swift) and [Compose](examples/live/Live.kt).
 
 ## Bandcash
 
