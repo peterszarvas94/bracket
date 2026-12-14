@@ -104,8 +104,7 @@ public final class Registry {
             case "select-single" where !node["name"].isEmpty:
                 selection(form, node).wrappedValue = [value]
             case _ where registry.isField(node.tag):
-                let input = registry.properties(node).input ?? binding(form, node)
-                input.wrappedValue = value
+                binding(form, node, registry: registry).wrappedValue = value
             default: break
             }
         case "select-all" where node.tag == "select-multiple":
@@ -116,7 +115,8 @@ public final class Registry {
         }
     }
 
-    public func binding(_ form: Element?, _ field: Element) -> Binding<String> {
+    public func binding(_ form: Element?, _ field: Element, registry: Registry? = nil) -> Binding<String> {
+        if let input = registry?.properties(field).input { return input }
         let key = form?["id"] ?? ""
         let name = field["name"]
         guard !name.isEmpty else { return .constant(field["value"]) }
@@ -146,7 +146,7 @@ public final class Registry {
                     result.append(URLQueryItem(name: node["name"], value: value))
                 }
             default:
-                let value = (registry.properties(node).input ?? binding(form, node)).wrappedValue
+                let value = binding(form, node, registry: registry).wrappedValue
                 result.append(URLQueryItem(name: node["name"], value: node.tag == "switch" && value != "on" ? "off" : value))
             }
         }
@@ -172,7 +172,7 @@ public struct RenderContext {
     public private(set) var form: Element?
     fileprivate let root: Element
     fileprivate let styles: [Element]
-    fileprivate var formFields: [String: Element] = [:]
+    fileprivate var formFields: [String: Binding<String>] = [:]
     fileprivate let follow: (Element, Element?) -> Void
     fileprivate var inSectionTitle = false
 
@@ -203,8 +203,7 @@ public struct RenderContext {
 
     /// The named control remains the only owner of the value.
     public func binding(_ name: String) -> Binding<String>? {
-        guard let field = formFields[name] else { return nil }
-        return registry.properties(field).input ?? drafts.binding(form, field)
+        formFields[name]
     }
 
     public func attribute(_ node: Element, _ name: String) -> String {
@@ -227,11 +226,12 @@ public struct RenderContext {
         var next = self
         if node.tag == "form" {
             next.form = node
-            var fields: [String: Element] = [:]
+            next.formFields = [:]
             registry.inputs(in: node) { field in
-                if registry.isField(field.tag) { fields[field["name"]] = field }
+                if registry.isField(field.tag) {
+                    next.formFields[field["name"]] = drafts.binding(node, field, registry: registry)
+                }
             }
-            next.formFields = fields
         }
         next.inSectionTitle = node.tag == "section-title"
         return next
@@ -292,8 +292,8 @@ private struct Node: View {
     }
 
     @ViewBuilder private func content(_ props: Properties, _ rule: [String: String]) -> some View {
-        let alias = node["name"].isEmpty && node.tag != "text" ? context.binding(node["bind"]) : nil
-        let input = props.input ?? alias ?? context.drafts.binding(context.form, node)
+        let name = node["name"].isEmpty ? node["bind"] : node["name"]
+        let input = props.input ?? context.binding(name) ?? context.drafts.binding(context.form, node)
         if let custom = context.registry.custom(node, input, context) {
             custom
         } else {

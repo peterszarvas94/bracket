@@ -100,8 +100,7 @@ class Drafts {
                 val value = action.attributes["new-value"] ?: return
                 when {
                     node.tag == "select-single" && node["name"].isNotEmpty() -> select(form, node, listOf(value))
-                    registry.isField(node.tag) ->
-                        registry.properties(node).edit?.invoke(value) ?: edit(form, node, value)
+                    registry.isField(node.tag) -> binding(form, node, registry.properties(node)).edit(value)
                 }
             }
             "select-all" -> if (node.tag == "select-multiple") {
@@ -120,6 +119,9 @@ class Drafts {
         if (field["name"].isEmpty()) return
         edits[key(form, field)] = listOf(value)
     }
+
+    internal fun binding(form: Element?, node: Element, props: Properties) =
+        BoundValue(props.input ?: value(form, node), props.edit ?: { edit(form, node, it) })
 
     internal fun selection(form: Element?, field: Element): List<String> {
         val edited = edits[key(form, field)]
@@ -141,7 +143,7 @@ class Drafts {
                     for (value in selection(form, node)) add(name to value)
                 }
                 else -> {
-                    val input = registry.properties(node).input ?: value(form, node)
+                    val input = binding(form, node, registry.properties(node)).value
                     add(name to if (node.tag == "switch" && input != "on") "off" else input)
                 }
             }
@@ -162,9 +164,7 @@ class RenderContext internal constructor(
     /** Resolve a field name in this form for custom elements and adapters. */
     fun binding(name: String): BoundValue? {
         val field = formFields[name] ?: return null
-        val props = registry.properties(field)
-        return BoundValue(props.input ?: drafts.value(form, field),
-            props.edit ?: { text -> drafts.edit(form, field, text) })
+        return drafts.binding(form, field, registry.properties(field))
     }
 
     fun attribute(node: Element, name: String): String =
@@ -231,9 +231,8 @@ class RenderContext internal constructor(
             custom(context, node)
             return
         }
-        val bound = if (node.tag == "text" || node["name"].isEmpty()) binding(node["bind"]) else null
-        val value = props.input ?: bound?.value ?: drafts.value(form, node)
-        val edit = props.edit ?: bound?.edit ?: { text: String -> drafts.edit(form, node, text) }
+        val alias = if (props.input == null && node["name"].isEmpty()) binding(node["bind"]) else null
+        val (value, edit) = alias ?: drafts.binding(form, node, props)
         val field = registry.fields[node.tag]
         if (field != null) {
             field(context, node, value, edit)
@@ -282,7 +281,7 @@ class RenderContext internal constructor(
                 "picker-field" -> Picker(node, value, edit, modifier, enabled)
                 "text" -> {
                     val label: @Composable () -> Unit = {
-                        Text(bound?.value ?: props.text, color = color(style["color"], Color.Unspecified),
+                        Text(alias?.value ?: props.text, color = color(style["color"], Color.Unspecified),
                             style = when (style["fontRole"]) {
                                 "largeTitle" -> MaterialTheme.typography.displaySmall
                                 "title" -> MaterialTheme.typography.headlineMedium
