@@ -11,6 +11,7 @@ android {
         targetSdk = 36
     }
     buildFeatures { compose = true }
+    sourceSets["main"].java.srcDir("../../examples/fields")
 }
 kotlin { compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8) }
 dependencies {

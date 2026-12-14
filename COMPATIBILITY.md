@@ -57,8 +57,19 @@ No DTDs. The parser limits nesting to 128 elements.
 - Give each form a unique `id` and each field a unique `name` within that form.
   Fields can be direct children or inside `view`, `header`, list rows and
   section titles. Both lists collect fields in display order through `items`.
-  Submission skips unnamed fields, nested forms and custom elements.
+  Custom inputs registered with `Registry.field` contribute one string under
+  their `name`. Submission skips unnamed fields, nested forms and ordinary
+  custom elements, including their children.
   `hide="true"` hides a field or option without removing its value.
+- Within a form, `bind="title"` reads the field named `title` on `text`
+  or edits it on an unnamed string control. Sources are `text-field`,
+  `picker-field`, `switch` and `Registry.field`. They can appear after
+  their readers. A named input owns its value; a plugin binding takes
+  precedence over the local draft. Target the owner’s `id` for `set-value`.
+  An unresolved reference leaves the literal text or initial value in place.
+- Custom views can read `bind:label="title"` with `attribute(node, "label")`
+  on the render context. Declare `xmlns:bind="urn:bracket:bind"`.
+  The literal `label` is the fallback. Bindings use names, not expressions.
 - Set `value` and `placeholder` on text fields and pickers. Use `multiline="true"`
   for line breaks. Keyboard hints: `default`, `number-pad`, `decimal-pad`,
   `phone-pad`, `email-address` and `url`. Picker items use `label` and `value`.
@@ -79,6 +90,7 @@ No DTDs. The parser limits nesting to 128 elements.
   `show`, `hide` and `toggle` override `hide` without changing field values.
   Replacing a region restores the visibility declared in the incoming markup.
 - `set-value` requires `new-value`. An empty string clears a text field.
+  It also works on named `Registry.field` inputs.
   For pickers and single choices, use an option value; for switches, use
   `on` or `off`. `select-all` targets `select-multiple`. `unselect-all`
   clears either selection type. These actions update the target's draft,

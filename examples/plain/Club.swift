@@ -8,6 +8,7 @@ import BracketRuntime
 
     init() {
         let registry = Registry()
+        registry.installDateField()
         let omit = ProcessInfo.processInfo.environment["OMIT_PLUGIN"]
         if omit != "controls" { registry.installControls() }
         if omit != "featured" {

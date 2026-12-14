@@ -30,14 +30,39 @@ class Properties(var text: String) {
 }
 
 typealias Renderer = @Composable RenderContext.(Element) -> Unit
+typealias FieldRenderer = @Composable RenderContext.(Element, String, (String) -> Unit) -> Unit
 
 class Registry {
     internal val elements = mutableMapOf<String, Renderer>()
+    internal val fields = mutableMapOf<String, FieldRenderer>()
     private val attributes = mutableMapOf<String, (String, Properties) -> Unit>()
     internal val behaviors = mutableMapOf<String, (Element) -> Unit>()
 
     fun element(namespace: String, name: String, render: Renderer) {
-        require(elements.putIfAbsent(qualified(namespace, name), render) == null) { "Duplicate element $name" }
+        val key = qualified(namespace, name)
+        require(key !in fields && elements.putIfAbsent(key, render) == null) { "Duplicate element $name" }
+    }
+
+    /** Adapt a native control to a named draft value or a plugin-provided binding. */
+    fun field(namespace: String, name: String, render: FieldRenderer) {
+        val key = qualified(namespace, name)
+        require(key !in elements && fields.putIfAbsent(key, render) == null) { "Duplicate element $name" }
+    }
+
+    internal fun isField(tag: String) =
+        tag == "text-field" || tag == "picker-field" || tag == "switch" || tag in fields
+
+    // Bindings and submission must agree on which fields belong to this form.
+    internal fun inputs(form: Element, visit: (Element) -> Unit) {
+        fun collect(node: Element) {
+            when (node.tag) {
+                "list", "section-list" -> node.listRows().forEach(::collect)
+                "view", "section-title", "item", "header" -> node.children.forEach(::collect)
+                else -> if (node["name"].isNotEmpty() &&
+                    (isField(node.tag) || node.tag == "select-single" || node.tag == "select-multiple")) visit(node)
+            }
+        }
+        form.children.forEach(::collect)
     }
 
     fun attribute(namespace: String, name: String, apply: (String, Properties) -> Unit) {
@@ -73,10 +98,9 @@ class Drafts {
             "toggle" -> hidden[node["id"]] = !isHidden(node)
             "set-value" -> {
                 val value = action.attributes["new-value"] ?: return
-                if (node["name"].isEmpty()) return
-                when (node.tag) {
-                    "select-single" -> select(form, node, listOf(value))
-                    "text-field", "picker-field", "switch" ->
+                when {
+                    node.tag == "select-single" && node["name"].isNotEmpty() -> select(form, node, listOf(value))
+                    registry.isField(node.tag) ->
                         registry.properties(node).edit?.invoke(value) ?: edit(form, node, value)
                 }
             }
@@ -90,8 +114,10 @@ class Drafts {
     }
 
     private fun key(form: Element?, field: Element) = form?.get("id").orEmpty() to field["name"]
-    fun value(form: Element?, field: Element) = edits[key(form, field)]?.firstOrNull() ?: field["value"]
+    fun value(form: Element?, field: Element) = if (field["name"].isEmpty()) field["value"]
+        else edits[key(form, field)]?.firstOrNull() ?: field["value"]
     fun edit(form: Element?, field: Element, value: String) {
+        if (field["name"].isEmpty()) return
         edits[key(form, field)] = listOf(value)
     }
 
@@ -108,21 +134,18 @@ class Drafts {
     }
 
     fun fields(form: Element, registry: Registry): List<Pair<String, String>> = buildList {
-        fun collect(node: Element) {
+        registry.inputs(form) { node ->
             val name = node["name"]
             when (node.tag) {
-                "list", "section-list" -> node.listRows().forEach(::collect)
-                "view", "section-title", "item", "header" -> node.children.forEach(::collect)
-                "select-single", "select-multiple" -> if (name.isNotEmpty()) {
+                "select-single", "select-multiple" -> {
                     for (value in selection(form, node)) add(name to value)
                 }
-                "text-field", "picker-field", "switch" -> if (name.isNotEmpty()) {
+                else -> {
                     val input = registry.properties(node).input ?: value(form, node)
                     add(name to if (node.tag == "switch" && input != "on") "off" else input)
                 }
             }
         }
-        form.children.forEach(::collect)
     }
 }
 
@@ -134,7 +157,19 @@ class RenderContext internal constructor(
     private val styles: Map<String, Element>,
     private val follow: (Element, Element?) -> Unit,
     val enabled: Boolean,
+    private val formFields: Map<String, Element> = emptyMap(),
 ) {
+    /** Resolve a field name in this form for custom elements and adapters. */
+    fun binding(name: String): BoundValue? {
+        val field = formFields[name] ?: return null
+        val props = registry.properties(field)
+        return BoundValue(props.input ?: drafts.value(form, field),
+            props.edit ?: { text -> drafts.edit(form, field, text) })
+    }
+
+    fun attribute(node: Element, name: String): String =
+        binding(node["urn:bracket:bind", name])?.value ?: node[name]
+
     fun send(action: Element) {
         if (!enabled) return
         val run = registry.behaviors[action["action"]]
@@ -170,7 +205,16 @@ class RenderContext internal constructor(
             }
             return
         }
-        val next = if (node.tag == "form") RenderContext(registry, drafts, node, root, styles, follow, enabled) else this
+        val next = if (node.tag == "form") {
+            val fields = remember(node, registry) {
+                buildMap {
+                    registry.inputs(node) { field ->
+                        if (registry.isField(field.tag)) put(field["name"], field)
+                    }
+                }
+            }
+            RenderContext(registry, drafts, node, root, styles, follow, enabled, fields)
+        } else this
         for ((i, child) in node.children.withIndex()) {
             key(child.attributes["id"] ?: child.attributes["key"] ?: i) { next.Render(child) }
         }
@@ -180,16 +224,24 @@ class RenderContext internal constructor(
         if (node.tag in listOf("styles", "style", "behavior")) return
         val props = registry.properties(node)
         if (!props.visible || drafts.isHidden(node)) return
+        val enabled = this.enabled && !props.disabled
+        val context = if (enabled == this.enabled) this else RenderContext(registry, drafts, form, root, styles, follow, enabled, formFields)
         val custom = registry.elements[node.tag]
         if (custom != null) {
-            custom(this, node)
+            custom(context, node)
+            return
+        }
+        val bound = if (node.tag == "text" || node["name"].isEmpty()) binding(node["bind"]) else null
+        val value = props.input ?: bound?.value ?: drafts.value(form, node)
+        val edit = props.edit ?: bound?.edit ?: { text: String -> drafts.edit(form, node, text) }
+        val field = registry.fields[node.tag]
+        if (field != null) {
+            field(context, node, value, edit)
             return
         }
         val style = buildMap {
             for (id in node["style"].split(' ')) styles[id]?.let { putAll(it.attributes) }
         }
-        val enabled = this.enabled && !props.disabled
-        val context = if (enabled == this.enabled) this else RenderContext(registry, drafts, form, root, styles, follow, enabled)
         val focus = LocalFocusManager.current
         val action = node.press
         var confirming by remember(action) { mutableStateOf(false) }
@@ -211,8 +263,6 @@ class RenderContext internal constructor(
                 })
         }
         val modifier = Modifier.padding((style["padding"]?.toFloatOrNull() ?: 0f).dp)
-        val value = props.input ?: drafts.value(form, node)
-        val edit = props.edit ?: { text: String -> drafts.edit(form, node, text) }
         Surface(color = color(style["backgroundColor"], Color.Transparent), contentColor = LocalContentColor.current) {
             when (node.tag) {
                 "image" -> HXMLImage(node, style, modifier, enabled, if (action == null) null else ::press)
@@ -232,7 +282,7 @@ class RenderContext internal constructor(
                 "picker-field" -> Picker(node, value, edit, modifier, enabled)
                 "text" -> {
                     val label: @Composable () -> Unit = {
-                        Text(props.text, color = color(style["color"], Color.Unspecified),
+                        Text(bound?.value ?: props.text, color = color(style["color"], Color.Unspecified),
                             fontSize = style["fontSize"]?.toFloatOrNull()?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,
                             fontWeight = if (style["fontWeight"] == "bold") FontWeight.Bold else null)
                     }
@@ -285,6 +335,8 @@ class RenderContext internal constructor(
         else Column(group) { choices() }
     }
 }
+
+data class BoundValue(val value: String, val edit: (String) -> Unit)
 
 private fun color(hex: String?, fallback: Color): Color {
     if (hex?.length != 7 || hex[0] != '#') return fallback

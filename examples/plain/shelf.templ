@@ -3,6 +3,7 @@ package main
 import (
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/peterszarvas94/bracket/examples"
 )
@@ -46,7 +47,7 @@ templ shelf(solaris bool) {
 			<body>
 				<text action="back">Back</text>
 				<text style="title">Suggest a title</text>
-				@preview(suggestion{format: "Print", topics: []string{"Story"}}, false)
+				@preview(suggestion{day: time.Now().AddDate(0, 0, 7).Format(time.DateOnly), format: "Print", topics: []string{"Story"}}, false)
 			</body>
 		</screen>
 	</doc>
@@ -63,13 +64,14 @@ templ featuredBook(title, author, cover string) {
 }
 
 templ preview(pick suggestion, submitted bool) {
-	<form xmlns="https://hyperview.org/hyperview" xmlns:alert="https://hyperview.org/hyperview-alert" id="suggestion">
+	<form xmlns="https://hyperview.org/hyperview" xmlns:alert="https://hyperview.org/hyperview-alert" xmlns:fields="urn:example:fields" id="suggestion">
 		<view>
 			<text-field name="title" placeholder="Book title" value={ pick.title }></text-field>
 			if submitted && pick.title == "" {
 				<text>Enter a book title.</text>
 			}
 		</view>
+		<fields:date name="day" label="Meeting date" value={ pick.day }></fields:date>
 		<section-list sticky-section-titles="false">
 			<section-title id="format-heading"><text style="label">Format</text></section-title>
 			<item key="format">

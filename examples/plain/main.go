@@ -6,18 +6,19 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/peterszarvas94/bracket/brackethttp"
 )
 
 type suggestion struct {
-	title, format string
-	topics        []string
-	bring         bool
+	title, format, day string
+	topics             []string
+	bring              bool
 }
 
 func (s suggestion) summary() string {
-	parts := []string{s.format}
+	parts := []string{s.day, s.format}
 	parts = append(parts, s.topics...)
 	if s.bring {
 		parts = append(parts, "Bringing a copy")
@@ -42,8 +43,13 @@ func main() {
 		}
 		pick := suggestion{
 			title:  strings.TrimSpace(r.PostForm.Get("title")),
+			day:    r.PostForm.Get("day"),
 			format: r.PostForm.Get("format"),
 			bring:  r.PostForm.Get("bring") == "on",
+		}
+		if _, err := time.Parse(time.DateOnly, pick.day); err != nil {
+			http.Error(w, "Invalid meeting date", http.StatusUnprocessableEntity)
+			return
 		}
 		if pick.format != "Audio" {
 			pick.format = "Print"

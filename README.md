@@ -104,7 +104,8 @@ These ship with Bracket as separate, opt-in libraries. Add either or both.
 | [Datastar](site/plugins.md#datastar) | `BracketDatastar` | `:datastar` | Pass `Datastar()` to the runtime for signals, JSON submissions and live updates. |
 
 HXML namespaces identify extensions. The app registers their behavior.
-See [Custom plugins](site/plugins.md#custom-plugins) for a native element
+Use `Registry.element` for a native view or `Registry.field` for a control
+whose value goes into a form. See [Custom plugins](site/plugins.md#custom-plugins)
 and [Live books](examples/live/README.md) for the optional Datastar plugin.
 
 ## Examples

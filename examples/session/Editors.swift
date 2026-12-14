@@ -23,16 +23,6 @@ extension Registry {
                 .textFieldStyle(.roundedBorder).keyboardType(.numberPad))
         }
 
-        element(namespace, "date") { node, context in
-            guard let input = context.registry.properties(node).input else { return AnyView(EmptyView()) }
-            // A calendar day has no local midnight offset on the wire.
-            let format = Date.ISO8601FormatStyle().year().month().day()
-            let value = Binding<Date>(
-                get: { (try? format.parse(input.wrappedValue)) ?? Date() },
-                set: { input.wrappedValue = format.format($0) }
-            )
-            return AnyView(DatePicker(node["label"], selection: value, displayedComponents: .date)
-                .environment(\.timeZone, .gmt))
-        }
+        installDateField()
     }
 }
