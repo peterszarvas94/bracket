@@ -1,0 +1,22 @@
+project:
+    id: d6f4c08d-dc92-45d6-8ac0-70041179badf
+session:
+    idle_timeout_seconds: 300
+build:
+    framework: ios
+    profiles:
+        preview:
+            ios:
+                app_id: 69904cb4-652b-4699-b75b-8602819ddee2
+                build_commands:
+                    - bash ios/build.sh
+                output_path: ios/build/Bandcash.app
+            android:
+                app_id: ad3fe384-c079-4a71-afcb-0a80eb862764
+                setup_commands:
+                    - curl -fsSL https://services.gradle.org/distributions/gradle-8.13-bin.zip -o gradle.zip
+                    - echo '20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78  gradle.zip' | sha256sum -c -
+                    - unzip -q gradle.zip
+                build_commands:
+                    - gradle-8.13/bin/gradle -p android assembleDebug -Porigin=http://127.0.0.1:8787/
+                output_path: android/build/outputs/apk/debug/Bracket-debug.apk

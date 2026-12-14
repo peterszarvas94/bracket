@@ -11,4 +11,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "HypermediaDemo"
+rootProject.name = "Bracket"
+include(":renderer", ":runtime", ":controls", ":datastar", ":offline", ":plain")

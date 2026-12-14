@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <title>Bracket</title>
+  <rect width="128" height="128" rx="26" fill="#171721"/>
+  <path fill="#c1fa68" d="M17 25h36l-5 14H32v50h9l-5 14H17zm94 78H75l5-14h16V39h-9l5-14h19z"/>
+  <path fill="#fafaf5" d="M71 25h15l-29 78H42z"/>
+</svg>

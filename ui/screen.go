@@ -1,36 +1,43 @@
 // Package ui describes the same presentation for HTML and HXML.
 package ui
 
-import (
-	"bytes"
-	_ "embed"
-	"html/template"
-)
+import "github.com/peterszarvas94/bracket/brackethttp"
 
 type Screen struct {
-	Title, Stream     string
-	Tabs, Menu        []Link
-	Breakdown, Create Destination
-	Metric            Metric
-	Summary           List
-	Form              Form
-	List              List
+	Title, Band, Stream string
+	Current             Page
+	Balances            []Item
+	Cards               []List
+	Pages               []Page
+	Filters, Sort       []Link
+	Summary             List
+	Form                Form
+	List                List
+}
+
+func (p Page) Path() string {
+	if p.ID == "dashboard" {
+		return "/"
+	}
+	return "/" + p.ID
 }
 
 type Link struct {
-	Label, Icon, Href string
-	Selected          bool
+	Label, Href string
+	Selected    bool
 }
 
-type Destination struct{ ID, Label, Icon string }
-
-type Metric struct{ ID, Label, Value string }
+type Page struct {
+	ID, Label, Icon string
+	Dock            bool
+	Rows            []Item
+}
 
 type Form struct {
-	ID, Error string
-	Saved     bool
-	Fields    []Field
-	Submit    Action
+	ID, Error, Invalid string
+	Saved              bool
+	Fields             []Field
+	Submit             Action
 }
 
 type Field struct {
@@ -48,28 +55,22 @@ type Action struct {
 type Alert struct{ Title, Message, Cancel string }
 
 type List struct {
-	ID, Label, Empty string
-	Items            []Item
+	ID, Label, Empty, Href string
+	Items                  []Item
 }
 
 type Item struct {
-	ID, Title, Detail, Value, Status string
-	Icon                             string
-	Percent                          int
-	Actions                          []Action
+	Href                              string
+	Percent                           int
+	ID, Title, Detail, Value, Status  string
+	Ref, Date, PaidAt, Tone, Progress string
+	Actions                           []Action
 }
 
-//go:embed web.html
-var web string
-
-//go:embed native.hxml
-var native string
-
-var HTML = template.Must(template.New("html").Parse(web))
-var HXML = template.Must(template.New("hxml").Parse(native))
-
-func Render(t *template.Template, part string, data any) (string, error) {
-	var b bytes.Buffer
-	err := t.ExecuteTemplate(&b, part, data)
-	return b.String(), err
+func (s Screen) Views() brackethttp.Views { return brackethttp.Views{HTML: Web(s), HXML: Native(s)} }
+func (f Form) Views() brackethttp.Views {
+	return brackethttp.Views{HTML: WebForm(f), HXML: NativeForm(f)}
+}
+func (l List) Views() brackethttp.Views {
+	return brackethttp.Views{HTML: WebList(l), HXML: NativeList(l)}
 }
