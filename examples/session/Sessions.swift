@@ -31,7 +31,7 @@ final class StopRedirects: NSObject, URLSessionTaskDelegate {
         denied = false
         let registry = Registry()
         let plugin = Datastar()
-        registry.installEditors(plugin.signals)
+        registry.installEditors(plugin)
         registry.installFiles { [weak self] in self?.writeHeaders ?? [:] }
         runtime = Runtime(
             origin: origin.appending(path: "groups"), registry: registry, plugin: plugin, configuration: configuration,

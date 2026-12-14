@@ -58,7 +58,7 @@ class Account(app: Application) : AndroidViewModel(app) {
         denied = false
         val plugin = Datastar()
         val registry = Registry().apply {
-            installEditors(plugin.signals)
+            installEditors(plugin)
             installFiles(cookies::writeHeaders)
         }
         runtime = Runtime("$ORIGIN/groups", registry = registry, plugin = plugin,

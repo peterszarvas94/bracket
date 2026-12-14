@@ -5,7 +5,7 @@ import BracketDatastar
 private let namespace = "urn:example:fields"
 
 extension Registry {
-    func installEditors(_ signals: Signals) {
+    @MainActor func installEditors(_ signals: Datastar) {
         // Start empty. Keep the integer in the document's signal store so
         // ds:send serializes a JSON number, not the keyboard's display text.
         element(namespace, "integer") { node, _ in

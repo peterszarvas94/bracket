@@ -138,7 +138,7 @@ Save sends `{"draft":{"edition":2,"published":true,"title":"Dune"}}`. A Go handl
 | `ds:send` | Select space-separated paths for a JSON POST or PUT. |
 | `ds:stream` | Open an event stream from the URL on `doc`. |
 
-Use direct paths like `$draft.title`. Expressions, computed signals and scripts are unsupported. Custom views can keep the plugin instance and read or write `plugin.signals["$draft.title"]` (escape `$` in Kotlin). Swift Observation and Compose state track changes. Local screens share the store. A new document or `runtime.close()` clears it.
+Use direct paths like `$draft.title`. Custom views can read or write `plugin["$draft.title"]` (escape `$` in Kotlin). Swift Observation and Compose state track changes. Local screens share values until a new document loads or `runtime.close()` runs. Ordinary named fields need no plugin.
 
 ### Update a draft
 

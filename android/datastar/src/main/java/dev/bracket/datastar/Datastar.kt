@@ -23,10 +23,10 @@ private fun merge(old: JSONObject, delta: JSONObject, missing: Boolean): JSONObj
     return result
 }
 
-class Signals {
+class Datastar : RuntimePlugin {
     private var values by mutableStateOf(JSONObject())
 
-    fun patch(delta: JSONObject, onlyIfMissing: Boolean = false) {
+    private fun patch(delta: JSONObject, onlyIfMissing: Boolean = false) {
         values = merge(values, delta, onlyIfMissing)
     }
 
@@ -46,9 +46,11 @@ class Signals {
 
     operator fun set(path: String, value: Any?) = patch(nested(path, value ?: JSONObject.NULL))
 
-    internal fun clear() { values = JSONObject() }
+    override fun clear() { values = JSONObject() }
 
-    internal fun select(paths: String): String {
+    override fun body(action: Element): String? {
+        val paths = action[DATASTAR, "send"]
+        if (paths.isEmpty()) return null
         var result = JSONObject()
         for (path in paths.split(' ').filter(String::isNotBlank)) {
             require(reference.matches(path))
@@ -57,12 +59,9 @@ class Signals {
         }
         return result.toString()
     }
-}
-
-class Datastar : RuntimePlugin {
-    val signals = Signals()
 
     override fun install(registry: Registry) {
+        val signals = this
         registry.attribute(DATASTAR, "text") { ref, props -> signals[ref]?.let { props.text = it.toString() } }
         registry.attribute(DATASTAR, "show") { ref, props -> props.visible = signals[ref] == true }
         registry.attribute(DATASTAR, "disabled") { ref, props -> props.disabled = signals[ref] == true }
@@ -74,12 +73,10 @@ class Datastar : RuntimePlugin {
         }
     }
 
-    override fun clear() = signals.clear()
-
     private fun applySignals(root: Element, reset: Boolean) {
         val delta = root[DATASTAR, "signals"].takeIf(String::isNotEmpty)?.let { JSONObject(it) }
-        if (reset) signals.clear()
-        if (delta != null) signals.patch(delta)
+        if (reset) clear()
+        if (delta != null) patch(delta)
         bind(root)
     }
 
@@ -92,11 +89,9 @@ class Datastar : RuntimePlugin {
 
     private fun bind(fragment: Element) {
         val ref = fragment[DATASTAR, "bind"]
-        if (reference.matches(ref)) signals[ref] = fragment["value"]
+        if (reference.matches(ref)) this[ref] = fragment["value"]
         fragment.children.forEach(::bind)
     }
-
-    override fun body(action: Element) = action[DATASTAR, "send"].takeIf(String::isNotEmpty)?.let(signals::select)
 
     override fun receive(event: String, data: List<String>): Element? {
         val lines = mutableListOf<String>()
@@ -113,7 +108,7 @@ class Datastar : RuntimePlugin {
         }
         val payload = lines.joinToString("\n")
         if (event == "datastar-patch-signals") {
-            signals.patch(JSONObject(payload), missing)
+            patch(JSONObject(payload), missing)
             return null
         }
         return parseDocument(payload).also { require(it["id"].isNotBlank() && it.tag != "script") }
