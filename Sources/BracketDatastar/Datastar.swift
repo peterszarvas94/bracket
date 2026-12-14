@@ -79,6 +79,8 @@ public final class Datastar: RuntimePlugin {
         }
     }
 
+    public func clear() { signals.clear() }
+
     public func begin(_ document: Element) -> String? {
         signals.clear()
         submitted(document)

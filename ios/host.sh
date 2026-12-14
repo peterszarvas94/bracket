@@ -6,7 +6,8 @@ case "${1:-}" in
     offline) name=Reading; products="Bracket" ;;
     plain) name=Club; products="Bracket BracketRuntime BracketControls" ;;
     live) name=Live; products="BracketRuntime BracketDatastar" ;;
-    *) echo "Usage: bash ios/host.sh offline|plain|live" >&2; exit 2 ;;
+    session) name=Sessions; products="BracketRuntime BracketDatastar" ;;
+    *) echo "Usage: bash ios/host.sh offline|plain|live|session" >&2; exit 2 ;;
 esac
 host=$(mktemp -d)
 trap 'rm -rf "$host"' EXIT

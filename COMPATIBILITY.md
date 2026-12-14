@@ -93,7 +93,34 @@ No DTDs. The parser limits nesting to 128 elements.
   `<behavior trigger="load" action="back"/>` in that response pops the screen.
   General load triggers and remote navigation stacks are outside this subset.
 - HTTP links resolve against the active page and must stay on the original
-  origin. Redirects are disabled. Use HTTPS beyond local development.
+  origin. Automatic redirects are disabled. Use HTTPS beyond local development.
+
+### App-owned HTTP sessions
+
+On iOS, pass `configuration:` to `Runtime` with the host's `httpCookieStorage`.
+The runtime owns a separate `URLSession` using that store. On Android,
+`HttpURLConnection` uses the process-wide `CookieHandler`. Install the app's
+`java.net.CookieManager` before opening connections. Its default store is
+in memory. The app owns persistence, expiry and environment isolation.
+
+- `headers(url, method)` supplies trusted request headers after origin
+  validation, including on each stream connection. It runs on the main actor
+  in Swift and an I/O dispatcher on Android. Keep credentials out of HXML.
+- `onResponse` runs on the main thread before status and media type checks.
+  Swift passes `HTTPURLResponse` and a validated redirect URL. Kotlin passes
+  `HttpResponse` with `url`, `status`, `contentType` and `redirect`. The
+  redirect is absent for missing, invalid or off-origin destinations. Use
+  the validated destination to recognize a login redirect. A `403` can
+  mean the account is valid but has lost access to this resource.
+- Call `close()` before replacing an account's runtime. It cancels runtime
+  work, clears the document, stack and drafts, and calls the plugin's
+  `clear()` hook. Datastar drops its signals. Discard the closed runtime.
+  The host ends the server session and clears its cookies separately.
+
+The [Swift](examples/session/Sessions.swift) and
+[Kotlin](android/session/src/main/java/demo/sessions/Sessions.kt) examples
+handle known `303` destinations explicitly. A successful verification starts
+a new GET for `/groups`. Neither host forwards the POST.
 
 Remote image URLs, web views, custom JavaScript, arbitrary style properties and other
 Hyperview actions are outside this subset. Unknown elements are skipped with

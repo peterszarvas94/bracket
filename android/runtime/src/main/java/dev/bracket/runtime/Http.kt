@@ -12,11 +12,19 @@ private const val FRAGMENT = "application/vnd.hyperview_fragment+xml"
 
 internal fun URL.resolve(path: String): URL {
     val url = URL(this, path)
-    require(protocol in listOf("http", "https") && url.protocol == protocol && url.host == host && url.port == port)
+    require(protocol in listOf("http", "https") && url.protocol == protocol && url.host == host &&
+        url.port == port && url.userInfo == null && url.toURI().host != null)
     return url
 }
 
-private fun connect(url: URL, accept: String): HttpURLConnection {
+data class HttpResponse(val url: URL, val status: Int, val contentType: String?, val redirect: URL?)
+
+internal class Http(
+    val headers: (URL, String) -> Map<String, String>,
+    val onResponse: (HttpResponse) -> Unit
+)
+
+private fun Http.connect(url: URL, accept: String, method: String = "GET"): HttpURLConnection {
     // A simulator's forwarded loopback port belongs to the device itself.
     val local = url.host == "127.0.0.1" || url.host == "localhost"
     val connection = if (local) url.openConnection(Proxy.NO_PROXY) else url.openConnection()
@@ -25,40 +33,51 @@ private fun connect(url: URL, accept: String): HttpURLConnection {
         useCaches = false
         connectTimeout = 10_000
         readTimeout = 10_000
+        requestMethod = method
+        headers(url, method).forEach { (name, value) -> setRequestProperty(name, value) }
         setRequestProperty("Accept", accept)
     }
 }
 
-internal suspend fun fetch(url: URL, fields: List<Pair<String, String>>? = null, json: String? = null) = withContext(Dispatchers.IO) {
+private suspend fun Http.checkResponse(connection: HttpURLConnection, expected: String) {
+    val status = connection.responseCode
+    val type = connection.contentType?.substringBefore(';')?.trim()
+    val location = connection.getHeaderField("Location")
+    val redirect = if (status in 300..399 && !location.isNullOrBlank())
+        runCatching { connection.url.resolve(location) }.getOrNull() else null
+    val response = HttpResponse(connection.url, status, type, redirect)
+    withContext(Dispatchers.Main) { onResponse(response) }
+    check(status == 200) { "HTTP $status" }
+    check(type.equals(expected, ignoreCase = true))
+}
+
+internal suspend fun Http.fetch(url: URL, fields: List<Pair<String, String>>? = null, json: String? = null) = withContext(Dispatchers.IO) {
     val expected = if (fields == null) DOCUMENT else FRAGMENT
-    val connection = connect(url, expected)
+    val connection = connect(url, expected, if (fields == null) "GET" else "POST")
     try {
         if (fields != null) {
             fun encode(s: String) = URLEncoder.encode(s, "UTF-8")
             val body = (json ?: fields.joinToString("&") { (key, value) -> "${encode(key)}=${encode(value)}" }).toByteArray()
-            connection.requestMethod = "POST"
             connection.doOutput = true
             connection.setFixedLengthStreamingMode(body.size)
             connection.setRequestProperty("Content-Type", if (json == null) "application/x-www-form-urlencoded" else "application/json")
             connection.outputStream.use { it.write(body) }
         }
-        check(connection.responseCode == 200) { "Document HTTP ${connection.responseCode}" }
-        check(connection.contentType?.substringBefore(';')?.trim().equals(expected, ignoreCase = true))
+        checkResponse(connection, expected)
         connection.inputStream.bufferedReader().use { parseDocument(it.readText()) }
     } finally {
         connection.disconnect()
     }
 }
 
-internal suspend fun subscribe(url: URL, receive: (String, List<String>) -> Unit) = withContext(Dispatchers.IO) {
+internal suspend fun Http.subscribe(url: URL, receive: (String, List<String>) -> Unit) = withContext(Dispatchers.IO) {
     val connection = connect(url, "text/event-stream, $DOCUMENT")
     connection.readTimeout = 35_000
     val closer = launch {
         try { awaitCancellation() } finally { connection.disconnect() }
     }
     try {
-        check(connection.responseCode == 200) { "Stream HTTP ${connection.responseCode}" }
-        check(connection.contentType?.substringBefore(';')?.trim().equals("text/event-stream", ignoreCase = true))
+        checkResponse(connection, "text/event-stream")
         connection.inputStream.bufferedReader().use { input ->
             val data = mutableListOf<String>()
             var event = ""
