@@ -22,7 +22,7 @@ type view struct {
 	Pages      []page
 	Prev, Next *page
 	Reading    string
-	Components []family
+	Matrix     []family
 }
 
 func read(path string) string {
@@ -58,6 +58,7 @@ func chapters(section, base, path string) []page {
 			`href="ui/`, `href="/source/ui/`,
 			`href="examples/`, `href="/source/examples/`,
 			`href="android/`, `href="/source/android/`,
+			`href="COMPATIBILITY.md"`, `href="/reference"`,
 		).Replace(html.String())
 		pages = append(pages, page{section, title, url, template.HTML(content)})
 	}
@@ -69,6 +70,7 @@ func main() {
 	pages := chapters("Guide", "/docs", "site/guide.md")
 	pages = append(pages, chapters("Reference", "/reference", "COMPATIBILITY.md")...)
 	pages = append(pages, page{Section: "Reference", Title: "Component matrix", Path: "/reference/components"})
+	pages = append(pages, chapters("Reference", "/reference/platform", "PLATFORM.md")...)
 	pages = append(pages, chapters("Examples", "/examples", "site/examples.md")...)
 	mux := http.NewServeMux()
 	render := func(path string, data view) {
@@ -82,8 +84,11 @@ func main() {
 	render("/{$}", view{Reading: read("examples/offline/reading.hxml")})
 	for i, p := range pages {
 		data := view{page: p, Pages: pages}
-		if p.Path == "/reference/components" {
-			data.Components = components
+		switch p.Path {
+		case "/reference/components":
+			data.Matrix = components
+		case "/reference/platform":
+			data.Matrix = capabilities
 		}
 		if i > 0 {
 			data.Prev = &pages[i-1]

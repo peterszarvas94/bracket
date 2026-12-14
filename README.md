@@ -14,6 +14,10 @@ and [Phase 6](PHASE-6.md) for grouped lists.
 Run `make docs` and open **Component matrix** under **Reference** at
 `/reference/components` to compare SwiftUI, Android Compose and the web.
 Filter by built-in platform support and current Bracket coverage.
+For app integration, open **Platform map** at `/reference/platform`.
+It compares [Bandcash workflows](PLATFORM.md) across the native hosts, web
+and server. The [inventory](site/capabilities.go) separates framework gaps
+from application code.
 
 | Swift package product | Android module | Adds |
 | --- | --- | --- |
