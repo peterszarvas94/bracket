@@ -2,8 +2,6 @@ package dev.bracket.runtime
 
 import android.util.Log
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavController
@@ -342,16 +340,15 @@ open class Runtime(
             if (args?.getString("doc") == runtime.documentId) Column {
                 if (runtime.loading || runtime.saving) LinearProgressIndicator()
                 RuntimeNotice(runtime)
-                val scroll = rememberScrollState()
                 runtime.screenFor(args.getString("screen"))?.let {
-                    Column(Modifier.verticalScroll(scroll)) { RuntimeContent(it, runtime) }
+                    RuntimeContent(it, runtime, scrollable = true)
                 }
             }
         }
     }
 }
 
-@Composable fun RuntimeContent(root: Element, runtime: Runtime) {
-    HXMLView(root, enabled = !runtime.loading && !runtime.saving,
+@Composable fun RuntimeContent(root: Element, runtime: Runtime, scrollable: Boolean = false) {
+    HXMLView(root, enabled = !runtime.loading && !runtime.saving, scrollable = scrollable,
         registry = runtime.registry, drafts = runtime.drafts, follow = runtime::follow)
 }

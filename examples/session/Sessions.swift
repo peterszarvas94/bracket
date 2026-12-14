@@ -133,9 +133,11 @@ final class StopRedirects: NSObject, URLSessionTaskDelegate {
                             Spacer()
                             Button("Sign out") { Task { await account.perform(.signOut) } }
                         }
-                        RemoteScreen(runtime).id(ObjectIdentifier(runtime))
+                        .padding(.horizontal)
+                        RemoteScreen(runtime)
+                            .contentMargins(.horizontal, 16, for: .scrollContent)
+                            .id(ObjectIdentifier(runtime))
                     }
-                    .padding()
                     .bandcashPage()
                 } else {
                     signIn

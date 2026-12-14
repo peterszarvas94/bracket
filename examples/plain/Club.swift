@@ -23,6 +23,6 @@ import BracketRuntime
     }
 
     var body: some Scene {
-        WindowGroup { RemoteScreen(runtime).padding() }
+        WindowGroup { RemoteScreen(runtime).contentMargins(16, for: .scrollContent) }
     }
 }

@@ -441,11 +441,10 @@ public struct RemoteScreen: View {
             if runtime.loading || runtime.saving { ProgressView() }
             RuntimeNotice(runtime)
             if let screen = runtime.screen(for: visit) {
-                ScrollView {
-                    HXMLView(screen, registry: runtime.registry, drafts: runtime.drafts, follow: runtime.follow)
-                        .disabled(runtime.saving || runtime.loading)
-                }
-                .id(visit.id)
+                HXMLView(screen, registry: runtime.registry, drafts: runtime.drafts,
+                         scrollable: true, follow: runtime.follow)
+                    .disabled(runtime.saving || runtime.loading)
+                    .id(visit.id)
             }
         }
     }

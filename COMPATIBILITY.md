@@ -14,7 +14,7 @@ No DTDs. The parser limits nesting to 128 elements.
 | `doc`, `screen`, `body`, `header`, `view` | Stacks | Columns and rows | Renderer |
 | `text` | Text or button | Text or button | Renderer |
 | `image` | App bundle or data URI | App assets or data URI | Renderer |
-| `list`, `item`, `items` | Lazy vertical stack | Vertical column | Renderer |
+| `list`, `item`, `items` | List or lazy stack | LazyColumn or column | Renderer |
 | `section-list`, `section-title` | Inline headings and keyed rows | Inline headings and keyed rows | Renderer |
 | `styles`, `style`, `style="a b"` | Named rules | Named rules | Renderer |
 | `form`, `text-field` | Single-line or multiline text field | Single-line or multiline outlined field | Renderer |
@@ -40,6 +40,11 @@ No DTDs. The parser limits nesting to 128 elements.
   Without a key, rows use `id`, then position. A key does not replace an
   action target ID or a field name. Titles scroll with the rows. Sticky
   titles, independent scrolling and pagination are unsupported.
+- `RemoteScreen` uses one native scrolling list for plain lists directly
+  under an unstyled `body`. Headers and footers scroll with the rows.
+  Nested and styled groups keep their layout. For standalone `HXMLView`,
+  pass `scrollable: true` (Swift) or `scrollable = true` (Kotlin) instead
+  of wrapping the screen in another scroll view.
 - Put `styles` directly inside `screen`. Rules are matched by `id` and applied
   in reference order, last property wins. Supported: `flexDirection="row"`
   (default column), numeric `padding`, `fontSize`, `fontWeight="bold"`, and

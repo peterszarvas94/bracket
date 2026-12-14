@@ -3,6 +3,10 @@ package dev.bracket.renderer
 import android.util.Log
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -151,6 +155,15 @@ class Drafts {
     }
 }
 
+private fun Element.rowKey(index: Int) = when {
+    tag == "item" && this["key"].isNotEmpty() -> "key:${this["key"]}"
+    this["id"].isNotEmpty() -> "id:${this["id"]}"
+    else -> "index:$index"
+}
+
+private val Element.plainContainer get() = attributes.keys.all { it == "id" } && press == null
+private val Element.plainList get() = (tag == "list" || tag == "section-list") && plainContainer
+
 class RenderContext internal constructor(
     val registry: Registry,
     val drafts: Drafts,
@@ -196,12 +209,7 @@ class RenderContext internal constructor(
     @Composable fun Children(node: Element) {
         if (node.tag == "list" || node.tag == "section-list") {
             for ((i, row) in node.listRows().withIndex()) {
-                val identity = when {
-                    row.tag == "item" && row["key"].isNotEmpty() -> "key:${row["key"]}"
-                    row["id"].isNotEmpty() -> "id:${row["id"]}"
-                    else -> "index:$i"
-                }
-                key(identity) { Render(row) }
+                key(row.rowKey(i)) { Render(row) }
             }
             return
         }
@@ -369,17 +377,24 @@ private fun color(hex: String?, fallback: Color): Color {
     root: Element,
     registry: Registry = remember { Registry() },
     drafts: Drafts = remember { Drafts() },
-    follow: (Element, Element?) -> Unit = { _, _ -> },
-) = HXMLView(root, true, registry, drafts, follow)
-
-@Composable fun HXMLView(
-    root: Element,
-    enabled: Boolean,
-    registry: Registry = remember { Registry() },
-    drafts: Drafts = remember { Drafts() },
+    enabled: Boolean = true,
+    scrollable: Boolean = false,
     follow: (Element, Element?) -> Unit = { _, _ -> },
 ) {
     val screen = if (root.tag == "doc") root.children.firstOrNull { it.tag == "screen" } ?: return else root
     val styles = screen.children.find { it.tag == "styles" }?.children.orEmpty().associateBy { it["id"] }
-    RenderContext(registry, drafts, null, screen, styles, follow, enabled).Render(screen)
+    val context = RenderContext(registry, drafts, null, screen, styles, follow, enabled)
+    val body = screen.children.firstOrNull { it.tag == "body" }
+    if (!scrollable) context.Render(screen)
+    else if (screen.plainContainer && body != null && body.plainContainer && body.children.any { it.plainList }) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            body.children.forEachIndexed { index, child ->
+                if (child.plainList) {
+                    itemsIndexed(child.listRows(), key = { i, row -> "$index:${row.rowKey(i)}" }) { _, row ->
+                        context.Render(row)
+                    }
+                } else item { context.Render(child) }
+            }
+        }
+    } else Column(Modifier.verticalScroll(rememberScrollState())) { context.Render(screen) }
 }

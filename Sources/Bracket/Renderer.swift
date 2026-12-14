@@ -244,19 +244,45 @@ public struct HXMLView: View {
     private let follow: (Element, Element?) -> Void
     @State private var localDrafts = Drafts()
     private let drafts: Drafts?
+    private let scrollable: Bool
 
     public init(_ root: Element, registry: Registry = Registry(), drafts: Drafts? = nil,
+                scrollable: Bool = false,
                 follow: @escaping (Element, Element?) -> Void = { _, _ in }) {
         node = root.tag == "doc" ? root.child("screen") ?? root : root
         self.registry = registry
         self.follow = follow
         self.drafts = drafts
+        self.scrollable = scrollable
     }
 
     public var body: some View {
-        Node(node: node, context: RenderContext(registry: registry, drafts: drafts ?? localDrafts, form: nil, root: node,
-            styles: node.child("styles")?.children ?? [], follow: follow))
+        let context = RenderContext(registry: registry, drafts: drafts ?? localDrafts, form: nil, root: node,
+            styles: node.child("styles")?.children ?? [], follow: follow)
+        if !scrollable {
+            Node(node: node, context: context)
+        } else if let body = node.child("body"), node.plainContainer, body.plainContainer,
+                  body.children.contains(where: \.plainList) {
+            List {
+                ForEach(body.children.indices, id: \.self) { i in
+                    let child = body.children[i]
+                    if child.plainList { context.children(child) }
+                    else { Node(node: child, context: context) }
+                }
+            }
+            .listStyle(.plain)
+            .buttonStyle(.borderless)
+        } else {
+            ScrollView { Node(node: node, context: context) }
+        }
     }
+}
+
+// Only flatten structural containers. Styled or interactive groups must
+// keep their own renderer and stay inside their parent's scroll view.
+private extension Element {
+    var plainContainer: Bool { attributes.keys.allSatisfy { $0 == "id" } && press == nil }
+    var plainList: Bool { (tag == "list" || tag == "section-list") && plainContainer }
 }
 
 private struct Node: View {
