@@ -18,6 +18,16 @@ struct Expenses: View {
     @EnvironmentObject private var runtime: Runtime
     @State private var panel: Panel?
 
+    private var presented: Binding<Panel?> {
+        Binding(get: {
+            if let screen = runtime.screen, screen.role == "sheet" { return .create(screen.id) }
+            return panel
+        }, set: { value in
+            if value == nil && runtime.screen?.role == "sheet" { runtime.back() }
+            panel = value
+        })
+    }
+
     var body: some View {
         let entries = home.children.first { $0.part("count") != nil }
         let facts = home.part("facts")?.facts ?? []
@@ -77,12 +87,11 @@ struct Expenses: View {
                 if let add = home.part("fab") {
                     Button(add.text, systemImage: "plus") {
                         runtime.follow(add)
-                        panel = .create(add.destination)
                     }
                 }
             }
         }
-        .sheet(item: $panel) { item in
+        .sheet(item: presented) { item in
             NavigationStack {
                 switch item {
                 case .summary:

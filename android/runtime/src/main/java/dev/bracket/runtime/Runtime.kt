@@ -149,8 +149,6 @@ open class Runtime(
         }
     }
 
-    fun selectTab(link: Element) = follow(link)
-
     fun load() {
         if (loading || saving) return
         if (navigationFailed) startNavigation(destination, move)
@@ -221,12 +219,7 @@ open class Runtime(
                     reconnecting = false
                     try {
                         val region = plugin?.receive(event, data) ?: return@subscribe
-                        val next = document?.replace(region["id"], region)
-                        if (next === document) Log.w("Bracket", "Missing patch target ${region["id"]}")
-                        else {
-                            drafts.resetVisibility(region)
-                            document = next
-                        }
+                        applyFragment(region)
                     } catch (e: Exception) {
                         Log.w("Bracket", "Skipping invalid $event patch", e)
                     }
@@ -237,6 +230,24 @@ open class Runtime(
             }
             delay(2000)
         }
+    }
+
+    private fun applyFragment(fragment: Element, submitted: Boolean = false) {
+        val target = fragment["id"]
+        val next = document?.replace(target, fragment)
+        if (next === document) {
+            Log.w("Bracket", "Missing patch target $target")
+            return
+        }
+        if (submitted) {
+            plugin?.submitted(fragment)
+            drafts.clear(target)
+        }
+        drafts.resetVisibility(fragment)
+        document = next
+        if (submitted && fragment.children.any {
+            it.tag == "behavior" && it["trigger"] == "load" && it["action"] == "back"
+        }) back()
     }
 
     // Only a local push shares the current document's drafts and stream.
@@ -279,18 +290,7 @@ open class Runtime(
                 if (sender !== nav?.currentBackStackEntry) return@launch
                 val target = link["target"]
                 require(target.isNotEmpty() && replacement["id"] == target)
-                val next = document?.replace(target, replacement)
-                if (next === document) return@launch
-                plugin?.submitted(replacement)
-                document = next
-                drafts.clear(target)
-                drafts.resetVisibility(replacement)
-                if (replacement.children.any {
-                    it.tag == "behavior" && it["trigger"] == "load" && it["action"] == "back"
-                }) {
-                    saving = false
-                    back()
-                }
+                applyFragment(replacement, submitted = true)
             } catch (e: Exception) {
                 ensureActive()
                 if (sender !== nav?.currentBackStackEntry) return@launch

@@ -61,15 +61,13 @@ private struct Visit: Hashable {
         return reconnecting ? .reconnecting : nil
     }
     public var error: String? { issue?.message }
-    // Compatibility for hosts that present same-document screens in sheets.
-    public var stack: [String] { path.filter { $0.documentID == visit.documentID }.compactMap(\.screenID) }
     public let registry: Registry
     public private(set) var drafts = Drafts()
     let origin: URL
     var page: URL { visit.url }
     @Published fileprivate var root: Visit
     @Published private var path: [Visit] = []
-    fileprivate var visit: Visit { path.last ?? root }
+    private var visit: Visit { path.last ?? root }
     private enum Move { case replace, push, refresh }
     private var move = Move.replace
     private var destination: URL
@@ -287,8 +285,7 @@ private struct Visit: Hashable {
             if !data.isEmpty {
                 do {
                     if let region = try plugin?.receive(event: event, data: data) {
-                        if document?.replace(region) == true { drafts.resetVisibility(in: region) }
-                        else { NSLog("Bracket: Missing patch target %@", region.id) }
+                        try apply(region)
                     }
                 } catch { NSLog("Bracket: Skipping invalid %@ patch", event) }
             }
@@ -296,6 +293,23 @@ private struct Visit: Hashable {
             data.removeAll(keepingCapacity: true)
         }
         throw URLError(.networkConnectionLost)
+    }
+
+    // Both paths validate first. Only the form's response owns its edits.
+    @discardableResult private func apply(_ fragment: Element, submitted: Bool = false) throws -> Bool {
+        guard var next = document, next.replace(fragment) else {
+            NSLog("Bracket: Missing patch target %@", fragment.id)
+            return false
+        }
+        if submitted {
+            try plugin?.submitted(fragment)
+            drafts.clear(fragment["id"])
+        }
+        drafts.resetVisibility(in: fragment)
+        document = next
+        return submitted && fragment.children.contains {
+            $0.tag == "behavior" && $0["trigger"] == "load" && $0["action"] == "back"
+        }
     }
 
     @discardableResult
@@ -317,15 +331,7 @@ private struct Visit: Hashable {
             guard fragment["id"] == action["target"], !fragment["id"].isEmpty else {
                 throw URLError(.cannotParseResponse)
             }
-            // A filtered stream can remove the target before its write returns.
-            guard var next = document, next.replace(fragment) else { return false }
-            try plugin?.submitted(fragment)
-            document = next
-            drafts.clear(fragment["id"])
-            drafts.resetVisibility(in: fragment)
-            return fragment.children.contains {
-                $0.tag == "behavior" && $0["trigger"] == "load" && $0["action"] == "back"
-            }
+            return try apply(fragment, submitted: true)
         } catch HTTPFailure.rejected {
             guard !closed, sender == visit else { return false }
             updateIssue = .updateRejected
