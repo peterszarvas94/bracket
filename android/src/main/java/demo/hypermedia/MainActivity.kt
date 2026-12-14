@@ -2,7 +2,6 @@
 
 package demo.hypermedia
 
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -22,43 +21,47 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import dev.bracket.renderer.*
+import dev.bracket.runtime.Runtime
+import dev.bracket.datastar.Datastar
+
+class ExpensesRuntime : Runtime(BuildConfig.ORIGIN, plugin = Datastar())
 
 class MainActivity : ComponentActivity() {
-    private val runtime by viewModels<Runtime>()
+    private val runtime by viewModels<ExpensesRuntime>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            val dark = isSystemInDarkTheme()
-            val scheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                if (dark) dynamicDarkColorScheme(this) else dynamicLightColorScheme(this)
-            } else if (dark) darkColorScheme() else lightColorScheme()
+            val scheme = if (isSystemInDarkTheme()) BandcashDark else BandcashLight
             MaterialTheme(colorScheme = scheme) { App(runtime) }
         }
     }
 }
 
-val Element.role get() = this["style"].substringBefore(' ')
-val Element.selected get() = "selected" in this["style"].split(' ')
+const val BANDCASH = "urn:bandcash"
+val Element.role get() = this[BANDCASH, "role"]
+val Element.selected get() = this[BANDCASH, "selected"] == "true"
 fun Element.part(role: String) = children.find { it.role == role }
 private val Element.body get() = children.first { it.tag == "body" }
 
 @Composable
 private fun App(runtime: Runtime) {
-    val screen = runtime.screen
     val root = runtime.root
-    val header = screen?.body?.children?.find { it.tag == "header" }
+    val sheet = runtime.screen?.takeIf { it.role == "sheet" }
+    val header = root?.body?.children?.find { it.tag == "header" }
     val title = header?.part("title")?.text.orEmpty()
     val drawer = header?.part("drawer")
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
-    val fab = screen?.body?.part("fab")
+    val fab = root?.body?.part("fab")
     val listState = rememberLazyListState()
     val atTop by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
     val tabs = root?.body?.part("navigation")?.children.orEmpty()
-    val showTabs = screen === root || tabs.any { it["href"] == "#${screen?.get("id")}" }
+    val home = tabs.firstOrNull()
     val enabled = !runtime.loading && !runtime.saving
+    BackHandler(enabled = home != null && !home.selected && drawerState.isClosed) { home?.let { runtime.follow(it) } }
     BackHandler(enabled = runtime.canGoBack) { runtime.back() }
 
     ModalNavigationDrawer(
@@ -75,6 +78,9 @@ private fun App(runtime: Runtime) {
                             label = { Text(link.text) },
                             icon = { Glyph(link.role) },
                             selected = link.selected,
+                            colors = NavigationDrawerItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary),
                             onClick = {
                                 scope.launch {
                                     drawerState.close()
@@ -91,25 +97,20 @@ private fun App(runtime: Runtime) {
             topBar = {
                 if (drawer != null) {
                     PageSearch(title, drawer.children, { scope.launch { drawerState.open() } }, runtime::follow)
-                } else if (header != null) {
-                    TopAppBar(
-                        title = { Text(title) },
-                        navigationIcon = {
-                            IconButton(onClick = runtime::back, enabled = !runtime.saving) { Glyph("back", "Back") }
-                        }
-                    )
                 }
             },
             bottomBar = {
-                if (showTabs && tabs.isNotEmpty()) NavigationBar {
+                if (tabs.isNotEmpty()) NavigationBar {
                     for (link in tabs) {
-                        val selected = link["href"] == "#${screen?.get("id")}"
                         NavigationBarItem(
-                            selected = selected,
+                            selected = link.selected,
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary),
                             enabled = enabled,
-                            onClick = { if (!selected) runtime.selectTab(link) },
+                            onClick = { if (!link.selected) runtime.selectTab(link) },
                             icon = { Glyph(link.role) },
-                            label = { Text(link.text) }
+                            label = { Text(link.text, style = MaterialTheme.typography.labelSmall) }
                         )
                     }
                 }
@@ -117,6 +118,8 @@ private fun App(runtime: Runtime) {
             floatingActionButton = {
                 if (fab != null) ExtendedFloatingActionButton(
                     onClick = { runtime.follow(fab) },
+                    containerColor = MaterialTheme.colorScheme.primaryFixedDim,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryFixed,
                     expanded = atTop,
                     icon = { Glyph("add", if (atTop) null else fab.text) },
                     text = { Text(fab.text) }
@@ -131,20 +134,27 @@ private fun App(runtime: Runtime) {
                         action = { TextButton(onClick = runtime::load, enabled = enabled) { Text("Reconnect") } }
                     ) { Text(message) }
                 }
-                AnimatedContent(screen, contentKey = { it?.get("id") }, label = "Page") { page ->
+                AnimatedContent(root, contentKey = { it?.get("id") }, label = "Page") { page ->
                     if (page != null) {
                         val body = page.body
-                        when {
-                            body.part("facts") != null -> Collection(body, listState, runtime)
-                            body.part("preview") != null -> LazyColumn {
-                                items(body.part("preview")!!.children) { fact ->
-                                    ListItem(headlineContent = { Text(fact.children.first().text) },
-                                        trailingContent = { Text(fact.children.last().text) })
-                                }
-                            }
-                            else -> body.children.find { it.tag == "form" }?.let { Form(it, runtime) }
-                        }
+                        if (body.part("facts") != null) Collection(body, listState, runtime)
+                        else Overview(body, runtime)
                     }
+                }
+            }
+        }
+    }
+    if (sheet != null) {
+        ModalBottomSheet(onDismissRequest = runtime::back,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true,
+                confirmValueChange = { it != SheetValue.Hidden || !runtime.saving })) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(sheet.body.children.first().part("title")?.text.orEmpty(), style = MaterialTheme.typography.headlineSmall)
+                if (runtime.saving) LinearProgressIndicator(Modifier.fillMaxWidth())
+                runtime.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                sheet.body.children.find { it.tag == "form" }?.let {
+                    HXMLView(it, runtime.registry, runtime.drafts, runtime::follow)
                 }
             }
         }
@@ -181,7 +191,11 @@ private fun PageSearch(band: String, links: List<Element>, openDrawer: () -> Uni
             }
         )
     }
-    TopSearchBar(state = state, inputField = input)
+    CenterAlignedTopAppBar(
+        title = { Text(band, style = MaterialTheme.typography.titleMedium) },
+        navigationIcon = { IconButton(onClick = openDrawer) { Glyph("menu", "Open navigation") } },
+        actions = { IconButton(onClick = { scope.launch { state.animateToExpanded() } }) { Glyph("search", "Search") } }
+    )
     ExpandedFullScreenSearchBar(state = state, inputField = input) {
         LazyColumn {
             if (results.isEmpty()) item { ListItem(headlineContent = { Text("No pages found") }) }

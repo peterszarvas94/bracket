@@ -1,0 +1,52 @@
+package main
+
+templ shelf(solaris bool) {
+	<doc xmlns="https://hyperview.org/hyperview" xmlns:library="urn:example:shelf" xmlns:ui="urn:bracket:controls">
+		<screen id="shelf">
+			<styles>
+				<style id="title" fontSize="30" fontWeight="bold"></style>
+			</styles>
+			<body>
+				<header><text style="title">Book club</text></header>
+				<library:featured>
+					if solaris {
+						<text>Solaris</text>
+						<text>Stanisław Lem</text>
+					} else {
+						<text>Kindred</text>
+						<text>Octavia E. Butler</text>
+					}
+				</library:featured>
+				<ui:menu label="Choose a book">
+					<text action="navigate" href="/">Kindred</text>
+					<text action="navigate" href="/?book=solaris">Solaris</text>
+				</ui:menu>
+				<ui:sheet label="Next meeting">
+					<text>Thursday at 6 pm</text>
+					<text>Main library, room 2</text>
+				</ui:sheet>
+				<text action="push" href="#suggest">Suggest a title</text>
+			</body>
+		</screen>
+		<screen id="suggest">
+			<body>
+				<text action="back">Back</text>
+				@preview("", false)
+			</body>
+		</screen>
+	</doc>
+}
+
+templ preview(title string, submitted bool) {
+	<form xmlns="https://hyperview.org/hyperview" id="suggestion">
+		<text-field name="title" placeholder="Book title" value={ title }></text-field>
+		if submitted {
+			if title == "" {
+				<text>Enter a book title.</text>
+			} else {
+				<text>{ "Next pick: " + title }</text>
+			}
+		}
+		<text href="/preview" action="replace" verb="post" target="suggestion">Preview</text>
+	</form>
+}

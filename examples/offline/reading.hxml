@@ -1,0 +1,24 @@
+<doc xmlns="https://hyperview.org/hyperview">
+  <screen id="shelf">
+    <styles>
+      <style id="title" fontSize="32" fontWeight="bold"/>
+      <style id="author" fontSize="15" color="#777C86"/>
+      <style id="book" padding="12"/>
+    </styles>
+    <body>
+      <header><text style="title">Reading list</text></header>
+      <list>
+        <item key="1" style="book"><text>The Left Hand of Darkness</text><text style="author">Ursula K. Le Guin</text></item>
+        <item key="2" style="book"><text>Solaris</text><text style="author">Stanisław Lem</text></item>
+        <item key="3" style="book"><text>Kindred</text><text style="author">Octavia E. Butler</text></item>
+      </list>
+      <form id="notes">
+        <text-field name="note" placeholder="Reading notes"/>
+        <picker-field name="status" placeholder="Status" value="reading">
+          <picker-item label="Reading" value="reading"/>
+          <picker-item label="Finished" value="done"/>
+        </picker-field>
+      </form>
+    </body>
+  </screen>
+</doc>

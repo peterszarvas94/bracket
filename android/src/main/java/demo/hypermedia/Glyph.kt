@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 
@@ -18,7 +19,8 @@ fun Glyph(name: String, description: String? = null, size: Int = 24) {
         "members" -> R.drawable.ic_group
         "coins" -> R.drawable.ic_toll
         "music" -> R.drawable.ic_music_note
-        "back" -> R.drawable.ic_arrow_back
+        "back", "next" -> R.drawable.ic_arrow_back
+        "vehicles" -> R.drawable.ic_car
         "menu" -> R.drawable.ic_menu
         "search" -> R.drawable.ic_search
         "add" -> R.drawable.ic_add
@@ -32,5 +34,5 @@ fun Glyph(name: String, description: String? = null, size: Int = 24) {
         "pending" -> R.drawable.ic_radio_button_unchecked
         else -> return
     }
-    Icon(painterResource(resource), description, Modifier.size(size.dp))
+    Icon(painterResource(resource), description, Modifier.size(size.dp).rotate(if (name == "next") 180f else 0f))
 }

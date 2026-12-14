@@ -1,0 +1,175 @@
+# Bracket compatibility
+
+This is the supported Phase 1 subset. The tables describe the native clients;
+the browser uses stock Datastar JS. The renderer does not embed a browser or
+evaluate JavaScript.
+
+## HXML
+
+Use UTF-8 XML with the default namespace `https://hyperview.org/hyperview`.
+Use one root per response and declare namespaces on standalone fragments.
+No DTDs. The parser limits nesting to 128 elements.
+
+| HXML | SwiftUI | Compose | Package |
+| --- | --- | --- | --- |
+| `doc`, `screen`, `body`, `header`, `view` | Stacks | Columns and rows | Renderer |
+| `text` | Text or button | Text or button | Renderer |
+| `list`, `item` | Lazy vertical stack | Vertical column | Renderer |
+| `styles`, `style`, `style="a b"` | Named rules | Named rules | Renderer |
+| `form`, `text-field` | Single-line text field | Outlined text field | Renderer |
+| `picker-field`, `picker-item` | Picker | Dropdown | Renderer |
+| `behavior`, press attributes | Host callback | Host callback | Renderer |
+| `alert` with cancel and confirm options | Confirmation dialog | Alert dialog | Renderer |
+| `push`, `back`, `navigate`, `replace` | Yes | Yes | Runtime |
+| `menu`, `sheet` in `urn:bracket:controls` | Menu, sheet | Dropdown, bottom sheet | Controls |
+
+- `HXMLView` accepts a document, screen or subtree. A document starts at its
+  first screen. The host supplies scrolling and safe-area layout. Use plain text
+  inside `text`, direct `item` children in lists and unique IDs for targets.
+- Put `styles` directly inside `screen`. Rules are matched by `id` and applied
+  in reference order, last property wins. Supported: `flexDirection="row"`
+  (default column), numeric `padding`, `fontSize`, `fontWeight="bold"`, and
+  `color`/`backgroundColor` in `#RRGGBB`. Text properties apply to text.
+  Layout uses platform spacing, not a full flexbox engine.
+- Forms use a unique `id` and direct fields with unique `name`, `value` and
+  `placeholder`. Use `keyboard-type="number-pad"` for numeric input and
+  `label`/`value` on picker options. Without the runtime, edits are local.
+- A press uses the element's `action` or its first matching `behavior` child.
+  The default trigger is `press`. The alert namespace is
+  `https://hyperview.org/hyperview-alert`; see [the payment action](ui/native.templ).
+- `RemoteScreen` uses a runtime. `push` opens `href="#id"` in the current
+  document, `back` pops it and `navigate` fetches a new document. A
+  `verb="post"` action with `action="replace"` submits URL-encoded fields
+  and replaces `target` with a fragment of the same ID. A direct
+  `<behavior trigger="load" action="back"/>` in that response pops the screen.
+  General load triggers and remote navigation stacks are outside this subset.
+- HTTP links resolve against the active page and must stay on the original
+  origin. Redirects are disabled. Use HTTPS beyond local development.
+
+Images, web views, custom JavaScript, arbitrary style properties and other
+Hyperview actions are outside this subset. Unknown elements are skipped with
+their children. Unsupported attributes have no default behavior.
+
+Reference: https://hyperview.org/docs/reference_index
+
+## Extensions
+
+Register plugins once per host before rendering. XML names match by namespace
+URI and local name, regardless of prefix. `element` supplies a native view,
+`attribute` modifies presentation or input bindings, and `behavior` handles an
+action name. Duplicate registrations are programmer errors. Plugins can render
+children using the current form, styles and action dispatcher.
+
+```xml
+<doc xmlns="https://hyperview.org/hyperview" xmlns:library="urn:example:shelf"
+     xmlns:ui="urn:bracket:controls">
+  <screen><body>
+    <library:featured><text>Kindred</text></library:featured>
+    <ui:sheet label="Next meeting"><text>Thursday at 6 pm</text></ui:sheet>
+  </body></screen>
+</doc>
+```
+
+```swift
+let registry = Registry()
+registry.installControls()
+registry.element("urn:example:shelf", "featured") { node, context in
+    AnyView(GroupBox { context.children(node) })
+}
+// Pass registry to HXMLView or Runtime.
+```
+
+```kotlin
+val registry = Registry().apply {
+    installControls()
+    element("urn:example:shelf", "featured") { node ->
+        Card { Children(node) }
+    }
+}
+```
+
+`menu` expects a `label` and direct text actions. `sheet` expects a `label`
+and renders children on demand. See the [Swift](examples/plain/Club.swift)
+and [Kotlin](android/plain/src/main/java/demo/club/Club.kt) hosts for working examples.
+
+## Datastar
+
+Install `Datastar()` as the runtime's `plugin`. Keep the instance if custom
+views need to observe or write `plugin.signals["$draft.title"]` (escape `$` in
+Kotlin strings). The store uses Swift Observation or Compose state. It is
+scoped to the loaded document and shared across local screens.
+
+| Feature | SwiftUI | Compose | Package |
+| --- | --- | --- | --- |
+| `datastar-patch-elements` | One HXML root by ID | Same | Datastar |
+| `datastar-patch-signals` | JSON object merge | Same | Datastar |
+| `ds:text`, `ds:show`, `ds:disabled` | Text and Boolean state | Same | Datastar |
+| `ds:bind` | Two-way string binding | Same | Datastar |
+| `ds:send` | Explicit JSON POST fields | Same | Datastar |
+| Scripts, expressions, computed signals, CSS selectors, DOM operations | Unsupported | Unsupported | — |
+
+```xml
+<doc xmlns="https://hyperview.org/hyperview"
+     xmlns:ds="urn:bracket:datastar" ds:stream="/live">
+  <screen><body>
+    <text ds:text="$count">0</text>
+    <form id="edit">
+      <text-field name="title" placeholder="Title" ds:bind="$draft.title"/>
+      <text ds:show="$saving">Saving…</text>
+      <text action="replace" target="edit" verb="post" href="/save"
+            ds:send="$draft.title" ds:disabled="$saving">Save</text>
+    </form>
+  </body></screen>
+</doc>
+```
+
+Use direct `$name` or `$object.field` paths, not expressions. Missing text
+uses the original content; missing Boolean state is false. Bound fields start
+from their `value` and update on explicit form responses. Live element patches
+leave unrelated drafts alone. `ds:send` is a space-separated list of paths:
+the example sends `{"draft":{"title":"…"}}` to `datastar.ReadSignals`.
+Without it, the runtime submits ordinary form data.
+
+The stream response is `text/event-stream`. The native request also advertises
+`application/vnd.hyperview+xml`. Each connection must send the current state;
+clients reconnect after two seconds and cancel stale streams on navigation.
+Send periodic comments to keep idle streams open. There is no event replay.
+
+- Elements: one standalone HXML fragment with a stable existing ID, default
+  `outer` mode. Replaces that subtree, without DOM morphing. Multiline
+  `elements` rows are joined. Other modes, selectors, missing targets and
+  scripts are skipped.
+- Signals: send JSON objects. Nested objects merge, arrays replace, `null`
+  deletes keys and `onlyIfMissing true` preserves existing values.
+  Use the same signal payload on web and native. No JavaScript object literals,
+  script execution helpers or client-side expression evaluator.
+
+Reference: https://data-star.dev/reference/sse_events
+
+## Go and templ
+
+Use `github.com/peterszarvas94/bracket/brackethttp` for negotiation. Only
+explicit HXML media types select native output; absent or wildcard `Accept`
+defaults to HTML. `Respond` sets `Vary: Accept` and the appropriate media type.
+Pass `true` for a fragment (`application/vnd.hyperview_fragment+xml`).
+
+```go
+views := brackethttp.Views{HTML: Web(model), HXML: Native(model)}
+views.Respond(w, r, false)
+```
+
+For streams set `Vary` before starting SSE. Stock `PatchElementTempl` renders
+only the selected component and calls `PatchElements` internally:
+
+```go
+w.Header().Add("Vary", "Accept")
+sse := datastar.NewSSE(w, r)
+if err := sse.MarshalAndPatchSignals(map[string]int{"count": count}); err != nil {
+    return err
+}
+return sse.PatchElementTempl(views.Select(r))
+```
+
+Use explicit closing tags for HXML and escape dynamic text and attributes via
+templ. Keep validation, authorization and actions in the application. Neither
+the server package nor templ is required to produce HXML for a native client.

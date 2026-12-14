@@ -3,7 +3,6 @@ package main
 import (
 	"cmp"
 	"fmt"
-	"html/template"
 	"io"
 	"log"
 	"net/http"
@@ -16,12 +15,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"hypermedia-demo/ui"
-)
-
-const (
-	hxml     = "application/vnd.hyperview+xml"
-	fragment = "application/vnd.hyperview_fragment+xml"
+	"github.com/peterszarvas94/bracket/brackethttp"
+	"github.com/peterszarvas94/bracket/ui"
+	"github.com/starfederation/datastar-go/datastar"
 )
 
 type expense struct {
@@ -42,6 +38,9 @@ func (l *ledger) notify() {
 }
 
 func money(amount int) string {
+	if amount < 0 {
+		return "−" + money(-amount)
+	}
 	s := strconv.Itoa(amount)
 	for i := len(s) - 3; i > 0; i -= 3 {
 		s = s[:i] + " " + s[i:]
@@ -84,7 +83,7 @@ func form(name, amount, wallet, message string) ui.Form {
 }
 
 // Snapshot and subscribe under the same lock so updates can't fall in between.
-func (l *ledger) screen(query url.Values) (ui.Screen, <-chan struct{}) {
+func (l *ledger) screen(page ui.Page, query url.Values) (ui.Screen, <-chan struct{}) {
 	l.mu.Lock()
 	entries, changed := slices.Clone(l.entries), l.changed
 	l.mu.Unlock()
@@ -97,19 +96,35 @@ func (l *ledger) screen(query url.Values) (ui.Screen, <-chan struct{}) {
 	}
 	params := func(v, s string) string { return "?view=" + v + "&sort=" + s }
 	screen := ui.Screen{
-		Title: "Expenses", Band: "Silver Pines", Stream: "/live" + params(view, order),
+		Title: page.Label, Band: "Silver Pines", Current: page,
 		Pages: pages, Form: form("", "", wallets[0], ""),
 		List: ui.List{ID: "entries", Label: "Expenses", Empty: "No expenses yet."},
+	}
+	switch page.ID {
+	case "dashboard", "wallets":
+		overview(&screen, entries)
+		screen.Stream = "/live?page=" + page.ID
+		return screen, changed
+	case "expenses":
+		screen.Stream = "/live" + params(view, order)
+	case "events":
+		if view == "unpaid" {
+			screen.Current.Rows = unpaidEvents
+			screen.Title = "Unpaid events"
+		}
+		return screen, changed
+	default:
+		return screen, changed
 	}
 	for _, tab := range []struct{ key, label string }{
 		{"all", "All expenses"}, {"unpaid", "Outstanding"}, {"paid", "Paid"},
 	} {
-		screen.Filters = append(screen.Filters, ui.Link{Label: tab.label, Href: "/" + params(tab.key, order), Selected: view == tab.key})
+		screen.Filters = append(screen.Filters, ui.Link{Label: tab.label, Href: page.Path() + params(tab.key, order), Selected: view == tab.key})
 	}
 	for _, choice := range []struct{ key, label string }{
 		{"new", "Newest first"}, {"high", "Highest amount first"}, {"low", "Lowest amount first"},
 	} {
-		screen.Sort = append(screen.Sort, ui.Link{Label: choice.label, Href: "/" + params(view, choice.key), Selected: order == choice.key})
+		screen.Sort = append(screen.Sort, ui.Link{Label: choice.label, Href: page.Path() + params(view, choice.key), Selected: order == choice.key})
 	}
 	ids := make([]int, 0, len(entries))
 	var due, paid int
@@ -142,61 +157,38 @@ func (l *ledger) screen(query url.Values) (ui.Screen, <-chan struct{}) {
 	return screen, changed
 }
 
-func renderer(r *http.Request) *template.Template {
-	accept := r.Header.Get("Accept")
-	if strings.Contains(accept, hxml) || strings.Contains(accept, fragment) {
-		return ui.HXML
-	}
-	return ui.HTML
-}
-
-func respond(w http.ResponseWriter, r *http.Request, part string, data any) {
-	t := renderer(r)
-	body, err := ui.Render(t, part, data)
-	if err != nil {
-		http.Error(w, err.Error(), 500)
-		return
-	}
-	contentType := "text/html"
-	if t == ui.HXML {
-		contentType = fragment
-		if part == "screen" {
-			contentType = hxml
-		}
-	}
-	w.Header().Set("Vary", "Accept")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Type", contentType+"; charset=utf-8")
-	io.WriteString(w, body)
-}
-
 // Only shared regions travel on this stream. Edits stay local to each form.
 func (l *ledger) live(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Vary", "Accept")
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-store")
-	rc := http.NewResponseController(w)
-	patch := func(part string, data any) bool {
-		body, err := ui.Render(renderer(r), part, data)
-		if err != nil {
-			return false
-		}
-		_, err = fmt.Fprintf(w, "data: %s\n\n", strings.ReplaceAll(body, "\n", "\ndata: "))
-		return err == nil
+	query := r.URL.Query()
+	id := query.Get("page")
+	if id != "wallets" && id != "dashboard" {
+		id = "expenses"
 	}
+	w.Header().Set("Vary", "Accept")
+	sse := datastar.NewSSE(w, r)
 	heartbeat := time.NewTicker(15 * time.Second)
 	defer heartbeat.Stop()
 	var changed <-chan struct{}
 	for {
 		if changed == nil {
 			var screen ui.Screen
-			screen, changed = l.screen(r.URL.Query())
-			if !patch("list", screen.List) || !patch("summary", screen.Summary) {
+			screen, changed = l.screen(ui.Page{ID: id}, query)
+			if len(screen.Balances) > 0 {
+				views := brackethttp.Views{HTML: ui.WebBalances(screen.Balances), HXML: ui.NativeBalances(screen.Balances)}
+				if sse.PatchElementTempl(views.Select(r)) != nil {
+					return
+				}
+				continue
+			}
+			summary := brackethttp.Views{HTML: ui.WebSummary(screen.Summary, "summary"), HXML: ui.NativeSummary(screen.Summary)}
+			if sse.MarshalAndPatchSignals(map[string]int{"count": len(screen.List.Items)}) != nil ||
+				sse.PatchElementTempl(screen.List.Views().Select(r)) != nil ||
+				sse.PatchElementTempl(summary.Select(r)) != nil {
 				return
 			}
-		}
-		if rc.Flush() != nil {
-			return
+			if !brackethttp.Native(r) && sse.PatchElementTempl(ui.WebSummary(screen.Summary, "dialog-summary")) != nil {
+				return
+			}
 		}
 		select {
 		case <-r.Context().Done():
@@ -204,29 +196,43 @@ func (l *ledger) live(w http.ResponseWriter, r *http.Request) {
 		case <-changed:
 			changed = nil
 		case <-heartbeat.C:
-			io.WriteString(w, ": keepalive\n\n")
+			if _, err := io.WriteString(w, ": keepalive\n\n"); err != nil {
+				return
+			}
+			if http.NewResponseController(w).Flush() != nil {
+				return
+			}
 		}
 	}
 }
 
-func wantsFragment(r *http.Request) bool {
-	return renderer(r) == ui.HXML || r.Header.Get("X-Fragment") == "true"
-}
-
 func (l *ledger) submit(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
-	name, raw := r.PostFormValue("name"), r.PostFormValue("amount")
-	wallet := r.PostFormValue("wallet")
+	var name, raw, wallet string
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+		var signals struct {
+			Draft struct{ Name, Amount, Wallet string }
+		}
+		if err := datastar.ReadSignals(r, &signals); err != nil {
+			http.Error(w, "Invalid signals", 400)
+			return
+		}
+		name, raw, wallet = signals.Draft.Name, signals.Draft.Amount, signals.Draft.Wallet
+	} else {
+		name, raw, wallet = r.PostFormValue("name"), r.PostFormValue("amount"), r.PostFormValue("wallet")
+	}
 	amount, err := strconv.Atoi(raw)
-	var message string
+	var message, invalid string
 	switch trimmed := strings.TrimSpace(name); {
-	case trimmed == "" || utf8.RuneCountInString(trimmed) > 48 || strings.IndexFunc(trimmed, unicode.IsControl) >= 0:
+	case trimmed == "" || utf8.RuneCountInString(trimmed) > 48 || strings.IndexFunc(trimmed, unicode.IsControl) >= 0 || xmlText(trimmed) != trimmed:
 		message = "Use a title of 1–48 characters."
+		invalid = "name"
 	case err != nil || amount < 1 || amount > 9999999:
 		message = "Enter a whole amount from 1 to 9 999 999 Ft."
+		invalid = "amount"
 	case !slices.Contains(wallets, wallet):
 		message = "Choose a wallet."
-		wallet = wallets[0]
+		invalid = "wallet"
 	default:
 		l.mu.Lock()
 		l.entries = append(l.entries, expense{name: trimmed, wallet: wallet, amount: amount, date: time.Now().Format("2 Jan 2006")})
@@ -235,18 +241,38 @@ func (l *ledger) submit(w http.ResponseWriter, r *http.Request) {
 		name, raw, wallet = "", "", wallets[0]
 	}
 	// Only the submitting client gets the new form or validation message.
+	// Invalid form data must still produce an XML 1.0 document on re-render.
+	if message != "" {
+		name, raw = xmlText(name), xmlText(raw)
+		if !slices.Contains(wallets, wallet) {
+			wallet = wallets[0]
+		}
+	}
 	result := form(name, raw, wallet, message)
 	result.Saved = message == ""
+	result.Invalid = invalid
 	switch {
-	case wantsFragment(r):
-		respond(w, r, "form", result)
+	case brackethttp.Native(r):
+		result.Views().Respond(w, r, true)
+	case r.Header.Get("Datastar-Request") == "true":
+		sse := datastar.NewSSE(w, r)
+		_ = sse.PatchElementTempl(ui.WebForm(result), datastar.WithModeReplace())
 	case message != "":
-		screen, _ := l.screen(nil)
+		screen, _ := l.screen(ui.Page{ID: "expenses", Label: "Expenses"}, nil)
 		screen.Form = result
-		respond(w, r, "screen", screen)
+		screen.Views().Respond(w, r, false)
 	default:
-		http.Redirect(w, r, "/", http.StatusSeeOther)
+		http.Redirect(w, r, "/expenses", http.StatusSeeOther)
 	}
+}
+
+func xmlText(value string) string {
+	return strings.Map(func(r rune) rune {
+		if r < 0x20 && r != '\t' && r != '\n' && r != '\r' || r == 0xfffe || r == 0xffff {
+			return unicode.ReplacementChar
+		}
+		return r
+	}, value)
 }
 
 func (l *ledger) pay(w http.ResponseWriter, r *http.Request) {
@@ -265,10 +291,13 @@ func (l *ledger) pay(w http.ResponseWriter, r *http.Request) {
 	}
 	row := e.item(id)
 	l.mu.Unlock()
-	if wantsFragment(r) {
-		respond(w, r, "item", row)
+	if brackethttp.Native(r) {
+		brackethttp.Views{HXML: ui.NativeItem(row)}.Respond(w, r, true)
+	} else if r.Header.Get("Datastar-Request") == "true" {
+		// The live stream refreshes the filtered table; dismiss the confirmation immediately.
+		_ = datastar.NewSSE(w, r).RemoveElementByID("confirm-" + row.ID)
 	} else {
-		http.Redirect(w, r, "/", http.StatusSeeOther)
+		http.Redirect(w, r, "/expenses", http.StatusSeeOther)
 	}
 }
 
@@ -284,11 +313,19 @@ func main() {
 		{"Sound engineer", "Band account", "12 Dec 2026", "", 65000, 0},
 	}}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		screen, _ := l.screen(r.URL.Query())
-		respond(w, r, "screen", screen)
-	})
+	for _, page := range pages {
+		path := page.Path()
+		if path == "/" {
+			path = "/{$}"
+		}
+		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
+			screen, _ := l.screen(page, r.URL.Query())
+			w.Header().Set("Cache-Control", "no-store")
+			screen.Views().Respond(w, r, false)
+		})
+	}
 	mux.HandleFunc("GET /live", l.live)
+	mux.HandleFunc("GET /datastar.js", func(w http.ResponseWriter, r *http.Request) { http.ServeFile(w, r, "ui/datastar.js") })
 	mux.HandleFunc("POST /expenses", l.submit)
 	mux.HandleFunc("POST /expenses/{id}/pay", l.pay)
 	mux.HandleFunc("GET /client.js", func(w http.ResponseWriter, r *http.Request) { http.ServeFile(w, r, "ui/client.js") })

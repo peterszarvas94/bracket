@@ -1,0 +1,191 @@
+package ui
+
+import "strconv"
+
+templ Native(s Screen) {
+	<doc xmlns="https://hyperview.org/hyperview" xmlns:bc="urn:bandcash" xmlns:ds="urn:bracket:datastar" ds:stream={ s.Stream }>
+		<screen id={ s.Current.ID }>
+			<body>
+				<header>
+					<text bc:role="title">{ s.Band }</text>
+					<view bc:role="drawer">
+						for _, page := range s.Pages {
+							@nativeDestination(page, s.Current.ID)
+						}
+					</view>
+				</header>
+				if s.Current.ID == "dashboard" {
+					<text bc:role="heading">{ s.Band }</text>
+				} else {
+					<text bc:role="heading">{ s.Title }</text>
+				}
+				if len(s.Balances) > 0 {
+					@NativeBalances(s.Balances)
+					for _, card := range s.Cards {
+						<view bc:role="card" id={ card.ID } action="navigate" href={ card.Href }>
+							<text bc:role="heading">{ card.Label }</text>
+							@nativeFacts(card.Items)
+						</view>
+					}
+				} else if s.Current.ID == "expenses" {
+					@NativeSummary(s.Summary)
+					<view bc:role="tools">
+						<view bc:role="filter"><text>Filters</text>@nativeOptions(s.Filters)</view>
+						<view bc:role="sort"><text>Sort</text>@nativeOptions(s.Sort)</view>
+						<text bc:role="summary">{ s.Summary.Label }</text>
+					</view>
+					@NativeList(s.List)
+					<text bc:role="fab" action="push" href="#create">{ s.Form.Submit.Label }</text>
+				} else {
+					<view bc:role="preview">@nativeFacts(s.Current.Rows)</view>
+				}
+				<view bc:role="navigation">
+					for _, page := range s.Pages {
+						if page.Dock {
+							@nativeDestination(page, s.Current.ID)
+						}
+					}
+				</view>
+			</body>
+		</screen>
+		if s.Current.ID == "expenses" {
+			<screen id="create" bc:role="sheet">
+				<body>
+					<header><text bc:role="title">{ s.Form.Submit.Label }</text><text action="back">Back</text></header>
+					@NativeForm(s.Form)
+				</body>
+			</screen>
+		}
+	</doc>
+}
+
+templ nativeDestination(p Page, current string) {
+	<text action="navigate" href={ p.Path() } bc:role={ p.Icon } bc:selected={ strconv.FormatBool(p.ID == current) }>{ p.Label }</text>
+}
+
+templ nativeOptions(links []Link) {
+	for _, link := range links {
+		<text action="navigate" href={ link.Href } bc:selected={ strconv.FormatBool(link.Selected) }>{ link.Label }</text>
+	}
+}
+
+templ nativeFacts(items []Item) {
+	for _, item := range items {
+		<view
+			bc:role="fact"
+			bc:tone={ item.Tone }
+			if item.Href != "" {
+				action="navigate"
+				href={ item.Href }
+			}
+			if item.Percent > 0 {
+				bc:percent={ strconv.Itoa(item.Percent) }
+			}
+		>
+			<text>{ item.Title }</text>
+			if item.Detail != "" {
+				<text bc:role="detail">{ item.Detail }</text>
+			}
+			if item.Status != "" {
+				<text bc:role="status">{ item.Status }</text>
+			}
+			<text>{ item.Value }</text>
+		</view>
+	}
+}
+
+templ NativeBalances(items []Item) {
+	<view xmlns="https://hyperview.org/hyperview" xmlns:bc="urn:bandcash" id="balances" bc:role="balances">
+		@nativeFacts(items)
+	</view>
+}
+
+templ NativeSummary(l List) {
+	<view xmlns="https://hyperview.org/hyperview" xmlns:bc="urn:bandcash" id={ l.ID } bc:role="facts">
+		@nativeFacts(l.Items)
+	</view>
+}
+
+templ NativeForm(f Form) {
+	<form xmlns="https://hyperview.org/hyperview" xmlns:ds="urn:bracket:datastar" id={ f.ID }>
+		if f.Saved {
+			<behavior trigger="load" action="back"></behavior>
+		}
+		for _, field := range f.Fields {
+			if len(field.Options) > 0 {
+				<picker-field name={ field.Name } placeholder={ field.Label } value={ field.Value } ds:bind={ "$draft." + field.Name }>
+					for _, option := range field.Options {
+						<picker-item label={ option } value={ option }></picker-item>
+					}
+				</picker-field>
+			} else {
+				<text-field
+					name={ field.Name }
+					placeholder={ field.Label }
+					value={ field.Value }
+					ds:bind={ "$draft." + field.Name }
+					if field.Numeric {
+						keyboard-type="number-pad"
+					}
+				></text-field>
+			}
+		}
+		if f.Error != "" {
+			<text>{ f.Error }</text>
+		}
+		<text
+			href={ f.Submit.Href }
+			verb="post"
+			action="replace"
+			target={ f.ID }
+			ds:send="$draft.name $draft.amount $draft.wallet"
+		>{ f.Submit.Label }</text>
+	</form>
+}
+
+templ NativeList(l List) {
+	<view xmlns="https://hyperview.org/hyperview" xmlns:bc="urn:bandcash" xmlns:ds="urn:bracket:datastar" id={ l.ID }>
+		<text bc:role="count" ds:text="$count">{ strconv.Itoa(len(l.Items)) }</text>
+		if len(l.Items) > 0 {
+			<list>
+				for _, item := range l.Items {
+					@NativeItem(item)
+				}
+			</list>
+		} else {
+			<text bc:role="muted">{ l.Empty }</text>
+		}
+	</view>
+}
+
+templ NativeItem(item Item) {
+	<item
+		xmlns="https://hyperview.org/hyperview"
+		xmlns:bc="urn:bandcash"
+		xmlns:alert="https://hyperview.org/hyperview-alert"
+		id={ item.ID }
+		key={ item.ID }
+	>
+		<text bc:role="headline">{ item.Title }</text>
+		<text bc:role="reference">{ item.Ref }</text>
+		<text bc:role="wallet">{ item.Detail }</text>
+		<text bc:role="date">{ item.Date }</text>
+		<text bc:role="amount">{ item.Value }</text>
+		<text bc:role="status" bc:tone={ item.Tone }>{ item.Status }</text>
+		if item.Progress != "" {
+			<text bc:role="progress">{ item.Progress }</text>
+		}
+		if item.PaidAt != "" {
+			<text bc:role="paid-at">{ item.PaidAt }</text>
+		}
+		for _, action := range item.Actions {
+			<view bc:role="action">
+				<text>{ action.Label }</text>
+				<behavior action="alert" alert:title={ action.Confirm.Title } alert:message={ action.Confirm.Message }>
+					<alert:option alert:label={ action.Confirm.Cancel } alert:style="cancel"></alert:option>
+					<alert:option alert:label={ action.Label } href={ action.Href } verb="post" action="replace" target={ item.ID }></alert:option>
+				</behavior>
+			</view>
+		}
+	</item>
+}

@@ -1,15 +1,103 @@
-# Bandcash Expenses · hypermedia demo
+<img src="assets/bracket.svg" width="80" alt="">
 
-One Go application, two renderers. The browser receives HTML. Android receives
-a subset of Hyperview XML (HXML) and renders it with Jetpack Compose and
-Material 3. Both connect directly to Go.
+# Bracket
+
+Native HXML rendering for SwiftUI and Jetpack Compose.
+
+Start with a local document. Add navigation and HTTP, native controls, or
+Datastar as needed. See [Compatibility](COMPATIBILITY.md) for the HXML and
+Datastar subsets, and [Phase 1](PHASE-1.md) for the design.
+
+| Swift package product | Android module | Adds |
+| --- | --- | --- |
+| `Bracket` | `:renderer` | XML parsing, native views, inputs and plugin registration |
+| `BracketRuntime` | `:runtime` | Navigation, forms, HTTP and targeted updates |
+| `BracketControls` | `:controls` | Optional native menus and sheets |
+| `BracketDatastar` | `:datastar` | Live elements and reactive signals |
+
+## Render a document
+
+**SwiftUI (iOS 17+):** add the repository root as a local package in Xcode.
+Link `Bracket` and pass UTF-8 data to the parser:
+
+```swift
+import SwiftUI
+import Bracket
+
+func page(_ xml: Data) throws -> some View {
+    let document = try Document.parse(xml)
+    return ScrollView { HXMLView(document).padding() }
+}
+```
+
+**Compose (Android 26+):** include the source modules you need in your
+`settings.gradle.kts`. Use the Android library, Kotlin Android and Compose
+plugins from [the example build](android/build.gradle.kts).
+
+```kotlin
+include(":renderer")
+project(":renderer").projectDir = file("../bracket/android/renderer")
+```
+
+Add `implementation(project(":renderer"))` to the app's dependencies. For
+controls include `:controls` the same way. For HTTP include `:runtime`; for
+Datastar include both `:runtime` and `:datastar`. Keep those module names.
+
+```kotlin
+import androidx.compose.runtime.*
+import dev.bracket.renderer.*
+
+@Composable fun Page(xml: String) {
+    val document = remember(xml) { parseDocument(xml) }
+    HXMLView(document)
+}
+```
+
+## Examples
+
+| Example | Server | Android | iOS simulator |
+| --- | --- | --- | --- |
+| [Reading list](examples/offline/reading.hxml) | None | `:offline:installDebug` | `EXAMPLE=offline bash ios/build.sh` |
+| [Book club](examples/plain/shelf.templ) | `go run ./examples/plain` on 8790 | `:plain:installDebug` | `EXAMPLE=plain bash ios/build.sh` |
+| [Expenses](ui/native.templ) | `make run` on 8787 | `:installDebug` | `bash ios/build.sh` |
+
+Run each Android task from the root with
+`mise x java@21 gradle@8.13.0 android-sdk@22.0 -- gradle -p android <task>`.
+Open the installed app on the emulator. On a Mac, install the resulting
+`ios/build/Bandcash.app` using `xcrun simctl install booted ios/build/Bandcash.app`.
+Launch `demo.reading`, `demo.club` or `demo.hypermedia` respectively.
+
+Reading list bundles one document on both platforms. Book club demonstrates a
+custom element, the optional controls, local navigation and a plain form POST.
+Try **Choose a book**, **Next meeting** and **Suggest a title**. Submit an empty
+title to see a server-rendered error, then enter a book to preview it.
+
+Go templates are checked in with their generated Go files. Run `make generate`
+after changing a `.templ` file. The optional [brackethttp](brackethttp) package
+has no Datastar dependency.
+
+## Documentation site
+
+Run `make docs` from the repository root and open http://asimov:8788/.
+The guide and examples live in `site/`. Reference pages are generated from
+`COMPATIBILITY.md`. Restart after editing Markdown. The shared stylesheet
+comes from Vanilia at `site/shared/vanilia-revision`; Bracket overrides live
+in `site/bracket.css`.
+
+## Bandcash demo
+
+One Go application, three renderers. The browser receives HTML. Android and
+iOS receive the same subset of Hyperview XML (HXML). Android renders it with
+Jetpack Compose and Material 3, iOS with SwiftUI.
 
 Android uses the system typeface, Material 3 components and the phone's
-light or dark theme. On Android 12 and newer, the palette comes from
-Material You. The browser uses Bandcash's typography and colors.
+light or dark theme. Its palette comes from Bandcash orange (`#FFB86A`).
+The iPhone uses native tabs, lists, menus and sheets with an orange tint.
+The browser uses Bandcash's typography and colors.
 
-Expenses is interactive. The other sidebar and dock destinations open small
-read-only previews. All data is fictional, anonymous and shared in memory.
+The dashboard links to expenses, events, wallets and settlements. Expenses,
+wallet balances and dashboard totals update live. Other pages use read-only
+sample data. All data is fictional, anonymous and shared in memory.
 Restarting the server resets it. Recording a payment only changes the demo.
 
 ## Run
@@ -26,46 +114,72 @@ platform 36 and build tools installed). The emulator connects through
 mise x java@21 gradle@8.13.0 android-sdk@22.0 -- gradle -p android assembleDebug -Porigin=http://asimov:8787/
 ```
 
-Install `android/build/outputs/apk/debug/HypermediaDemo-debug.apk`.
+Install `android/build/outputs/apk/debug/Bracket-debug.apk`.
 Only the debug build allows HTTP.
+
+For an Apple silicon Mac with Xcode and a booted iPhone simulator (iOS 17+),
+run the Go server on that Mac, then:
+
+```sh
+bash ios/build.sh
+xcrun simctl install booted ios/build/Bandcash.app
+xcrun simctl launch booted demo.hypermedia
+```
+
+### Revyl
+
+The `preview` profile builds both apps from the working tree. Start the Go
+server first. Build the platform you want, then use its build version ID:
+
+```sh
+revyl build --build-profile preview --platform ios --remote
+revyl device start --platform ios --build-version-id <build-id> --no-open
+revyl device tunnel --session-id <session-id> 8787
+```
+
+For Android, substitute `android` for `ios`. Keep the tunnel running and tap
+**Reconnect** in the app. Each simulator needs its own tunnel. When finished,
+run `revyl device stop --session-id <session-id>`.
 
 ## Try it
 
-1. Choose **Filters**, then **Outstanding**. Open **Van hire** to see a
+1. Choose **Unpaid expenses** on the dashboard. Open **Van hire** to see a
    partly paid expense. **Record payment** offers the remaining balance.
 2. Leave **Summary** open on the other client. Confirm the payment and watch
    the totals change. The expense leaves the outstanding list.
 3. Use **Add expense**, choose a wallet and submit `0`. Correct the amount
    and submit again. Only the submitting client gets validation feedback.
-4. Open **Events** from the phone dock, then go back. Use the menu for the
-   full list of pages, or search for a page by name.
+4. Open **Events** from the phone dock. Use the menu for **Expenses** and **Wallets**.
 
 ## Rendering contract
 
-`main.go` chooses the representation from `Accept`. Go supplies the rows,
+`brackethttp` chooses the representation from `Accept`. Go supplies the rows,
 totals, available actions, confirmation text, filter and sort links, form
 fields and validation. `pages.go` defines shared navigation and preview data.
-`ui/screen.go` is the presentation model for `ui/web.html` and `ui/native.hxml`.
+`ui/screen.go` is the presentation model for `ui/web.templ` and `ui/native.templ`.
 
 ```sh
 curl -H 'Accept: application/vnd.hyperview+xml' http://asimov:8787/
 curl -N -H 'Accept: text/event-stream, application/vnd.hyperview+xml' http://asimov:8787/live
 ```
 
-Omit the XML media type for HTML. POST actions return an item or form fragment.
-The live stream sends the current `entries` and `summary` on connection and
-after each write. `ui/client.js` replaces matching regions in the browser.
-Android's `Document.kt`, `Runtime.kt` and `Http.kt` do the same for HXML,
-keeping drafts and navigation local. A `live:href` attribute in `urn:demo:live`
-advertises the stream. This extension and compiled style roles are specific
-to this renderer. HXML reference: https://hyperview.org/docs/reference_index
+Omit the XML media type for HTML. Stock `datastar-go` sends the result count as
+a signal and updates `entries` and `summary` on connection and after each write.
+The browser uses Datastar JS. Native clients subscribe via `ds:stream`, bind
+the form to `$draft` and submit only the selected fields to `datastar.ReadSignals`.
+The same handlers accept ordinary form POSTs. Validation stays with the sender.
+
+The app shells in `ios/` and `android/src/` own the `urn:bandcash` presentation
+roles. They use Bracket for documents, interactive forms, alerts and live state.
 
 Icons are renderer-owned. A role such as `calendar` maps to an outline in
-`ui/icons.svg` on the web and a Material Symbol via `Glyph.kt` on Android.
-A future SwiftUI client can map those roles to SF Symbols.
+`ui/icons.svg` on the web, a Material Symbol via `Glyph.kt` on Android,
+and an SF Symbol via `ios/Bandcash.swift` on iOS.
 
 ## Assets
 
+- Stock Datastar JS 1.0.5: `ui/datastar.js` and `ui/Datastar-LICENSE.txt` (MIT).
+  Source: https://github.com/starfederation/datastar/blob/v1.0.5/bundles/datastar.js
 - Inter from the Bandcash UI, converted to TrueType for the browser:
   `Inter-LICENSE.txt` (SIL Open Font License).
 - Google Material Symbols Outlined, 24dp Android vectors, with Compose

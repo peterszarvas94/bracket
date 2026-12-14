@@ -1,0 +1,24 @@
+import SwiftUI
+import Bracket
+import BracketControls
+import BracketRuntime
+
+@main struct Club: App {
+    @StateObject private var runtime: Runtime
+
+    init() {
+        let registry = Registry()
+        registry.installControls()
+        registry.element("urn:example:shelf", "featured") { node, context in
+            AnyView(GroupBox {
+                VStack(alignment: .leading) { context.children(node) }
+            } label: { Label("This month", systemImage: "book") })
+        }
+        _runtime = StateObject(wrappedValue: Runtime(origin: URL(string: "http://localhost:8790/")!,
+                                                     registry: registry))
+    }
+
+    var body: some Scene {
+        WindowGroup { RemoteScreen(runtime).padding() }
+    }
+}

@@ -15,7 +15,6 @@
   --line: light-dark(#dbdbdb, #303030);
   --orange: #ffb86a;
   --accent: light-dark(#c2410c, var(--orange));
-  --tint: light-dark(#fff3e6, #381a08);
   --green: light-dark(#147443, #81e3a9);
   --yellow: light-dark(#906114, #f9d679);
   --radius: .5rem;
@@ -62,7 +61,7 @@ header { justify-content: space-between }
 .flat { border: 0; background: none; box-shadow: none; padding: .5rem }
 .primary { color: #0a0a0a; background: var(--orange); border-color: #0001; box-shadow: 0 3px 6px -1px #7d341047 }
 .primary:hover { background: #ff943f }
-.active, [aria-current] { background: var(--tint) }
+.active, [aria-current] { background: var(--raised); font-weight: 650 }
 .active svg, [aria-current] svg { color: var(--accent); stroke-width: 2.4 }
 small, dt, kbd { color: var(--muted); font-size: .875rem }
 
@@ -95,7 +94,8 @@ aside { background: var(--surface); border-inline-end: 1px solid var(--line); mi
 nav > .flat { justify-content: start; font-size: .9rem; font-weight: 400; gap: .7rem; min-height: 2.25rem }
 nav .search { margin: .6rem 0 1rem; color: var(--muted) }
 kbd { margin-left: auto; font: inherit; font-size: .75rem }
-#navigation [commandfor="members"], #navigation > [commandfor="band"] { margin-top: 1.25rem }
+#navigation [href="/members"], #navigation [href="/about"] { margin-top: 1.25rem }
+nav .flat[aria-current] { font-weight: 650 }
 footer { margin-top: auto; padding: 1rem .5rem 0; font-size: .875rem }
 footer small { display: block; font-size: .75rem }
 footer .avatar { border-radius: 50%; background: var(--selected); color: inherit; width: 2rem; height: 2rem }
@@ -105,6 +105,32 @@ footer .avatar { border-radius: 50%; background: var(--selected); color: inherit
   .rail #navigation :is(header,.flat) { justify-content: center }
 }
 
+/* Dashboard and band pages */
+#balances, .cards { display: grid; gap: 1rem; margin-block-start: 1.5rem }
+#balances { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)) }
+#balances > :is(a, div) { display: grid; align-content: start; justify-content: start; gap: .25rem; padding: .5rem; font-weight: 400 }
+#balances strong { font-size: 1.4rem; font-variant-numeric: tabular-nums }
+.cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)) }
+.cards section, main > .records { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem }
+.cards h2 { margin: 0 0 .5rem; font-size: 1rem }
+.cards h2 a { font-weight: 650; justify-content: space-between; padding: 0 .25rem }
+.cards h2 svg { color: var(--muted) }
+main > .records { margin-block-start: 1.5rem; max-width: 46rem }
+.records > div { display: flex; justify-content: space-between; gap: .5rem; align-items: center; padding: .85rem .25rem }
+.records > div + div { border-block-start: 1px solid var(--line) }
+.records dt, .records dd { color: var(--fg); font-weight: 550; font-size: .95rem }
+.records dd { text-align: end; font-variant-numeric: tabular-nums }
+.records small { display: block; font-size: .8rem; font-weight: 400 }
+.income { display: flex; gap: .4rem; list-style: none; margin: 1rem 0 0; padding: 0 }
+.income li { flex: 1; text-align: center; font-size: .75rem; color: var(--muted) }
+.income svg { display: block; width: 100%; height: 9rem; margin-bottom: .5rem; fill: var(--accent); stroke: none }
+@container (width < 45rem) {
+  #balances { grid-template-columns: 1fr 1fr; gap: .35rem; margin-block-start: .75rem }
+  #balances strong { font-size: 1.15rem }
+  #balances small { font-size: .8rem }
+  .income { gap: .2rem }
+  .income li { font-size: .65rem }
+}
 /* Expenses */
 main { padding: 2rem; container-type: inline-size }
 main .facts { display: flex; gap: 2.5rem; margin-block: 1.5rem 2rem; flex-wrap: wrap }
@@ -213,7 +239,7 @@ input, select { margin-top: .35rem; width: 100%; font-size: 1rem; font-weight: 4
 @media (width < 640px) {
   body { display: block }
   .mobile { display: flex !important }
-  #collapse, aside:not(:has(nav)) { display: none }
+  #collapse, .desktop, aside:not(:has(nav)) { display: none }
   #drawer { margin: 0; padding: 0; height: 100dvh; max-height: none; width: min(19rem,94%); border-radius: 0 var(--radius) var(--radius) 0 }
   #navigation .flat, button { min-height: 2.75rem }
   .top, .dock { background: var(--surface); padding: .35rem .65rem; border-bottom: 1px solid var(--line) }
@@ -222,6 +248,15 @@ input, select { margin-top: .35rem; width: 100%; font-size: 1rem; font-weight: 4
   .dock { position: fixed; bottom: 0; inset-inline: 0; border-top: 1px solid var(--line); height: calc(4rem + env(safe-area-inset-bottom)); padding: 0 0 env(safe-area-inset-bottom); gap: 0 }
   .dock .flat { flex: auto; flex-direction: column; font-size: .75rem; gap: .35rem; padding: .15rem; height: 100%; color: var(--muted) }
   .dock svg { width: 1.25rem; height: 1.25rem }
+  .dock .flat[aria-current] { color: var(--accent); background: transparent }
+  #create, #totals, dialog[id^="details-"] {
+    margin: auto 0 0;
+    width: 100%;
+    max-width: none;
+    max-height: 90dvh;
+    padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
+    border-radius: 1.25rem 1.25rem 0 0;
+  }
   .add { position: fixed; right: 1rem; bottom: calc(5rem + env(safe-area-inset-bottom)); z-index: 2 }
   main { padding-bottom: 10rem }
   .table { max-height: none }

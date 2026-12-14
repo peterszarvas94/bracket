@@ -1,0 +1,374 @@
+package ui
+
+import "strconv"
+
+templ Web(s Screen) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="color-scheme" content="light dark"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>{ s.Title } · { s.Band } · Bandcash</title>
+			<link rel="stylesheet" href="/style.css"/>
+			<script type="module" src="/client.js"></script>
+			<script type="module" src="/datastar.js"></script>
+		</head>
+		<body
+			if s.Stream != "" {
+				data-stream={ s.Stream }
+				data-init="@get(el.dataset.stream, {openWhenHidden: true, retry: 'always'})"
+			}
+		>
+			<aside>
+				<nav id="navigation" aria-label="Band">
+					<header>
+						<button command="show-modal" commandfor="band" class="switch">@band(s.Band)@icon("down")</button>
+						<button id="collapse" class="flat" aria-label="Toggle sidebar" aria-expanded="true">@icon("panel")</button>
+						<button class="flat mobile" command="close" commandfor="drawer" aria-label="Close menu">@icon("close")</button>
+					</header>
+					<button class="flat search" commandfor="search" command="show-modal" aria-label="Search">
+						@icon("search")<span>Search</span><kbd>Ctrl K</kbd>
+					</button>
+					for _, p := range s.Pages {
+						@destination(p, s.Current.ID)
+					}
+					<footer><span class="avatar">NK</span><span>Nora Kiss<small>Bandcash demo</small></span></footer>
+				</nav>
+			</aside>
+			<dialog id="drawer" aria-label="Menu" closedby="any"></dialog>
+			<header class="mobile top">
+				<button class="flat" commandfor="drawer" command="show-modal" aria-label="Open menu">@icon("menu")</button>
+				<b>@band(s.Band)</b>
+				<button class="flat" commandfor="search" command="show-modal" aria-label="Search">@icon("search")</button>
+			</header>
+			<main>
+				<header>
+					if s.Current.ID == "dashboard" {
+						<h1 id="title" tabindex="-1"><span class="desktop">{ s.Band }</span><span class="mobile">{ s.Title }</span></h1>
+					} else {
+						<h1 id="title" tabindex="-1">{ s.Title }</h1>
+					}
+					if s.Current.ID == "expenses" {
+						<button class="primary add" commandfor="create" command="show-modal">@icon("add")<span>{ s.Form.Submit.Label }</span></button>
+					}
+				</header>
+				<p id="connection" role="status" hidden></p>
+				if len(s.Balances) > 0 {
+					@WebBalances(s.Balances)
+					<div class="cards">
+						for _, card := range s.Cards {
+							<section>
+								<h2><a class="flat" href={ card.Href }>{ card.Label }@icon("next")</a></h2>
+								if card.ID == "income" {
+									<ul class="income">
+										for _, month := range card.Items {
+											<li>
+												<svg viewBox="0 0 24 100" preserveAspectRatio="none" role="img" aria-label={ month.Value }>
+													<title>{ month.Value }</title>
+													<rect x="1" y={ strconv.Itoa(100 - month.Percent) } width="22" height={ strconv.Itoa(month.Percent) } rx="2"></rect>
+												</svg>
+												{ month.Title }
+											</li>
+										}
+									</ul>
+								} else {
+									@rows(card.Items)
+								}
+							</section>
+						}
+					</div>
+				} else if s.Current.ID == "expenses" {
+					@WebSummary(s.Summary, "summary")
+					<div class="toolbar">
+						<button commandfor="filters" command="show-modal" class={ templ.KV("active", !s.Filters[0].Selected) }>
+							@icon("filter")
+							Filters
+						</button>
+						<button commandfor="sort" command="show-modal" class={ templ.KV("active", !s.Sort[0].Selected) }>
+							@icon("sort")
+							Sort
+						</button>
+						<button commandfor="totals" command="show-modal">@icon("summary")<span>{ s.Summary.Label }</span></button>
+					</div>
+					@WebList(s.List)
+				} else {
+					@rows(s.Current.Rows)
+				}
+			</main>
+			<nav class="mobile dock" aria-label="Quick access">
+				for _, p := range s.Pages {
+					if p.Dock {
+						@destination(p, s.Current.ID)
+					}
+				}
+			</nav>
+			<dialog id="band" aria-label="Band" closedby="any">
+				<header><h1>{ s.Band }</h1>@closeButton("band")</header>
+				<a href="/about">Band profile</a>
+			</dialog>
+			<dialog id="search" aria-label="Search" closedby="any">
+				<header><h1>Search</h1>@closeButton("search")</header>
+				<input autofocus type="search" placeholder="Find a page" aria-label="Find a page"/>
+				<nav>
+					for _, p := range s.Pages {
+						@destination(p, s.Current.ID)
+					}
+				</nav>
+			</dialog>
+			if s.Current.ID == "expenses" {
+				@options("filters", "Filters", s.Filters)
+				@options("sort", "Sort", s.Sort)
+				<dialog id="totals" aria-label={ s.Summary.Label } closedby="any">
+					<header><h1>{ s.Summary.Label }</h1>@closeButton("totals")</header>
+					@WebSummary(s.Summary, "dialog-summary")
+				</dialog>
+				<dialog id="create" aria-labelledby="create-title" open?={ s.Form.Error != "" }>
+					<header><h1 id="create-title">{ s.Form.Submit.Label }</h1>@closeButton("create")</header>
+					@WebForm(s.Form)
+				</dialog>
+			}
+		</body>
+	</html>
+}
+
+templ icon(name string) {
+	<svg aria-hidden="true" viewBox="0 0 24 24"><use href={ "/icons.svg#" + name }></use></svg>
+}
+
+templ band(name string) {
+	<span class="avatar">@icon("music")</span><span>{ name }</span>
+}
+
+templ closeButton(id string) {
+	<button class="flat" commandfor={ id } command="close" aria-label="Close">@icon("close")</button>
+}
+
+templ destination(p Page, current string) {
+	<a
+		class="flat"
+		href={ p.Path() }
+		aria-label={ p.Label }
+		if p.ID == current {
+			aria-current="page"
+		}
+	>@icon(p.Icon)<span>{ p.Label }</span></a>
+}
+
+templ WebBalances(items []Item) {
+	<div id="balances">
+		for _, item := range items {
+			if item.Href != "" {
+				<a class="flat" href={ item.Href }>
+					<small>{ item.Title }</small><strong>{ item.Value }</strong>
+					if item.Detail != "" {
+						<small>{ item.Detail }</small>
+					}
+				</a>
+			} else {
+				<div><small>{ item.Title }</small><strong>{ item.Value }</strong></div>
+			}
+		}
+	</div>
+}
+
+templ rows(items []Item) {
+	<dl class="records">
+		for _, item := range items {
+			<div>
+				<dt>
+					{ item.Title }
+					if item.Detail != "" {
+						<small>{ item.Detail }</small>
+					}
+				</dt>
+				<dd>
+					if item.Status != "" {
+						<small class="paid">{ item.Status }</small>
+					}
+					{ item.Value }
+				</dd>
+			</div>
+		}
+	</dl>
+}
+
+templ options(id, title string, links []Link) {
+	<dialog id={ id } aria-label={ title } closedby="any">
+		<header><h1>{ title }</h1>@closeButton(id)</header>
+		<nav>
+			for _, link := range links {
+				<a
+					class="flat"
+					href={ link.Href }
+					if link.Selected {
+						aria-current="page"
+					}
+				>
+					{ link.Label }
+					if link.Selected {
+						@icon("tick")
+					}
+				</a>
+			}
+		</nav>
+	</dialog>
+}
+
+templ WebSummary(l List, id string) {
+	<dl id={ id } class="facts">
+		for _, item := range l.Items {
+			<div class={ item.Tone }><dt>{ item.Title }</dt><dd>{ item.Value }</dd></div>
+		}
+	</dl>
+}
+
+templ WebForm(f Form) {
+	<form
+		id={ f.ID }
+		aria-labelledby="create-title"
+		method="post"
+		action={ f.Submit.Href }
+		data-on:submit="@post(el.action, {contentType: 'form'})"
+		if f.Saved {
+			data-init="el.closest('dialog').close()"
+		}
+		if f.Error != "" {
+			data-init="el.querySelector('[aria-invalid=true]').focus()"
+		}
+	>
+		for i, field := range f.Fields {
+			<label for={ "field-" + field.Name }>
+				{ field.Label }
+				if len(field.Options) > 0 {
+					<select
+						id={ "field-" + field.Name }
+						name={ field.Name }
+						if f.Invalid == field.Name {
+							aria-invalid="true"
+							aria-describedby="field-error"
+						}
+					>
+						for _, option := range field.Options {
+							<option selected?={ option == field.Value }>{ option }</option>
+						}
+					</select>
+				} else {
+					<input
+						id={ "field-" + field.Name }
+						name={ field.Name }
+						value={ field.Value }
+						autofocus?={ i == 0 }
+						if field.Numeric {
+							inputmode="numeric"
+						}
+						if f.Invalid == field.Name {
+							aria-invalid="true"
+							aria-describedby="field-error"
+						}
+					/>
+				}
+			</label>
+		}
+		if f.Error != "" {
+			<p id="field-error" role="alert">{ f.Error }</p>
+		}
+		<button class="primary" type="submit">{ f.Submit.Label }</button>
+	</form>
+}
+
+templ WebList(l List) {
+	<section id={ l.ID }>
+		<small class="count">
+			<output data-text="$count">{ strconv.Itoa(len(l.Items)) }</output>
+			<span>
+				if len(l.Items) == 1 {
+					result
+				} else {
+					results
+				}
+			</span>
+		</small>
+		if len(l.Items) > 0 {
+			<div class="table" role="region" aria-labelledby="title" tabindex="0">
+				<table role="table">
+					<thead role="rowgroup">
+						<tr role="row">
+							<th scope="col">Reference</th>
+							<th scope="col">Title</th>
+							<th scope="col">Wallet</th>
+							<th scope="col">Date</th>
+							<th scope="col" class="amount">Amount</th>
+							<th scope="col">Paid</th>
+							<th scope="col">Paid on</th>
+						</tr>
+					</thead>
+					<tbody role="rowgroup">
+						for _, item := range l.Items {
+							@webItem(item)
+						}
+					</tbody>
+				</table>
+			</div>
+		} else {
+			<p class="empty">{ l.Empty }</p>
+		}
+	</section>
+}
+
+templ webItem(item Item) {
+	<tr id={ item.ID } role="row">
+		<td role="cell" class="ref">{ item.Ref }</td>
+		<th role="rowheader" scope="row" class="name">
+			<button class="flat row" commandfor={ "details-" + item.ID } command="show-modal">{ item.Title }</button>
+		</th>
+		<td role="cell" class="wallet">{ item.Detail }</td>
+		<td role="cell" class="date">{ item.Date }</td>
+		<td role="cell" class="amount">{ item.Value }</td>
+		<td role="cell" class="state">
+			<button class="flat" commandfor={ "details-" + item.ID } command="show-modal" aria-label={ "Quick view: " + item.Title + ", " + item.Status }>
+				@status(item)@icon("next")
+			</button>
+			<dialog id={ "details-" + item.ID } aria-label={ item.Title } closedby="any" data-preserve-attr="open">
+				<header><h1>{ item.Title }</h1>@closeButton("details-" + item.ID)</header>
+				<small>{ item.Ref }</small>
+				<dl>
+					<div><dt>Date</dt><dd>{ item.Date }</dd></div>
+					<div><dt>Wallet</dt><dd>{ item.Detail }</dd></div>
+					<div><dt>Amount</dt><dd>{ item.Value }</dd></div>
+					if item.Progress != "" {
+						<div><dt>Paid</dt><dd>{ item.Progress }</dd></div>
+					}
+					if item.PaidAt != "" {
+						<div><dt>Paid on</dt><dd>{ item.PaidAt }</dd></div>
+					}
+					<div><dt>Payments</dt><dd>@status(item)</dd></div>
+				</dl>
+				for _, action := range item.Actions {
+					<button class="primary" commandfor={ "confirm-" + item.ID } command="show-modal">{ action.Label }</button>
+				}
+			</dialog>
+			for _, action := range item.Actions {
+				<dialog id={ "confirm-" + item.ID } aria-label={ action.Confirm.Title } data-preserve-attr="open">
+					<h1 id={ "pay-" + item.ID }>{ action.Confirm.Title }</h1>
+					<p>{ action.Confirm.Message }</p>
+					<form aria-labelledby={ "pay-" + item.ID } method="post" action={ action.Href } data-on:submit="@post(el.action, {contentType: 'form'})">
+						<button type="button" commandfor={ "confirm-" + item.ID } command="close" autofocus>{ action.Confirm.Cancel }</button>
+						<button type="submit" class="primary">{ action.Label }</button>
+					</form>
+				</dialog>
+			}
+		</td>
+		<td role="cell" class="paid-at">
+			if item.PaidAt != "" {
+				{ item.PaidAt }
+			} else {
+				—
+			}
+		</td>
+	</tr>
+}
+
+templ status(item Item) {
+	<span class={ "status", item.Tone }>@icon(item.Tone)<span>{ item.Status }</span></span>
+}

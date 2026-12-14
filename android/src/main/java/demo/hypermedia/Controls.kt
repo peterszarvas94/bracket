@@ -7,17 +7,77 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import dev.bracket.renderer.*
+import dev.bracket.runtime.Runtime
+
+@Composable
+fun Overview(body: Element, runtime: Runtime) {
+    val balances = body.part("balances")?.children.orEmpty()
+    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        val title = body.part("navigation")?.children?.firstOrNull()?.takeIf { it.selected }?.text ?: body.value("heading")
+        item { Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium) }
+        if (balances.isNotEmpty()) item {
+            Card {
+                for (pair in balances.chunked(2)) Row(Modifier.fillMaxWidth()) {
+                    for (fact in pair) Column(Modifier.weight(1f)
+                        .clickable(enabled = fact.press != null) { runtime.follow(fact) }.padding(16.dp)) {
+                        Text(fact.children.first().text, style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(fact.children.last().text, style = MaterialTheme.typography.titleLarge)
+                        fact.part("detail")?.let { Text(it.text, style = MaterialTheme.typography.bodySmall) }
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+        items(body.children.filter { it.role == "card" || it.role == "preview" }) { card ->
+            Card(Modifier.fillMaxWidth()) {
+                card.part("heading")?.let {
+                    Row(Modifier.fillMaxWidth().clickable { runtime.follow(card) }.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(it.text, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        Glyph("next", size = 18)
+                    }
+                }
+                val facts = card.children.filter { it.role == "fact" }
+                if (card["id"] == "income") {
+                    Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.Bottom) {
+                        for (month in facts) Column(Modifier.weight(1f).semantics(mergeDescendants = true) {
+                            stateDescription = month.children.last().text
+                        }, horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.fillMaxWidth().height((month[BANDCASH, "percent"].toIntOrNull() ?: 0).dp)
+                                .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraSmall))
+                            Text(month.children.first().text.take(1), style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.semantics { contentDescription = month.children.first().text })
+                        }
+                    }
+                } else for (fact in facts) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text(fact.children.first().text, style = MaterialTheme.typography.bodyLarge)
+                            fact.part("detail")?.let { Text(it.text, style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            fact.part("status")?.let { Text(it.text, style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.tertiary) }
+                            Text(fact.children.last().text, style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun Collection(body: Element, state: LazyListState, runtime: Runtime) {
@@ -35,7 +95,7 @@ fun Collection(body: Element, state: LazyListState, runtime: Runtime) {
                 Text(body.part("heading")?.text.orEmpty(), Modifier.semantics { heading() },
                     style = MaterialTheme.typography.headlineMedium)
                 Badge(containerColor = MaterialTheme.colorScheme.secondaryContainer) {
-                    Text(region.part("count")?.text.orEmpty())
+                    region.part("count")?.let { Text(runtime.registry.properties(it).text) }
                 }
             }
         }
@@ -68,17 +128,21 @@ fun Collection(body: Element, state: LazyListState, runtime: Runtime) {
 @Composable
 private fun Totals(facts: Element) {
     val total = facts.children.first()
+    val colors = MaterialTheme.colorScheme
+    val dark = isSystemInDarkTheme()
+    val label = colors.onSurfaceVariant
     Card(
         modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerHighest)
     ) {
         Column(Modifier.padding(20.dp)) {
-            Text(total.children.first().text, style = MaterialTheme.typography.labelLarge)
-            Text(total.children.last().text, style = MaterialTheme.typography.headlineLarge)
+            Text(total.children.first().text, style = MaterialTheme.typography.labelLarge, color = label)
+            Text(total.children.last().text, style = MaterialTheme.typography.headlineLarge,
+                color = if (dark) colors.primary else colors.onSurface)
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 for (fact in facts.children.drop(1)) Column(Modifier.weight(1f)) {
-                    Text(fact.children.first().text, style = MaterialTheme.typography.labelMedium)
+                    Text(fact.children.first().text, style = MaterialTheme.typography.labelMedium, color = label)
                     Text(fact.children.last().text, style = MaterialTheme.typography.titleMedium)
                 }
             }
@@ -124,11 +188,11 @@ private fun Element.value(role: String) = part(role)?.text.orEmpty()
 @Composable
 private fun Status(row: Element) {
     val status = row.part("status") ?: return
-    val tone = status["style"].substringAfter(' ')
+    val tone = status[BANDCASH, "tone"]
     val colors = MaterialTheme.colorScheme
     val tint = when (tone) {
-        "paid" -> colors.primary
-        "partial" -> colors.tertiary
+        "paid" -> colors.tertiary
+        "partial" -> colors.primary
         else -> colors.onSurfaceVariant
     }
     CompositionLocalProvider(LocalContentColor provides tint) {
@@ -164,78 +228,10 @@ private fun DetailSheet(row: Element, runtime: Runtime, dismiss: () -> Unit) {
             Fact("Wallet", row.value("wallet"))
             row.part("progress")?.let { Fact("Paid", it.text) }
             row.part("paid-at")?.let { Fact("Paid on", it.text) }
-            row.part("action")?.let { AlertAction(it, runtime) }
-        }
-    }
-}
-
-@Composable
-private fun AlertAction(node: Element, runtime: Runtime) {
-    val alert = node.children.first { it["action"] == "alert" }
-    val cancel = alert.children.first { it["alert:style"] == "cancel" }
-    val confirm = alert.children.first { it["href"].isNotEmpty() }
-    var open by remember(alert) { mutableStateOf(false) }
-    val enabled = !runtime.saving && !runtime.loading && runtime.error == null
-    Button(onClick = { open = true }, enabled = enabled,
-        modifier = Modifier.padding(16.dp).fillMaxWidth()) { Text(node.children.first().text) }
-    if (open) AlertDialog(
-        onDismissRequest = { open = false },
-        title = { Text(alert["alert:title"]) },
-        text = { Text(alert["alert:message"]) },
-        dismissButton = { TextButton(onClick = { open = false }) { Text(cancel["alert:label"]) } },
-        confirmButton = {
-            TextButton(onClick = { open = false; runtime.follow(confirm) }, enabled = enabled) {
-                Text(confirm["alert:label"])
-            }
-        }
-    )
-}
-
-@Composable
-fun Form(form: Element, runtime: Runtime) {
-    val focus = LocalFocusManager.current
-    val enabled = !runtime.saving
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        for (field in form.children) {
-            val value = runtime.value(form, field)
-            when (field.tag) {
-                "text-field" -> {
-                    val numeric = field["keyboard-type"] == "number-pad"
-                    OutlinedTextField(
-                        value, { runtime.edit(form, field, it) }, Modifier.fillMaxWidth(),
-                        label = { Text(field["placeholder"]) }, enabled = enabled, singleLine = true,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text,
-                            imeAction = if (numeric) ImeAction.Done else ImeAction.Next
-                        )
-                    )
-                }
-                "picker-field" -> {
-                    var open by remember { mutableStateOf(false) }
-                    ExposedDropdownMenuBox(open, { open = it }) {
-                        OutlinedTextField(
-                            value, {}, Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled).fillMaxWidth(),
-                            readOnly = true, label = { Text(field["placeholder"]) },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) }
-                        )
-                        ExposedDropdownMenu(open, { open = false }) {
-                            for (option in field.children) DropdownMenuItem(
-                                text = { Text(option["label"]) },
-                                trailingIcon = { if (option["value"] == value) Glyph("tick", "Selected") },
-                                onClick = { runtime.edit(form, field, option["value"]); open = false }
-                            )
-                        }
-                    }
-                }
-                "text" -> if (field.role == "error") {
-                    Text(field.text, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                } else if (field["href"].isNotBlank()) {
-                    Button(onClick = { focus.clearFocus(); runtime.follow(field, form) },
-                        enabled = enabled && runtime.error == null, modifier = Modifier.fillMaxWidth()) {
-                        Text(field.text)
-                    }
+            row.part("action")?.let {
+                Surface(Modifier.padding(16.dp).fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
+                    color = MaterialTheme.colorScheme.primary) {
+                    HXMLView(it, runtime.registry, runtime.drafts, runtime::follow)
                 }
             }
         }
