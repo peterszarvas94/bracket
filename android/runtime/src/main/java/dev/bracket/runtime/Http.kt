@@ -7,7 +7,7 @@ import java.net.Proxy
 import java.net.URL
 import java.net.URLEncoder
 
-private const val DOCUMENT = "application/vnd.hyperview+xml"
+internal const val DOCUMENT = "application/vnd.hyperview+xml"
 private const val FRAGMENT = "application/vnd.hyperview_fragment+xml"
 
 internal fun URL.resolve(path: String): URL {
@@ -26,7 +26,7 @@ internal class Http(
     val onResponse: (HttpResponse) -> Unit
 )
 
-private fun Http.connect(url: URL, accept: String, method: String = "GET"): HttpURLConnection {
+internal fun Http.connect(url: URL, accept: String, method: String = "GET"): HttpURLConnection {
     // A simulator's forwarded loopback port belongs to the device itself.
     val local = url.host == "127.0.0.1" || url.host == "localhost"
     val connection = if (local) url.openConnection(Proxy.NO_PROXY) else url.openConnection()
@@ -41,7 +41,7 @@ private fun Http.connect(url: URL, accept: String, method: String = "GET"): Http
     }
 }
 
-private suspend fun Http.checkResponse(connection: HttpURLConnection, expected: String) {
+internal suspend fun Http.checkResponse(connection: HttpURLConnection, expected: String) {
     val status = connection.responseCode
     val type = connection.contentType?.substringBefore(';')?.trim()
     val location = connection.getHeaderField("Location")
@@ -77,32 +77,5 @@ internal suspend fun Http.fetch(url: URL, method: String = "GET", fields: List<P
         result
     } finally {
         connection.disconnect()
-    }
-}
-
-internal suspend fun Http.subscribe(url: URL, receive: (String, List<String>) -> Unit) = withContext(Dispatchers.IO) {
-    val connection = connect(url, "text/event-stream, $DOCUMENT")
-    connection.readTimeout = 35_000
-    val closer = launch {
-        try { awaitCancellation() } finally { connection.disconnect() }
-    }
-    try {
-        checkResponse(connection, "text/event-stream")
-        connection.inputStream.bufferedReader().use { input ->
-            val data = mutableListOf<String>()
-            var event = ""
-            while (isActive) {
-                val line = input.readLine() ?: error("Stream closed")
-                if (line.startsWith("event:")) event = line.substringAfter(':').trim()
-                if (line.startsWith("data:")) data.add(line.substringAfter(':').removePrefix(" "))
-                if (line.isEmpty()) {
-                    if (data.isNotEmpty()) withContext(Dispatchers.Main) { receive(event, data) }
-                    event = ""
-                    data.clear()
-                }
-            }
-        }
-    } finally {
-        closer.cancel()
     }
 }

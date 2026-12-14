@@ -20,7 +20,7 @@ struct Bandcash: App {
             }
             .environmentObject(runtime)
             .tint(BandcashTheme.accent)
-            .task(id: runtime.revision) { await runtime.connect() }
+            .bracketTasks(runtime)
         }
     }
 }

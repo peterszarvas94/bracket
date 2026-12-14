@@ -178,8 +178,9 @@ For a fresh document, return `303` instead. A missing or off-origin `Location`,
 other redirects and lost responses leave the write unconfirmed. The runtime
 never replays it.
 
-On iOS, attach `runtime.connect()` to `.task(id: runtime.revision)` in a
-custom shell. Navigation restarts that task. Android uses a `ViewModel`.
+On iOS, use `.bracketTasks(runtime)` on a view observing the runtime in a
+custom shell. It runs the document request and optional subscription as
+separate tasks. Android uses separate jobs in a `ViewModel`.
 Both reset drafts on successful navigation. Android uses a 10-second HTTP
 read timeout; iOS uses a 35-second request timeout.
 

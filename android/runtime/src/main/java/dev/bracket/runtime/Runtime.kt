@@ -197,10 +197,8 @@ open class Runtime(
                         }
                     }
                 }
-                if (!live.isNullOrEmpty()) {
-                    val stream = runCatching { path.resolve(live) }.getOrNull()
-                    if (stream == null) Log.w("Bracket", "Ignoring invalid stream URL")
-                    else subscription = viewModelScope.launch { listen(stream) }
+                subscription = viewModelScope.listen(http, path, live, { reconnecting = it }) { event, data ->
+                    plugin?.receive(event, data)?.let { applyFragment(it) }
                 }
             } catch (e: Exception) {
                 ensureActive()
@@ -209,28 +207,6 @@ open class Runtime(
             } finally {
                 if (isActive) loading = false
             }
-        }
-    }
-
-    private suspend fun listen(stream: URL) {
-        val context = currentCoroutineContext()
-        while (context.isActive) {
-            try {
-                http.subscribe(stream) { event, data ->
-                    context.ensureActive()
-                    reconnecting = false
-                    try {
-                        val region = plugin?.receive(event, data) ?: return@subscribe
-                        applyFragment(region)
-                    } catch (e: Exception) {
-                        Log.w("Bracket", "Skipping invalid $event patch", e)
-                    }
-                }
-            } catch (e: Exception) {
-                context.ensureActive()
-                reconnecting = true
-            }
-            delay(2000)
         }
     }
 

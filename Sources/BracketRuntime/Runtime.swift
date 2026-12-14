@@ -52,7 +52,7 @@ private struct Visit: Hashable {
     @Published public private(set) var revision = UUID()
     @Published public private(set) var saving = false
     @Published public private(set) var loading = true
-    @Published public private(set) var reconnecting = false
+    @Published public internal(set) var reconnecting = false
     @Published private var navigationFailed = false
     @Published private var updateIssue: RuntimeIssue?
     public var issue: RuntimeIssue? {
@@ -71,8 +71,8 @@ private struct Visit: Hashable {
     private enum Move { case replace, push, refresh }
     private var move = Move.replace
     private var destination: URL
-    private var stream: URL?
-    private let plugin: RuntimePlugin?
+    @Published var stream: URL?
+    let plugin: RuntimePlugin?
     let session: URLSession
     let headers: (URL, String) -> [String: String]
     let onResponse: (HTTPURLResponse, URL?) -> Void
@@ -215,7 +215,7 @@ private struct Visit: Hashable {
         }
     }
 
-    // Scope the connection to .task(id: runtime.revision) on the host view.
+    // One finite request. A subscription belongs to the displayed document.
     public func connect() async {
         guard !closed else { return }
         let current = revision
@@ -250,53 +250,12 @@ private struct Visit: Hashable {
             }
             loading = false
         }
-        // A failed navigation or a reappearing host resumes the displayed
-        // document's stream without reinitializing its signals or drafts.
-        guard let live = stream else { return }
-        while !Task.isCancelled && current == revision {
-            do {
-                try await subscribe(live, current)
-            } catch {
-                guard !Task.isCancelled && current == revision else { return }
-                reconnecting = true
-            }
-            try? await Task.sleep(for: .seconds(2))
-        }
     }
 
-    private func subscribe(_ live: URL, _ current: UUID) async throws {
-        let (bytes, response) = try await session.bytes(for: request(live, accept: "text/event-stream, \(hxml)"))
-        guard !Task.isCancelled, current == revision else { return }
-        try check(response, "text/event-stream")
-        var event = ""
-        var data: [String] = []
-        var line = Data()
-        for try await byte in bytes {
-            if byte == 13 { continue }
-            if byte != 10 { line.append(byte); continue }
-            try Task.checkCancellation()
-            guard current == revision else { return }
-            let text = String(decoding: line, as: UTF8.self)
-            line.removeAll(keepingCapacity: true)
-            if text.hasPrefix("event:") { event = text.dropFirst(6).trimmingCharacters(in: .whitespaces) }
-            if text.hasPrefix("data:") { data.append(String(text.dropFirst(text.hasPrefix("data: ") ? 6 : 5))) }
-            if !text.isEmpty { continue }
-            if reconnecting { reconnecting = false }
-            if !data.isEmpty {
-                do {
-                    if let region = try plugin?.receive(event: event, data: data) {
-                        try apply(region)
-                    }
-                } catch { NSLog("Bracket: Skipping invalid %@ patch", event) }
-            }
-            event = ""
-            data.removeAll(keepingCapacity: true)
-        }
-        throw URLError(.networkConnectionLost)
-    }
+    var liveDocument: UUID? { stream == nil ? nil : visit.documentID }
 
     // Both paths validate first. Only the form's response owns its edits.
-    @discardableResult private func apply(_ fragment: Element, submitted: Bool = false) throws -> Bool {
+    @discardableResult func apply(_ fragment: Element, submitted: Bool = false) throws -> Bool {
         guard var next = document, next.replace(fragment) else {
             NSLog("Bracket: Missing patch target %@", fragment.id)
             return false
@@ -396,7 +355,7 @@ public struct RemoteScreen: View {
             page(runtime.root)
                 .navigationDestination(for: Visit.self) { page($0) }
         }
-        .task(id: runtime.revision) { await runtime.connect() }
+        .bracketTasks(runtime)
     }
 
     private func page(_ visit: Visit) -> some View {

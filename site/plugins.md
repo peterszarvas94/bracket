@@ -204,7 +204,7 @@ return sse.PatchElementTempl(views.Select(r))
 
 Send current shared state on every connection and keep draft fields out of background updates. There is no replay. Send periodic comments to keep idle streams open. The Android stream read timeout and iOS request timeout are both 35 seconds.
 
-**Reconnecting** means the runtime will retry after two seconds. `runtime.reconnecting` stays observable even when another notice is visible. The host supplies headers on each connection. After a failed navigation iOS resubscribes to the displayed page. Android keeps the old stream until the new page loads.
+**Reconnecting** means the subscription will retry after two seconds. `runtime.reconnecting` stays observable even when another notice is visible. The host supplies headers on each connection. A failed forward request leaves the displayed document subscribed.
 
 Try [Live books](/plugins/live-books) or see the [Datastar event reference](https://data-star.dev/reference/sse_events).
 
