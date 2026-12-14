@@ -225,7 +225,9 @@ Use `navigate` for filters and page links. Use `push` for a book. Put the full q
 <text action="push" href="/books/42">Kindred</text>
 ```
 
-On the book screen, add `<text action="back">Books</text>`. `RemoteScreen` reloads the list and restores its scroll position. To keep drafts in the same document, use `action="push" href="#details"` with a sibling screen named `details`. See [Book club](/examples/book-club).
+`RemoteScreen` uses the platform’s navigation stack. Use system Back or add `<text action="back">Books</text>`. A remote list reloads after you return. If the refresh fails, tap **Retry** on the list.
+
+To share drafts without a request, use `action="push" href="#details"` with a sibling screen named `details`. See [Book club](/examples/book-club).
 
 ### Submit multiple choices
 
@@ -249,6 +251,6 @@ Selecting both sends `topic=Story&topic=Characters`. Clearing both omits `topic`
 
 `RemoteScreen` shows recovery actions. In a custom host, add `RuntimeNotice(runtime)` or switch on `runtime.issue`.
 
-- **Retry** repeats the failed GET. The current page keeps its drafts and relative links until a valid document arrives.
+- **Retry** repeats the failed GET. A failed forward request keeps the current page and drafts. A failed refresh after Back stays on the returned route.
 - **Not saved** means the server rejected the write with `422`. Correct the draft and submit again. For field errors, return a `200` form fragment with the draft and messages instead.
 - **Dismiss** clears a write notice without resubmitting. If the result is unknown, check the server’s state first.

@@ -13,4 +13,5 @@ kotlin { compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget
 dependencies {
     api(project(":renderer"))
     api("androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.4")
+    implementation("androidx.navigation:navigation-compose:2.9.5")
 }

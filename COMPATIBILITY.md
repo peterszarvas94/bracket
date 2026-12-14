@@ -98,9 +98,10 @@ No DTDs. The parser limits nesting to 128 elements.
 - `push` opens `href="#id"` in the current document, sharing its drafts.
   With a same-origin URL it loads a new document and remembers the previous
   URL, including its query. `navigate` replaces the current entry.
-  `back` pops a local screen first, then fetches the previous URL.
-  `RemoteScreen` restores the scroll offset, limited by the new content.
-  History is in memory and holds no documents. `close()` clears it.
+  `RemoteScreen` uses SwiftUI’s `NavigationStack` or Navigation Compose.
+  System Back and `back` pop the top entry. Local screens share the
+  document. Returning to a remote entry starts a GET after the pop.
+  Scroll behavior is platform-specific. `close()` clears navigation state.
   Custom hosts can use `runtime.canGoBack` and `runtime.back()`.
 - `action="replace"` with `verb="post"` or `verb="put"` submits URL-encoded fields
   (`application/x-www-form-urlencoded`, not multipart)
@@ -149,10 +150,11 @@ Reference: https://hyperview.org/docs/reference_index
 Use `RemoteScreen` for the default UI, or `RuntimeNotice(runtime)` in a
 custom shell. `runtime.issue` exposes a `RuntimeIssue` without parsing text.
 
-- **Failed GET** (`.navigation` in Swift, `Navigation` in Kotlin). Keep the
-  screen, local stack, drafts and base URL. `retryNavigation()` retries
-  the failed destination, including after a `303`. It sends only a GET.
-  The history change commits once the new document loads.
+- **Failed GET** (`.navigation` in Swift, `Navigation` in Kotlin). A failed
+  push or replacement keeps the current screen, drafts and base URL.
+  Back takes effect immediately. If reloading the previous URL fails,
+  Retry belongs to that entry. `retryNavigation()` sends only a GET,
+  including after a `303`.
 - **Rejected write** (`.updateRejected`, `UpdateRejected`). Return `422` when
   the server rejected the input without saving. The runtime keeps the draft
   and shows a dismissible notice. It does not render the response body.

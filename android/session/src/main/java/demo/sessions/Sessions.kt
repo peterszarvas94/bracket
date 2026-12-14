@@ -3,7 +3,6 @@ package demo.sessions
 import android.app.Application
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -186,7 +185,6 @@ class Sessions : ComponentActivity() {
                         }
                         Spacer(Modifier.height(16.dp))
                         if (runtime != null) key(runtime) {
-                            BackHandler(runtime.canGoBack) { runtime.back() }
                             RemoteScreen(runtime)
                         }
                         else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),

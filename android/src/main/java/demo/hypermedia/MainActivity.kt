@@ -64,7 +64,6 @@ private fun App(runtime: Runtime) {
     val home = tabs.firstOrNull()
     val enabled = !runtime.loading && !runtime.saving
     BackHandler(enabled = home != null && !home.selected && drawerState.isClosed) { home?.let { runtime.follow(it) } }
-    BackHandler(enabled = runtime.canGoBack) { runtime.back() }
 
     ModalNavigationDrawer(
         drawerState = drawerState,

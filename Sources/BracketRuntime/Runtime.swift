@@ -38,11 +38,19 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     }
 }
 
-// A return address never retains a protected document or a form.
-@MainActor private final class Visit {
+/// An entry in SwiftUI's path. Returning to a remote entry requires a fresh GET.
+private struct Visit: Hashable {
     let url: URL
-    var offset: CGFloat = 0
-    init(_ url: URL) { self.url = url }
+    let screenID: String?
+    let documentID: UUID
+    let id = UUID()
+
+    init(_ url: URL, documentID: UUID = UUID(), screenID: String? = nil) {
+        self.url = url
+        self.documentID = documentID
+        self.screenID = screenID
+    }
+
 }
 
 @MainActor public final class Runtime: ObservableObject {
@@ -59,14 +67,16 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         return reconnecting ? .reconnecting : nil
     }
     public var error: String? { issue?.message }
-    @Published public private(set) var stack: [String] = []
+    // Compatibility for hosts that present same-document screens in sheets.
+    public var stack: [String] { path.filter { $0.documentID == visit.documentID }.compactMap(\.screenID) }
     public let registry: Registry
     public private(set) var drafts = Drafts()
     private let origin: URL
     private var page: URL { visit.url }
-    @Published fileprivate var visit: Visit
-    private var history: [Visit] = []
-    private enum Move { case replace, push, back }
+    @Published fileprivate var root: Visit
+    @Published private var path: [Visit] = []
+    fileprivate var visit: Visit { path.last ?? root }
+    private enum Move { case replace, push, refresh }
     private var move = Move.replace
     private var destination: URL
     private var stream: URL?
@@ -84,7 +94,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         self.headers = headers
         self.onResponse = onResponse
         self.origin = origin
-        self.visit = Visit(origin)
+        self.root = Visit(origin)
         self.destination = origin
         self.registry = registry
         self.plugin = plugin
@@ -101,10 +111,9 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         session.invalidateAndCancel()
         stream = nil
         document = nil
-        history.removeAll()
-        visit = Visit(origin)
+        path.removeAll()
+        root = Visit(origin)
         destination = origin
-        stack = []
         drafts = Drafts()
         plugin?.clear()
         saving = false
@@ -115,7 +124,13 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     }
 
     public var screen: Element? {
-        document?.children.first { $0.tag == "screen" && $0["id"] == stack.last } ?? document?.child("screen")
+        screen(for: visit)
+    }
+
+    fileprivate func screen(for entry: Visit) -> Element? {
+        guard entry.documentID == visit.documentID else { return nil }
+        guard let id = entry.screenID else { return document?.child("screen") }
+        return document?.children.first { $0.tag == "screen" && $0["id"] == id }
     }
 
     private func resolve(_ path: String, relativeTo base: URL? = nil) throws -> URL {
@@ -179,17 +194,43 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         updateIssue = nil
     }
 
-    public var canGoBack: Bool { !stack.isEmpty || !history.isEmpty }
+    public var canGoBack: Bool { !path.isEmpty }
+
+    fileprivate var navigationPath: Binding<[Visit]> {
+        Binding(get: { self.path }, set: { entries in
+            guard self.path.starts(with: entries) else { return }
+            self.pop(to: entries.count)
+        })
+    }
 
     public func back() {
-        guard !closed, !saving, !loading else { return }
-        if !stack.isEmpty {
-            stack.removeLast()
-        } else if let previous = history.last {
-            destination = previous.url
-            move = .back
-            startNavigation()
+        if canGoBack { pop(to: path.count - 1) }
+    }
+
+    private func pop(to depth: Int) {
+        guard !closed, depth < path.count else { return }
+        let current = visit.documentID
+        path.removeSubrange(depth...)
+        navigationFailed = false
+        updateIssue = nil
+        if visit.documentID == current && document != nil {
+            if loading {
+                loading = false
+                revision = UUID()
+            }
+            return
         }
+        // Back has already finished. Only the returned screen can need Retry.
+        if visit.documentID != current {
+            document = nil
+            drafts = Drafts()
+            stream = nil
+            reconnecting = false
+            plugin?.clear()
+        }
+        destination = page
+        move = .refresh
+        startNavigation()
     }
 
     public func follow(_ action: Element, form: Element? = nil) {
@@ -200,7 +241,9 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         case "push":
             let href = action["href"]
             if href.hasPrefix("#") {
-                if document?.body(action.destination) != nil { stack.append(action.destination) }
+                if document?.body(action.destination) != nil {
+                    path.append(Visit(page, documentID: visit.documentID, screenID: action.destination))
+                }
             } else if !href.isEmpty, let target = try? resolve(href) {
                 destination = target
                 move = .push
@@ -228,19 +271,19 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
                 guard doc.tag == "doc", !screens.isEmpty, screens.allSatisfy({ $0.child("body") != nil }) else {
                     throw URLError(.cannotParseResponse)
                 }
+                if case .refresh = move, let id = visit.screenID, doc.body(id) == nil {
+                    throw URLError(.cannotParseResponse)
+                }
                 let live = try plugin?.begin(doc)
-                // Commit history only after the destination is usable. Retry
-                // keeps the pending move, including a failed Back request.
                 switch move {
-                case .push:
-                    history.append(visit)
-                    visit = Visit(target)
-                case .back: visit = history.removeLast()
-                case .replace: visit = Visit(target)
+                case .push: path.append(Visit(target))
+                case .refresh: break
+                case .replace:
+                    if path.isEmpty { root = Visit(target) }
+                    else { path[path.count - 1] = Visit(target) }
                 }
                 updateIssue = nil
                 drafts = Drafts()
-                stack = []
                 document = doc
                 reconnecting = false
                 stream = nil
@@ -310,6 +353,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
               !saving, !loading else { return false }
         updateIssue = nil
         saving = true
+        let sender = visit
         defer { saving = false }
         do {
             var write = try request(resolve(action["href"]), method: action["verb"].uppercased(), accept: fragmentType)
@@ -323,7 +367,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
                 write.httpBody = fields.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B").data(using: .utf8)
             }
             let (data, response) = try await session.data(for: write)
-            guard !closed else { return false }
+            guard !closed, sender == visit else { return false }
             try check(response, fragmentType)
             let fragment = try Document.parse(data)
             guard fragment["id"] == action["target"], !fragment["id"].isEmpty else {
@@ -344,11 +388,20 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         } catch HTTPFailure.seeOther(let target) {
             // Only the GET can be retried if the next document fails.
             destination = target
-            move = history.last?.url == target ? .back : .replace
-            startNavigation()
+            let previous = path.dropLast().last ?? root
+            if canGoBack && previous.url == target {
+                pop(to: path.count - 1)
+                if !loading {
+                    move = .refresh
+                    startNavigation()
+                }
+            } else {
+                move = .replace
+                startNavigation()
+            }
             return false
         } catch {
-            if !closed { updateIssue = .updateUnconfirmed }
+            if !closed && sender == visit { updateIssue = .updateUnconfirmed }
             return false
         }
     }
@@ -376,38 +429,24 @@ public struct RemoteScreen: View {
     @ObservedObject private var runtime: Runtime
     public init(_ runtime: Runtime) { self.runtime = runtime }
     public var body: some View {
+        NavigationStack(path: runtime.navigationPath) {
+            page(runtime.root)
+                .navigationDestination(for: Visit.self) { page($0) }
+        }
+        .task(id: runtime.revision) { await runtime.connect() }
+    }
+
+    private func page(_ visit: Visit) -> some View {
         VStack {
             if runtime.loading || runtime.saving { ProgressView() }
             RuntimeNotice(runtime)
-            if let screen = runtime.screen {
-                let visit = runtime.visit
-                let restore = visit.offset
-                ScrollViewReader { reader in
-                    ScrollView {
-                        HXMLView(screen, registry: runtime.registry, drafts: runtime.drafts, follow: runtime.follow)
-                            .disabled(runtime.saving || runtime.loading)
-                            .id(ObjectIdentifier(visit))
-                            .background {
-                                GeometryReader { geometry in
-                                    Color.clear.onAppear {
-                                        guard restore > 0, let viewport = geometry.bounds(of: .scrollView) else { return }
-                                        // scrollTo aligns the same fractional point in
-                                        // the content and viewport, yielding y * travel.
-                                        let travel = geometry.size.height - viewport.height
-                                        guard travel > 0 else { return }
-                                        reader.scrollTo(ObjectIdentifier(visit),
-                                            anchor: UnitPoint(x: 0.5, y: min(restore / travel, 1)))
-                                    }
-                                }
-                            }
-                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView) } action: { frame in
-                                visit.offset = max(0, -frame.minY)
-                            }
-                    }
+            if let screen = runtime.screen(for: visit) {
+                ScrollView {
+                    HXMLView(screen, registry: runtime.registry, drafts: runtime.drafts, follow: runtime.follow)
+                        .disabled(runtime.saving || runtime.loading)
                 }
-                .id(ObjectIdentifier(visit))
+                .id(visit.id)
             }
         }
-        .task(id: runtime.revision) { await runtime.connect() }
     }
 }
