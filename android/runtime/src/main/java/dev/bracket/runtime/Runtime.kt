@@ -176,11 +176,9 @@ open class Runtime(
         navigationJob = viewModelScope.launch {
             try {
                 val doc = http.fetch(url)
-                val screens = doc.children.filter { it.tag == "screen" }
-                require(doc.tag == "doc" && screens.isNotEmpty() && screens.all { screen ->
-                    screen.children.any { it.tag == "body" }
-                })
-                if (direction == Move.Refresh && localScreen != null) require(screens.any { it["id"] == localScreen })
+                if (direction == Move.Refresh && localScreen != null) {
+                    require(doc.children.any { it.tag == "screen" && it["id"] == localScreen })
+                }
                 val live = plugin?.begin(doc)
                 subscription?.cancel()
                 reconnecting = false

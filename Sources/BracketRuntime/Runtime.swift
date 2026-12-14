@@ -1,9 +1,6 @@
 import SwiftUI
 import Bracket
 
-private let hxml = "application/vnd.hyperview+xml"
-private let fragmentType = "application/vnd.hyperview_fragment+xml"
-
 public enum RuntimeIssue {
     case navigation, updateRejected, updateUnconfirmed, reconnecting
 
@@ -33,14 +30,6 @@ public extension RuntimePlugin {
     func body(for action: Element) throws -> Data? { nil }
     func submitted(_ fragment: Element) throws {}
     func clear() {}
-}
-
-private final class NoRedirect: NSObject, URLSessionTaskDelegate {
-    func urlSession(_ session: URLSession, task: URLSessionTask,
-                    willPerformHTTPRedirection response: HTTPURLResponse,
-                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
-        completionHandler(nil)
-    }
 }
 
 /// An entry in SwiftUI's path. Returning to a remote entry requires a fresh GET.
@@ -76,8 +65,8 @@ private struct Visit: Hashable {
     public var stack: [String] { path.filter { $0.documentID == visit.documentID }.compactMap(\.screenID) }
     public let registry: Registry
     public private(set) var drafts = Drafts()
-    private let origin: URL
-    private var page: URL { visit.url }
+    let origin: URL
+    var page: URL { visit.url }
     @Published fileprivate var root: Visit
     @Published private var path: [Visit] = []
     fileprivate var visit: Visit { path.last ?? root }
@@ -86,10 +75,10 @@ private struct Visit: Hashable {
     private var destination: URL
     private var stream: URL?
     private let plugin: RuntimePlugin?
-    private let session: URLSession
-    private let headers: (URL, String) -> [String: String]
-    private let onResponse: (HTTPURLResponse, URL?) -> Void
-    private var closed = false
+    let session: URLSession
+    let headers: (URL, String) -> [String: String]
+    let onResponse: (HTTPURLResponse, URL?) -> Void
+    private(set) var closed = false
 
     public init(origin: URL, registry: Registry = Registry(), plugin: RuntimePlugin? = nil,
                 configuration: URLSessionConfiguration = .default,
@@ -136,39 +125,6 @@ private struct Visit: Hashable {
         guard entry.documentID == visit.documentID else { return nil }
         guard let id = entry.screenID else { return document?.child("screen") }
         return document?.children.first { $0.tag == "screen" && $0["id"] == id }
-    }
-
-    private func resolve(_ path: String, relativeTo base: URL? = nil) throws -> URL {
-        guard let url = URL(string: path, relativeTo: base ?? page)?.absoluteURL,
-              ["http", "https"].contains(url.scheme ?? ""), url.scheme == origin.scheme,
-              url.host == origin.host, url.port == origin.port, url.user == nil, url.password == nil
-        else { throw URLError(.badURL) }
-        return url
-    }
-
-    private func request(_ url: URL, method: String = "GET", accept: String = hxml) -> URLRequest {
-        var result = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 35)
-        result.httpMethod = method
-        for (key, value) in headers(url, method) { result.setValue(value, forHTTPHeaderField: key) }
-        result.setValue(accept, forHTTPHeaderField: "Accept")
-        return result
-    }
-
-    private enum HTTPFailure: Error {
-        case rejected, seeOther(URL)
-    }
-
-    private func check(_ response: URLResponse, _ type: String) throws {
-        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-        var redirect: URL?
-        if (300..<400).contains(http.statusCode), let location = http.value(forHTTPHeaderField: "Location"),
-           !location.isEmpty { redirect = try? resolve(location, relativeTo: http.url) }
-        onResponse(http, redirect)
-        guard !closed else { throw CancellationError() }
-        if http.statusCode == 422 { throw HTTPFailure.rejected }
-        if http.statusCode == 303, let redirect { throw HTTPFailure.seeOther(redirect) }
-        guard http.statusCode == 200, response.mimeType?.lowercased() == type
-        else { throw URLError(.badServerResponse) }
     }
 
     public func navigate(_ link: Element? = nil) {
@@ -268,14 +224,8 @@ private struct Visit: Hashable {
         if loading {
             let target = destination
             do {
-                let (data, response) = try await session.data(for: request(resolve(target.absoluteString)))
+                let doc = try await fetch(resolve(target.absoluteString))
                 guard !Task.isCancelled, current == revision else { return }
-                try check(response, hxml)
-                let doc = try Document.parse(data)
-                let screens = doc.children.filter { $0.tag == "screen" }
-                guard doc.tag == "doc", !screens.isEmpty, screens.allSatisfy({ $0.child("body") != nil }) else {
-                    throw URLError(.cannotParseResponse)
-                }
                 if case .refresh = move, let id = visit.screenID, doc.body(id) == nil {
                     throw URLError(.cannotParseResponse)
                 }
@@ -361,20 +311,9 @@ private struct Visit: Hashable {
         let sender = visit
         defer { saving = false }
         do {
-            var write = try request(resolve(action["href"]), method: action["verb"].uppercased(), accept: fragmentType)
-            if let body = try plugin?.body(for: action) {
-                write.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                write.httpBody = body
-            } else {
-                write.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-                var fields = URLComponents()
-                fields.queryItems = items
-                write.httpBody = fields.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B").data(using: .utf8)
-            }
-            let (data, response) = try await session.data(for: write)
+            let fragment = try await fetch(resolve(action["href"]), method: action["verb"].uppercased(),
+                                           items: items, json: plugin?.body(for: action))
             guard !closed, sender == visit else { return false }
-            try check(response, fragmentType)
-            let fragment = try Document.parse(data)
             guard fragment["id"] == action["target"], !fragment["id"].isEmpty else {
                 throw URLError(.cannotParseResponse)
             }
@@ -388,9 +327,11 @@ private struct Visit: Hashable {
                 $0.tag == "behavior" && $0["trigger"] == "load" && $0["action"] == "back"
             }
         } catch HTTPFailure.rejected {
+            guard !closed, sender == visit else { return false }
             updateIssue = .updateRejected
             return false
         } catch HTTPFailure.seeOther(let target) {
+            guard !closed, sender == visit else { return false }
             // Only the GET can be retried if the next document fails.
             destination = target
             let previous = path.dropLast().last ?? root

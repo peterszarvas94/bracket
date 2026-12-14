@@ -53,12 +53,12 @@ private suspend fun Http.checkResponse(connection: HttpURLConnection, expected: 
     check(type.equals(expected, ignoreCase = true))
 }
 
-internal suspend fun Http.fetch(url: URL, method: String = "GET", fields: List<Pair<String, String>>? = null,
+internal suspend fun Http.fetch(url: URL, method: String = "GET", fields: List<Pair<String, String>> = emptyList(),
                                 json: String? = null) = withContext(Dispatchers.IO) {
-    val expected = if (fields == null) DOCUMENT else FRAGMENT
+    val expected = if (method == "GET") DOCUMENT else FRAGMENT
     val connection = connect(url, expected, method)
     try {
-        if (fields != null) {
+        if (method != "GET") {
             fun encode(s: String) = URLEncoder.encode(s, "UTF-8")
             val body = (json ?: fields.joinToString("&") { (key, value) -> "${encode(key)}=${encode(value)}" }).toByteArray()
             connection.doOutput = true
@@ -67,7 +67,14 @@ internal suspend fun Http.fetch(url: URL, method: String = "GET", fields: List<P
             connection.outputStream.use { it.write(body) }
         }
         checkResponse(connection, expected)
-        connection.inputStream.bufferedReader().use { parseDocument(it.readText()) }
+        val result = connection.inputStream.bufferedReader().use { parseDocument(it.readText()) }
+        if (method == "GET") {
+            val screens = result.children.filter { it.tag == "screen" }
+            require(result.tag == "doc" && screens.isNotEmpty() && screens.all { screen ->
+                screen.children.any { it.tag == "body" }
+            })
+        }
+        result
     } finally {
         connection.disconnect()
     }
