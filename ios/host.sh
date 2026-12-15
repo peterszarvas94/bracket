@@ -19,7 +19,11 @@ if [[ $1 == session ]]; then cp ios/BandcashTheme.swift "$host/Sources/$name/"; 
 export BRACKET_ROOT="$PWD" HOST_NAME="$name" HOST_PRODUCTS="$products"
 cp ios/Host.swift "$host/Package.swift"
 sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
-args=(--package-path "$host" --triple arm64-apple-ios17.0-simulator --sdk "$sdk")
+# Pass the SDK to the Swift link step too. Otherwise the linker can stamp
+# the deployment target (17.0) as the SDK and opt into legacy UIKit styling.
+version=$(xcrun --sdk iphonesimulator --show-sdk-version)
+args=(--package-path "$host" --triple arm64-apple-ios17.0-simulator --sdk "$sdk"
+    -Xlinker -platform_version -Xlinker ios-simulator -Xlinker 17.0 -Xlinker "$version")
 swift build "${args[@]}" --product "$name"
 bin=$(swift build "${args[@]}" --show-bin-path)
 app="ios/build/$name.app"
