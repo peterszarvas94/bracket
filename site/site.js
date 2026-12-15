@@ -69,9 +69,65 @@ if (filters) {
   filterMatrix()
 }
 
-for (const block of document.querySelectorAll(".code-block")) {
-  const code = block.querySelector("code")
+// Use the shared stylesheet's token classes. Match strings and comments
+// before looking for names inside them.
+function tokens(rules) {
+  const patterns = Object.entries(rules).map(([name, pattern]) => `(?<${name}>${pattern.source})`)
+  return new RegExp(patterns.join("|"), "gm")
+}
+const markup = tokens({
+  c: /<!--[\s\S]*?-->/,
+  s: /"[^"]*"|'[^']*'/,
+  t: /<\/?[\w:-]+/,
+  a: /[\w:-]+(?==)/,
+  k: /^(?:event|data):/,
+  n: /\b\d+\b/,
+})
+const shell = tokens({
+  c: /#.*/,
+  s: /"[^"]*"|'[^']*'|https?:\/\/\S+/,
+  f: /^[\w./-]+|(?<=\| )[\w./-]+/,
+  a: /(?<=\s)--?[\w-]*/,
+})
+const program = tokens({
+  s: /"(?:\\.|[^"\\])*"|`[^`]*`|https?:\/\/\S+/,
+  c: /\/\/.*|\/\*[\s\S]*?\*\//,
+  k: /\b(?:by|case|chan|class|const|else|false|for|fun|func|guard|if|import|in|let|map|nil|null|package|private|return|select|some|struct|true|try|val|var)\b/,
+  a: /@\w+|\b\w+(?=:)/,
+  f: /\b\w+(?=\()/,
+  t: /\b[A-Z]\w*/,
+  n: /\b\d+(?:\.\d+)?\b/,
+})
+
+function syntax(code, source) {
+  if (code.matches(".language-xml, .language-sse")) return markup
+  if (code.matches(".language-sh")) return shell
+  if (!code.closest("pre")) {
+    if (source.startsWith("<") || source.includes('="')) return markup
+    if (/^(go|make) /.test(source)) return shell
+  }
+  return program
+}
+
+function highlight(code, source) {
+  let start = 0
+  const fragment = document.createDocumentFragment()
+  for (const token of source.matchAll(syntax(code, source))) {
+    const span = document.createElement("span")
+    span.className = "tk-" + Object.keys(token.groups).find(key => token.groups[key] !== undefined)
+    span.textContent = token[0]
+    fragment.append(source.slice(start, token.index), span)
+    start = token.index + token[0].length
+  }
+  fragment.append(source.slice(start))
+  code.replaceChildren(fragment)
+}
+
+for (const code of document.querySelectorAll("code")) {
   const source = code.textContent
+  highlight(code, source)
+  const block = code.closest(".code-block")
+  if (!block) continue
   const button = document.createElement("button")
   button.type = "button"
   button.className = "copy-btn"
@@ -92,16 +148,4 @@ for (const block of document.querySelectorAll(".code-block")) {
     setTimeout(() => { button.textContent = "Copy" }, 1800)
   })
   block.prepend(button)
-  if (!code.classList.contains("language-xml")) continue
-  const tokens = /(<\/?[\w:-]+)|("[^"]*")|([\w:-]+(?==))/g
-  let start = 0
-  code.replaceChildren()
-  for (const token of source.matchAll(tokens)) {
-    const span = document.createElement("span")
-    span.className = token[1] ? "tk-t" : token[2] ? "tk-s" : "tk-a"
-    span.textContent = token[0]
-    code.append(source.slice(start, token.index), span)
-    start = token.index + token[0].length
-  }
-  code.append(source.slice(start))
 }
