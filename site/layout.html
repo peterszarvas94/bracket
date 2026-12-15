@@ -7,6 +7,10 @@
   <title>{{if .Title}}{{.Title}} · {{.Section}} · {{end}}Bracket{{if not .Title}} · Native HXML for SwiftUI and Compose{{end}}</title>
   <meta name="description" content="Render HXML with SwiftUI and Jetpack Compose. Bundle screens, load them over HTTP or extend Bracket with optional plugins.">
   <link rel="icon" href="/assets/bracket.svg" type="image/svg+xml">
+  {{if .Example}}
+  <link rel="preload" as="image" href="/site/kyoto/ios.webp" fetchpriority="high">
+  <link rel="preload" as="image" href="/site/kyoto/android.webp" fetchpriority="high">
+  {{end}}
   <script>
     try {
       const saved = localStorage.getItem("bracket-theme")
@@ -75,12 +79,24 @@
         </div>
       </div>
       <div class="devices">
-        <figure><img src="/site/kyoto/ios-explore.png" data-platform="ios" width="1320" height="2868" fetchpriority="high" alt="Kyoto guide with a featured district, favorite places and a tab bar"><figcaption>SwiftUI</figcaption></figure>
-        <figure><img src="/site/kyoto/android-explore.png" data-platform="android" width="720" height="1564" fetchpriority="high" alt="Kyoto guide with a featured district, favorite places and a navigation bar"><figcaption>Jetpack Compose</figcaption></figure>
+        <p id="tour-description" hidden>Open the Places sidebar, save Philosopher’s Path with the heart, then remove it from Saved. Open Fushimi Inari from Day plan and return to Explore to see the sort menu.</p>
+        <figure>
+          <video src="/site/kyoto/ios.mp4" poster="/site/kyoto/ios.webp" width="540" height="1174" controls loop muted playsinline preload="none" aria-label="Kyoto in SwiftUI" aria-describedby="tour-description"></video>
+          <figcaption>SwiftUI</figcaption>
+        </figure>
+        <figure>
+          <video src="/site/kyoto/android.mp4" poster="/site/kyoto/android.webp" width="540" height="1174" controls loop muted playsinline preload="none" aria-label="Kyoto in Jetpack Compose" aria-describedby="tour-description"></video>
+          <figcaption>Jetpack Compose</figcaption>
+        </figure>
         <div id="preview" role="group" aria-label="Kyoto preview" hidden>
-          <button type="button" value="explore" aria-pressed="true">Explore</button>
-          <button type="button" value="menu" aria-pressed="false">Menu</button>
-          <button type="button" value="details" aria-pressed="false">Details</button>
+          <button type="button" class="icon-btn" aria-label="Play demo">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path class="play" d="M4 2v12l10-6z"/>
+              <path class="pause" d="M3 2h4v12H3zm6 0h4v12H9z"/>
+            </svg>
+          </button>
+          <input type="range" min="0" step="0.05" value="0" aria-label="Demo position" disabled>
+          <span aria-hidden="true">0:00</span>
         </div>
       </div>
       <div class="source">

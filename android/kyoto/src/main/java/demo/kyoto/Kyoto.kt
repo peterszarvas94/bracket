@@ -5,6 +5,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -17,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -27,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.bracket.renderer.*
+import kotlinx.coroutines.launch
 
 class Kyoto : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,13 +62,34 @@ class Kyoto : ComponentActivity() {
     var alphabetical by rememberSaveable { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val tabs = listOf("Explore" to Icons.Default.Place, "Day plan" to Icons.Default.DateRange, "Saved" to Icons.Default.Favorite)
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    val assets = LocalContext.current.assets
+    val photos = remember(places) {
+        places.associate { place ->
+            place["id"] to assets.open("photos/${place["photo"]}").use { BitmapFactory.decodeStream(it).asImageBitmap() }
+        }
+    }
+
+    @Composable fun Photo(place: Element, modifier: Modifier) {
+        Image(photos.getValue(place["id"]), null, modifier, contentScale = ContentScale.Crop)
+    }
 
     @Composable fun Heart(place: Element) {
         val id = place["id"]
         val active = id in saved
-        IconButton(onClick = { saved = if (active) saved - id else saved + id }) {
+        val scale = remember(id) { Animatable(1f) }
+        val animation = rememberCoroutineScope()
+        IconButton(onClick = {
+            saved = if (active) saved - id else saved + id
+            animation.launch {
+                scale.snapTo(1.45f)
+                scale.animateTo(1f, spring(dampingRatio = 0.45f))
+            }
+        }) {
             Icon(if (active) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                 (if (active) "Unsave " else "Save ") + place["title"],
+                modifier = Modifier.scale(scale.value),
                 tint = if (active) MaterialTheme.colorScheme.primary else LocalContentColor.current)
         }
     }
@@ -83,42 +109,62 @@ class Kyoto : ComponentActivity() {
         }
     }
 
-    Scaffold(bottomBar = {
-        NavigationBar {
-            tabs.forEachIndexed { index, (title, icon) ->
-                NavigationBarItem(selected = tab == index, onClick = { tab = index },
-                    icon = { Icon(icon, null) }, label = { Text(title) })
+    ModalNavigationDrawer(drawerState = drawer, drawerContent = {
+        ModalDrawerSheet(drawerState = drawer, modifier = Modifier.fillMaxWidth(0.84f)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Places", Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+                    IconButton(onClick = { scope.launch { drawer.close() } }) { Icon(Icons.Default.Close, "Close") }
+                }
+                for (place in places) {
+                    NavigationDrawerItem(
+                        label = { Text(place["title"], fontWeight = FontWeight.Bold) },
+                        icon = { Photo(place, Modifier.size(48.dp).clip(RoundedCornerShape(12.dp))) },
+                        selected = false,
+                        onClick = { scope.launch { drawer.close(); selected = place["id"] } }
+                    )
+                }
             }
         }
-    }) { insets ->
-        key(tab) {
-            Column(Modifier.padding(insets).verticalScroll(rememberScrollState()).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                val rows = when (tab) {
-                    1 -> places.sortedBy { it["at"] }
-                    2 -> places.filter { it["id"] in saved }
-                    else -> places.drop(1).let { rest -> if (alphabetical) rest.sortedBy { it["title"] } else rest }
+    }) {
+        Scaffold(bottomBar = {
+            NavigationBar {
+                tabs.forEachIndexed { index, (title, icon) ->
+                    NavigationBarItem(selected = tab == index, onClick = { tab = index },
+                        icon = { Icon(icon, null) }, label = { Text(title) })
                 }
-                if (tab == 0) {
-                    Header(node, alphabetical) { alphabetical = it }
-                    places.firstOrNull()?.let { Feature(it, true) }
-                }
-                Text(if (tab == 0) "More to explore" else tabs[tab].first,
-                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                if (tab == 2 && rows.isEmpty()) Text("No saved places")
-                for (place in rows) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.weight(1f).clickable { selected = place["id"] },
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Photo(place, Modifier.size(76.dp).clip(RoundedCornerShape(17.dp)))
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(place["title"], style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                val label = if (tab == 1) place["at"] else place["kind"]
-                                Text("$label · ${place["duration"]}", style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }) { insets ->
+            Crossfade(tab, label = "Tab") { page ->
+                Column(Modifier.padding(insets).verticalScroll(rememberScrollState()).padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    val rows = when (page) {
+                        1 -> places.sortedBy { it["at"] }
+                        2 -> places.filter { it["id"] in saved }
+                        else -> places.drop(1).let { rest -> if (alphabetical) rest.sortedBy { it["title"] } else rest }
+                    }
+                    if (page == 0) {
+                        Header(node, alphabetical, { scope.launch { drawer.open() } }) { alphabetical = it }
+                        places.firstOrNull()?.let { Feature(it, true) }
+                    }
+                    Text(if (page == 0) "More to explore" else tabs[page].first,
+                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    if (page == 2 && rows.isEmpty()) Text("No saved places")
+                    for (place in rows) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.weight(1f).clickable { selected = place["id"] },
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Photo(place, Modifier.size(76.dp).clip(RoundedCornerShape(17.dp)))
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(place["title"], style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    val label = if (page == 1) place["at"] else place["kind"]
+                                    Text("$label · ${place["duration"]}", style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
+                            Heart(place)
                         }
-                        Heart(place)
                     }
                 }
             }
@@ -135,9 +181,11 @@ class Kyoto : ComponentActivity() {
     }
 }
 
-@Composable private fun Header(node: Element, alphabetical: Boolean, sort: (Boolean) -> Unit) {
+@Composable private fun Header(node: Element, alphabetical: Boolean, browse: () -> Unit, sort: (Boolean) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = browse) { Icon(Icons.Default.Menu, "Browse places") }
+        Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Box(Modifier.size(11.dp).background(Color(0xFFFF493D), CircleShape))
@@ -156,12 +204,4 @@ class Kyoto : ComponentActivity() {
             }
         }
     }
-}
-
-@Composable private fun Photo(place: Element, modifier: Modifier) {
-    val assets = LocalContext.current.assets
-    val image = remember(place["photo"]) {
-        assets.open("photos/${place["photo"]}").use { BitmapFactory.decodeStream(it).asImageBitmap() }
-    }
-    Image(image, null, modifier, contentScale = ContentScale.Crop)
 }
