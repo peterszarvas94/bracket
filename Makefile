@@ -1,10 +1,30 @@
-.PHONY: run docs generate android install publish-android
+.PHONY: run docs docs-build docs-preview generate android install publish-android
+
+PORT ?= 4331
+API_PORT ?= 4332
+PREVIEW_PORT ?= 4333
 
 publish-android:
 	mise x java@21 gradle@8.13.0 android-sdk@22.0 -- gradle -p android publishAllPublicationsToBracketRepository
 
-docs:
-	go run ./site
+docs/node_modules/.installed: docs/package.json docs/package-lock.json $(wildcard docs/vendor/*.tgz)
+	npm --prefix docs ci
+	touch $@
+
+docs: docs/node_modules/.installed
+	go build -o .bin/api ./site
+	@set -e; \
+	.bin/api -addr :$(API_PORT) & api=$$!; \
+	trap 'kill $$api 2>/dev/null || true' EXIT; \
+	API_PORT=$(API_PORT) npm --prefix docs run dev -- --ignore-lock --port $(PORT)
+
+docs-build: docs/node_modules/.installed
+	npm --prefix docs run build -- --ignore-lock
+	go run ./site/stage
+	CGO_ENABLED=0 go build -tags embedded -trimpath -o .bin/docs ./site
+
+docs-preview: docs-build
+	.bin/docs -addr :$(PREVIEW_PORT)
 
 generate:
 	mise x aqua:a-h/templ@v0.3.1100 -- templ generate

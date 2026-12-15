@@ -1,0 +1,15 @@
+---
+import PageFrame from '@astrojs/starlight/components/PageFrame.astro'
+---
+
+<!-- Preserve the original fragment targets around Starlight's own controls. -->
+<PageFrame>
+  <div id="theme" slot="header"><slot name="header" /></div>
+  <div id="sidebar" slot="sidebar"><slot name="sidebar" /></div>
+  <slot />
+</PageFrame>
+
+<style>
+  #theme { height: 100% }
+  #sidebar { display: contents }
+</style>

@@ -1,7 +1,7 @@
 # Bracket compatibility
 
 This reference covers the renderer and HTTP runtime. See
-[Built-in plugins](site/plugins.md) for optional extensions.
+[Built-in plugins](docs/src/content/docs/plugins/index.md) for optional extensions.
 
 ## HXML
 

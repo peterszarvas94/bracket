@@ -116,12 +116,12 @@ These ship with Bracket as separate, opt-in libraries. Add either or both.
 
 | Plugin | Swift product | Android module | Enable |
 | --- | --- | --- | --- |
-| [Controls](site/plugins.md#controls) | `BracketControls` | `:controls` | Call `registry.installControls()` for menus and sheets. |
-| [Datastar](site/plugins.md#datastar) | `BracketDatastar` | `:datastar` | Pass `Datastar()` to the runtime for signals, JSON submissions and live updates. |
+| [Controls](docs/src/content/docs/plugins/controls.md) | `BracketControls` | `:controls` | Call `registry.installControls()` for menus and sheets. |
+| [Datastar](docs/src/content/docs/plugins/datastar.md) | `BracketDatastar` | `:datastar` | Pass `Datastar()` to the runtime for signals, JSON submissions and live updates. |
 
 HXML namespaces identify extensions. The app registers their behavior.
 Use `Registry.element` for a native view or `Registry.field` for a control
-whose value goes into a form. See [Custom plugins](site/plugins.md#custom-plugins)
+whose value goes into a form. See [Custom plugins](docs/src/content/docs/plugins/custom-plugins.md)
 and [Live books](examples/live/README.md) for the optional Datastar plugin.
 
 ## Examples
@@ -151,11 +151,22 @@ negotiates HTML and HXML.
 
 ## Documentation site
 
-Run `make docs` from the repository root and open http://localhost:8788/.
-The guide and examples live in `site/`. Reference pages are generated from
-`COMPATIBILITY.md`. Restart after editing Markdown. The shared stylesheet
-comes from Vanilia at `site/shared/vanilia-revision`; Bracket overrides live
-in `site/bracket.css`.
+With Node.js 24 LTS, npm and Go 1.26+, run `make docs` from the repository
+root. Astro reloads changes on port **4331** and proxies downloads and
+redirects to Go on **4332**. Restart after changing Go code. Override `PORT`,
+`API_PORT` or `DOCS_HOST` (hostname without port) as needed.
+
+Add a Markdown file with a title and optional `sidebar.order` under
+`docs/src/content/docs/`. Edit `COMPATIBILITY.md` for the three generated
+reference pages and `docs/src/components.ts` for the component matrix.
+The private Starlight project pins the shared Docs preset in `docs/vendor/`.
+Update its tarball and `docs/package-lock.json` together.
+
+Run `npm --prefix docs run check` to check the site. `make docs-preview`
+builds the site with Pagefind and serves the embedded executable on
+`PREVIEW_PORT` (**4333**). `make docs-build` builds `.bin/docs` alone.
+Run it anywhere with `-addr :8788` (the default), or build the same
+server with `docker build .`.
 
 ## Assets
 

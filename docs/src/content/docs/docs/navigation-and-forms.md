@@ -1,0 +1,154 @@
+---
+title: Navigation and forms
+sidebar:
+  order: 4
+---
+
+## Change a screen offline
+
+Give the element an `id` and use it as the action’s `target`. These actions need only the renderer.
+
+```xml
+<text action="toggle" target="prompt">Writing prompt</text>
+<text id="prompt" hide="true">Which scene stayed with you?</text>
+<form id="notes">
+  <text-field id="note" name="note" placeholder="Notes"/>
+</form>
+<text action="set-value" target="note" new-value="">Clear note</text>
+```
+
+**Writing prompt** shows or hides the question. Use `show` and `hide` for separate buttons. **Clear note** edits the field without submitting the form.
+
+## Share a value
+
+```xml
+<form id="book">
+  <text-field name="title" value="Kindred"/>
+  <text bind="title"/>
+</form>
+```
+
+The text updates as you type. An unnamed input with `bind="title"` can edit the same value. Only the named field submits. Bindings stay inside the form and work offline, including with [custom fields](/plugins/custom-plugins).
+
+## Load a remote screen
+
+Add `BracketRuntime` or `:runtime` for HTTP. Create a runtime for the initial URL and pass it to `RemoteScreen`. Keep it alive across redraws with `@StateObject` or an Android `ViewModel`.
+
+**SwiftUI**
+
+```swift
+import SwiftUI
+import BracketRuntime
+
+struct Shelf: View {
+    @StateObject private var runtime = Runtime(
+        origin: URL(string: "https://example.org/books")!
+    )
+    var body: some View { RemoteScreen(runtime) }
+}
+```
+
+**Compose**
+
+```kotlin
+import dev.bracket.runtime.RemoteScreen
+import dev.bracket.runtime.Runtime
+
+class ShelfRuntime : Runtime("https://example.org/books")
+
+// In a ComponentActivity:
+private val runtime by viewModels<ShelfRuntime>()
+// Inside setContent:
+RemoteScreen(runtime)
+```
+
+## Submit and replace a form
+
+The runtime requests `application/vnd.hyperview+xml`. Put this form inside the screen’s `body`:
+
+```xml
+<form id="pick">
+  <text-field name="title" placeholder="Book title"/>
+  <text action="replace" verb="post" href="/preview"
+        target="pick">Preview</text>
+</form>
+```
+
+Entering **Dune** and tapping **Preview** posts `title=Dune`. Return a standalone fragment with the same ID and the media type `application/vnd.hyperview_fragment+xml`.
+
+```xml
+<form xmlns="https://hyperview.org/hyperview" id="pick">
+  <text-field name="title" value="Dune" placeholder="Book title"/>
+  <text>Next pick: Dune</text>
+  <text action="replace" verb="post" href="/preview"
+        target="pick">Preview</text>
+</form>
+```
+
+Use `verb="put"` to update an existing resource. To show a new page after saving, return `303 See Other` with a same-origin `Location`. Bracket requests that document with a GET.
+
+## Handle the form in Go
+
+Register this handler on a Go `http.ServeMux`. It reads the same form data from a browser or a native app. `WebPreview` and `NativePreview` are separate [templ views](/reference/go-and-templ) of the same title.
+
+```go
+mux.HandleFunc("POST /preview", func(w http.ResponseWriter, r *http.Request) {
+    if err := r.ParseForm(); err != nil {
+        http.Error(w, "Invalid form", http.StatusBadRequest)
+        return
+    }
+    title := strings.TrimSpace(r.PostForm.Get("title"))
+    if title == "" {
+        http.Error(w, "Enter a title", http.StatusUnprocessableEntity)
+        return
+    }
+    views := brackethttp.Views{
+        HTML: WebPreview(title),
+        HXML: NativePreview(title),
+    }
+    views.Respond(w, r, true)
+})
+```
+
+`true` requests a fragment. For the native response, `NativePreview` renders the `pick` form above. A `422` keeps the draft and shows **Not saved**. To show a specific message beside the field, render it in the form and return `200` instead.
+
+See the [Book club handler](/source/examples/plain/main.go) and [form template](/source/examples/plain/shelf.templ) for a working native example.
+
+## Return to a list
+
+Use `navigate` for filters and page links. Use `push` for a book. Put the full query in each page link so Back can fetch the same results.
+
+```xml
+<text action="navigate" href="/books?genre=fiction&amp;page=2">Next page</text>
+<text action="push" href="/books/42">Kindred</text>
+```
+
+`RemoteScreen` uses the platform’s navigation stack. Use system Back or add `<text action="back">Books</text>`. A remote list reloads after you return. If the refresh fails, tap **Retry** on the list.
+
+To share drafts without a request, use `action="push" href="#details"` with a sibling screen named `details`. See [Book club](/examples/book-club).
+
+## Submit multiple choices
+
+Add a group like this inside the form. To keep the choices after a preview, return the group in the replacement form with `selected="true"` on the submitted options.
+
+```xml
+<view>
+  <text>Discuss</text>
+  <text action="select-all" target="topics">All</text>
+  <text action="unselect-all" target="topics">None</text>
+  <select-multiple id="topics" name="topic">
+    <option value="Story" selected="true"><text>Story</text></option>
+    <option value="Characters"><text>Characters</text></option>
+  </select-multiple>
+</view>
+```
+
+Selecting both sends `topic=Story&topic=Characters`. Clearing both omits `topic`. In Go, call `r.ParseForm()` and read `r.PostForm["topic"]` to get all the values. Use `select-single` when only one choice is allowed.
+
+## Recover from a failed request
+
+`RemoteScreen` shows recovery actions. In a custom host, add `RuntimeNotice(runtime)` or switch on `runtime.issue`.
+
+- **Retry** repeats the failed GET. A failed forward request keeps the current page and drafts. A failed refresh after Back stays on the returned route.
+- **Not saved** means the server rejected the write with `422`. Correct the draft and submit again. For field errors, return a `200` form fragment with the draft and messages instead.
+- **Dismiss** clears a write notice without resubmitting. If the result is unknown, check the server’s state first.

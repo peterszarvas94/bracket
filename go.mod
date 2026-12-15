@@ -5,7 +5,6 @@ go 1.26.0
 require (
 	github.com/a-h/templ v0.3.1100
 	github.com/starfederation/datastar-go v1.2.2
-	github.com/yuin/goldmark v1.8.7
 )
 
 require (

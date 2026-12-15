@@ -1,21 +1,30 @@
+FROM node:24-bookworm-slim AS web
+WORKDIR /src/docs
+COPY docs/package*.json ./
+COPY docs/vendor/ ./vendor/
+RUN npm ci
+COPY docs/ ./
+COPY COMPATIBILITY.md ../
+COPY assets/bracket.svg ../assets/
+COPY examples/kyoto/kyoto.hxml ../examples/kyoto/
+RUN npm run build
+
 FROM golang:1.26-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
-RUN go mod download
 COPY site/ ./site/
 COPY starter/ ./starter/
-RUN CGO_ENABLED=0 go build -trimpath -o /docs ./site
-
-FROM alpine:3.23
-WORKDIR /app
-COPY --from=build /docs /usr/local/bin/docs
-COPY --from=build /src/site ./site
-COPY --from=build /src/starter/app ./starter/app
-COPY COMPATIBILITY.md Package.swift ./
+COPY Package.swift ./
 COPY assets/bracket.svg ./assets/
 COPY Sources/ ./Sources/
 COPY examples/ ./examples/
 COPY android/ ./android/
+COPY --from=web /src/docs/dist/ ./docs/dist/
+RUN go run ./site/stage && CGO_ENABLED=0 go build -tags embedded -trimpath -o /docs ./site
+
+# Coolify runs its HTTP health check with /bin/sh and wget.
+FROM alpine:3.23
+COPY --from=build /docs /docs
 USER 65534:65534
 EXPOSE 8788
-CMD ["docs"]
+ENTRYPOINT ["/docs"]

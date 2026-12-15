@@ -6,3 +6,12 @@ local.properties
 /demo
 .build/
 .swiftpm/
+/.bin/
+/docs/node_modules/
+/docs/.astro/
+/docs/dist/
+/docs/src/content/docs/reference/index.md
+/docs/src/content/docs/reference/recovery.md
+/docs/src/content/docs/reference/go-and-templ.md
+/site/webdist/
+/site/starterdist/
