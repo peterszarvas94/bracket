@@ -91,6 +91,28 @@ public final class Registry {
     public init() {}
     public func clear(_ id: String) { edits[id] = nil }
 
+    /// Whether a form has edits that differ from its current document values.
+    public func hasChanges(in form: Element, registry: Registry) -> Bool {
+        let values = edits[form["id"]] ?? [:]
+        func fields(_ node: Element) -> [Element] {
+            (!node["name"].isEmpty ? [node] : []) + node.children.flatMap(fields)
+        }
+        for field in fields(form) {
+            let name = field["name"]
+            guard !name.isEmpty else { continue }
+            let original: [String]
+            if field.tag == "select-single" || field.tag == "select-multiple" {
+                original = field.children.filter { $0.tag == "option" && $0["selected"] == "true" }.map { $0["value"] }
+            } else {
+                original = [field["value"]]
+            }
+            let current = registry.properties(field).input?.wrappedValue
+            if let current, original != [current] { return true }
+            if let edited = values[name], edited != original { return true }
+        }
+        return false
+    }
+
     fileprivate func isHidden(_ node: Element) -> Bool {
         hidden[node["id"]] ?? (node["hide"] == "true")
     }

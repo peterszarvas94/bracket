@@ -143,6 +143,22 @@ Use `navigate` for filters and page links. Use `push` for a book. Put the full q
 
 To share drafts without a request, use `action="push" href="#details"` with a sibling screen named `details`. See [Book club](/examples/book-club).
 
+For native forms presented in a sheet, add `discard-title` to the form to
+confirm dismissal after an edited value changes. `discard-label` and
+`cancel-label` customize the two actions:
+
+```xml
+<form id="profile" discard-title="Discard your changes?"
+      discard-label="Discard" cancel-label="Keep editing">
+  ...
+</form>
+```
+
+The native confirmation applies to the sheet's close and Back controls and
+system dismissal gestures. Untouched forms dismiss immediately. A successful
+`dismiss="true"` form submission dismisses directly, without a confirmation.
+Forms without `discard-title` retain the default dismissal behavior.
+
 ## Submit multiple choices
 
 Add a group like this inside the form. To keep the choices after a preview, return the group in the replacement form with `selected="true"` on the submitted options.

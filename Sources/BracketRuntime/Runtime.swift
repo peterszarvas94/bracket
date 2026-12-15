@@ -73,6 +73,7 @@ private struct Visit: Hashable {
     // Keep addresses, not documents or form drafts. A restored tab performs a GET.
     private var stacks: [String: [Visit]] = [:]
     @Published public private(set) var presented: Runtime?
+    @Published public private(set) var discardConfirmation: Element?
     private weak var presenter: Runtime?
     public var isPresented: Bool { presenter != nil }
     private enum Move { case replace, push, refresh, reset, tab([Visit]) }
@@ -180,8 +181,33 @@ private struct Visit: Hashable {
 
     public func back() {
         if canGoBack { pop(to: path.count - 1) }
-        else { presenter?.dismissPresented() }
+        else { presenter?.requestDismissPresented() }
     }
+
+    public func requestDismissPresented() {
+        guard let child = presented else { return }
+        if let form = child.discardForm, child.drafts.hasChanges(in: form, registry: child.registry) {
+            child.discardConfirmation = form
+        } else {
+            dismissPresented()
+        }
+    }
+
+    public var discardForm: Element? {
+        func find(_ node: Element) -> Element? {
+            if node.tag == "form", !node["discard-title"].isEmpty { return node }
+            for child in node.children { if let result = find(child) { return result } }
+            return nil
+        }
+        return screen.flatMap(find)
+    }
+
+    public func confirmDiscard() {
+        discardConfirmation = nil
+        presenter?.dismissPresented()
+    }
+
+    public func cancelDiscard() { discardConfirmation = nil }
 
     public func dismissPresented() {
         guard let child = presented else { return }

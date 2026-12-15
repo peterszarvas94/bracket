@@ -225,11 +225,24 @@ public struct NativeScreen: View {
         // A tab switch removes the old page before its replacement GET completes.
         .bracketTasks(runtime)
         .sheet(isPresented: Binding(get: { runtime.presented != nil }, set: { shown in
-            if !shown { runtime.dismissPresented() }
+            if !shown { runtime.requestDismissPresented() }
         })) {
             if let child = runtime.presented {
                 NativeScreen(runtime: child, labels: labels, rootAction: rootAction)
                     .interactiveDismissDisabled(child.saving)
+                    .confirmationDialog(child.discardConfirmation?["discard-title"] ?? "",
+                                        isPresented: Binding(
+                                            get: { child.discardConfirmation != nil },
+                                            set: { if !$0 { child.cancelDiscard() } }
+                                        ),
+                                        titleVisibility: .visible) {
+                        Button(child.discardConfirmation?["discard-label"] ?? "Discard", role: .destructive) {
+                            child.confirmDiscard()
+                        }
+                        Button(child.discardConfirmation?["cancel-label"] ?? "Cancel", role: .cancel) {
+                            child.cancelDiscard()
+                        }
+                    }
             }
         }
         .onChange(of: screen?.id, initial: true) { _, _ in

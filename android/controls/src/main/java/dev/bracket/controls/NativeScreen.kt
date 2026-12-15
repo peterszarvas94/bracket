@@ -71,6 +71,22 @@ fun NativeScreen(
             NativeScreen(child, labels, rootAction, Modifier.fillMaxSize())
         }
     }
+    runtime.discardConfirmation?.let { form ->
+        AlertDialog(
+            onDismissRequest = runtime::cancelDiscard,
+            title = { Text(form["discard-title"]) },
+            confirmButton = {
+                TextButton(onClick = runtime::confirmDiscard) {
+                    Text(form["discard-label"].ifEmpty { "Discard" })
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = runtime::cancelDiscard) {
+                    Text(form["cancel-label"].ifEmpty { "Cancel" })
+                }
+            }
+        )
+    }
 
     ModalNavigationDrawer(
         modifier = modifier,
