@@ -10,7 +10,7 @@ elements, actions and HTTP behavior, or [run an example](#examples).
 
 Run `make docs` and open **Component matrix** under **Reference** at
 `/reference/components` to compare SwiftUI, Android Compose and the web.
-Filter by built-in platform support and current Bracket coverage.
+Filter Bracket support by device, open HXML examples or compare platform APIs.
 
 | Swift package product | Android module | Adds |
 | --- | --- | --- |
@@ -158,7 +158,8 @@ redirects to Go on **4332**. Restart after changing Go code. Override `PORT`,
 
 Add a Markdown file with a title and optional `sidebar.order` under
 `docs/src/content/docs/`. Edit `COMPATIBILITY.md` for the three generated
-reference pages and `docs/src/components.ts` for the component matrix.
+reference pages. The matrix pairs platform APIs in `docs/src/platforms.ts`
+with Bracket support and examples in `docs/src/coverage.ts`.
 The private Starlight project pins the shared Docs preset in `docs/vendor/`.
 Update its tarball and `docs/package-lock.json` together.
 

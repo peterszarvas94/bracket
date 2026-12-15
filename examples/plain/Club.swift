@@ -53,14 +53,6 @@ private extension Registry {
             }
             .buttonStyle(.borderedProminent).controlSize(.large).buttonBorderShape(.capsule))
         }
-        for name in ["panel", "summary"] {
-            element(books, name) { node, context in
-                AnyView(VStack(alignment: .leading, spacing: 8) { context.children(node) }
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(16)
-                    .background(name == "summary" ? Color.indigo.opacity(0.15) : Color(uiColor: .secondarySystemBackground),
-                                in: RoundedRectangle(cornerRadius: 20)))
-            }
-        }
     }
 }
 

@@ -46,7 +46,7 @@ fun parseDocument(xml: String): Element {
     val parser = Xml.newPullParser()
     parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
     parser.setInput(xml.reader())
-    fun read(): Element {
+    fun read(): Element? {
         require(parser.depth <= 128)
         val tag = if (parser.namespace == HXML) parser.name else qualified(parser.namespace, parser.name)
         val attrs = buildMap {
@@ -54,17 +54,18 @@ fun parseDocument(xml: String): Element {
                 put(qualified(parser.getAttributeNamespace(i), parser.getAttributeName(i)), parser.getAttributeValue(i))
             }
         }
+        val included = attrs["platform"]?.let { it == "android" } ?: true
         val children = mutableListOf<Element>()
         val text = StringBuilder()
         while (true) when (parser.next()) {
-            XmlPullParser.START_TAG -> children.add(read())
+            XmlPullParser.START_TAG -> read()?.let { children.add(it) }
             XmlPullParser.TEXT -> text.append(parser.text)
-            XmlPullParser.END_TAG -> return Element(tag, attrs, children, text.toString())
+            XmlPullParser.END_TAG -> return if (included) Element(tag, attrs, children, text.toString()) else null
             XmlPullParser.END_DOCUMENT -> error("Unclosed $tag")
         }
     }
     require(parser.nextTag() == XmlPullParser.START_TAG)
-    val root = read()
+    val root = read() ?: error("Root element excluded for Android")
     while (parser.next() != XmlPullParser.END_DOCUMENT) require(parser.isWhitespace)
     return root
 }

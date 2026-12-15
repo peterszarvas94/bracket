@@ -16,7 +16,7 @@ templ shelf(solaris bool) {
 		<screen id="shelf">
 			<styles>
 				<style id="title" fontRole="largeTitle" fontWeight="bold"></style>
-				<style id="row" flexDirection="row"></style>
+				<style id="segments" platform="ios" flexDirection="row"></style>
 				<style id="cover" width="135" height="189" resizeMode="contain"></style>
 				<style id="heading" fontRole="title" fontWeight="bold"></style>
 				<style id="onPoster" color="#FFFFFF"></style>
@@ -40,7 +40,7 @@ templ shelf(solaris bool) {
 						<text style="heading">{ meeting.Format("Monday, January 2") }</text>
 						<text>6–7 pm · Main library, room 2</text>
 						<text style="question">Can you make it?</text>
-						<select-single name="attendance" style="row">
+						<select-single name="attendance" style="segments">
 							<option value="yes"><text>Going</text></option>
 							<option value="maybe"><text>Maybe</text></option>
 							<option value="no"><text>Can’t go</text></option>
@@ -62,12 +62,17 @@ templ shelf(solaris bool) {
 				<style id="title" fontRole="title" fontWeight="bold"></style>
 				<style id="label" fontRole="headline" fontWeight="bold"></style>
 				<style id="row" flexDirection="row"></style>
+				<style id="panel" backgroundColor="surfaceVariant" padding="16" cornerRadius="20"></style>
+				<style id="summary" backgroundColor="surface" paddingHorizontal="16" paddingVertical="12" gap="6" cornerRadius="14" borderWidth="1" borderColor="accent"></style>
+				<style id="pick" fontRole="headline" fontWeight="semibold" color="accent"></style>
+				<style id="details" color="secondary"></style>
+				<style id="bring" alignItems="center" gap="4"></style>
 			</styles>
 			<body>
 				<text style="title">Suggest a title</text>
-				<books:panel>
+				<view style="panel">
 					@preview(suggestion{day: meeting.Format(time.DateOnly), format: "Print", topics: []string{"Story"}}, false)
-				</books:panel>
+				</view>
 			</body>
 		</screen>
 	</doc>
@@ -82,7 +87,7 @@ templ featuredBook(title, author, cover, palette string) {
 }
 
 templ preview(pick suggestion, submitted bool) {
-	<form xmlns="https://hyperview.org/hyperview" xmlns:alert="https://hyperview.org/hyperview-alert" xmlns:fields="urn:example:fields" xmlns:books="urn:example:shelf" id="suggestion">
+	<form xmlns="https://hyperview.org/hyperview" xmlns:alert="https://hyperview.org/hyperview-alert" xmlns:fields="urn:example:fields" id="suggestion">
 		<view>
 			<text-field name="title" placeholder="Book title" value={ pick.title }></text-field>
 			if submitted && pick.title == "" {
@@ -112,8 +117,9 @@ templ preview(pick suggestion, submitted bool) {
 						}
 					</select-multiple>
 				</item>
-				<item key="bring" style="row">
+				<item key="bring" style="row bring">
 					<text>Bring a copy</text>
+					<spacer min="8"></spacer>
 					<switch name="bring" value={ map[bool]string{true: "on", false: "off"}[pick.bring] }></switch>
 				</item>
 			</items>
@@ -127,10 +133,11 @@ templ preview(pick suggestion, submitted bool) {
 			<item key="close"><text action="hide" target="guide">Close guide</text></item>
 		</list>
 		if submitted && pick.title != "" {
-			<books:summary>
-				<text style="label">{ "Next pick: " + pick.title }</text>
-				<text>{ pick.summary() }</text>
-			</books:summary>
+			<view style="summary">
+				<text style="pick">{ "Next pick: " + pick.title }</text>
+				<divider></divider>
+				<text style="details">{ pick.summary() }</text>
+			</view>
 		}
 		<text>
 			Preview

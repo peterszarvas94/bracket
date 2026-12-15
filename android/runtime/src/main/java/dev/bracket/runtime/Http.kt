@@ -52,6 +52,7 @@ internal fun Http.connect(url: URL, accept: String, method: String = "GET"): Htt
         readTimeout = 10_000
         requestMethod = method
         headers(url, method).forEach { (name, value) -> setRequestProperty(name, value) }
+        setRequestProperty("Bracket-Platform", "android")
         setRequestProperty("Accept", accept)
     }
 }

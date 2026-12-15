@@ -180,6 +180,7 @@ public struct RenderContext {
     fileprivate var formFields: [String: Binding<String>] = [:]
     fileprivate let follow: (Element, Element?) -> Void
     fileprivate var inSectionTitle = false
+    fileprivate var horizontalRow = false
 
     public func send(_ action: Element) {
         registry.dispatch(action) {
@@ -220,19 +221,23 @@ public struct RenderContext {
         binding(node["urn:bracket:bind", name])?.wrappedValue ?? node[name]
     }
 
-    @ViewBuilder public func children(_ node: Element) -> some View {
+    public func children(_ node: Element) -> some View {
+        children(node, horizontal: false)
+    }
+
+    @ViewBuilder fileprivate func children(_ node: Element, horizontal: Bool) -> some View {
         if node.tag == "list" || node.tag == "section-list" {
             let rows = node.listRows.enumerated().map { ListRow(index: $0.offset, node: $0.element) }
             ForEach(rows) { row in Node(node: row.node, context: self) }
         } else {
-            let next = childContext(node)
+            let next = childContext(node, horizontal: horizontal)
             ForEach(node.children.indices, id: \.self) { i in
                 Node(node: node.children[i], context: next)
             }
         }
     }
 
-    private func childContext(_ node: Element) -> RenderContext {
+    private func childContext(_ node: Element, horizontal: Bool) -> RenderContext {
         var next = self
         if node.tag == "form" {
             next.form = node
@@ -244,6 +249,7 @@ public struct RenderContext {
             }
         }
         next.inSectionTitle = node.tag == "section-title"
+        next.horizontalRow = horizontal
         return next
     }
 }
@@ -298,10 +304,24 @@ private extension Element {
     var plainList: Bool { (tag == "list" || tag == "section-list") && plainContainer }
 }
 
+private func dimension(_ value: String?) -> CGFloat? {
+    guard let value, let number = Double(value), number.isFinite, (0...2048).contains(number) else { return nil }
+    return CGFloat(number)
+}
+
+private extension View {
+    @ViewBuilder func roundedCorners(_ radius: CGFloat) -> some View {
+        if radius > 0 { clipShape(RoundedRectangle(cornerRadius: radius)) }
+        else { self }
+    }
+}
+
 private struct Node: View {
     let node: Element
     let context: RenderContext
     @State private var confirming = false
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.multilineTextAlignment) private var inheritedAlignment
 
     private var style: [String: String] {
         var result: [String: String] = [:]
@@ -313,8 +333,16 @@ private struct Node: View {
         return result
     }
 
-    private func color(_ hex: String?) -> Color? {
-        guard let hex, hex.count == 7, hex.first == "#", let rgb = UInt64(hex.dropFirst(), radix: 16) else { return nil }
+    private func color(_ value: String?) -> Color? {
+        switch value {
+        case "primary": return .primary
+        case "secondary": return .secondary
+        case "accent": return .accentColor
+        case "surface": return Color(uiColor: .systemBackground)
+        case "surfaceVariant": return Color(uiColor: .secondarySystemBackground)
+        default: break
+        }
+        guard let hex = value, hex.count == 7, hex.first == "#", let rgb = UInt64(hex.dropFirst(), radix: 16) else { return nil }
         return Color(red: Double(rgb >> 16) / 255, green: Double(rgb >> 8 & 255) / 255,
                      blue: Double(rgb & 255) / 255)
     }
@@ -322,11 +350,21 @@ private struct Node: View {
     var body: some View {
         let props = context.registry.properties(node)
         let rule = style
+        let padding = dimension(rule["padding"]) ?? 0
+        let radius = dimension(rule["cornerRadius"]) ?? 0
         if props.visible && !context.drafts.isHidden(node) {
             content(props, rule)
                 .disabled(props.disabled)
-                .padding(CGFloat(Double(rule["padding"] ?? "") ?? 0))
+                .padding(.horizontal, dimension(rule["paddingHorizontal"]) ?? padding)
+                .padding(.vertical, dimension(rule["paddingVertical"]) ?? padding)
                 .background(color(rule["backgroundColor"]) ?? .clear)
+                .roundedCorners(radius)
+                .overlay {
+                    if let width = dimension(rule["borderWidth"]), width > 0, let border = color(rule["borderColor"]) {
+                        RoundedRectangle(cornerRadius: radius).strokeBorder(border, lineWidth: width)
+                            .allowsHitTesting(false)
+                    }
+                }
         }
     }
 
@@ -337,10 +375,23 @@ private struct Node: View {
             custom
         } else {
             switch node.tag {
+            case "divider":
+                Rectangle().fill(Color(uiColor: .separator)).frame(height: 1 / displayScale)
+                    .accessibilityHidden(true)
+            case "spacer":
+                let minimum = dimension(node["min"]) ?? 0
+                if context.horizontalRow {
+                    Spacer(minLength: minimum)
+                } else {
+                    Color.clear.frame(height: minimum)
+                }
             case "text-field":
-                TextField(node["placeholder"], text: input, axis: node["multiline"] == "true" ? .vertical : .horizontal)
-                    .textFieldStyle(.roundedBorder)
-                    .keyboardType(keyboard)
+                Group {
+                    if node["secure"] == "true" { SecureField(node["placeholder"], text: input) }
+                    else { TextField(node["placeholder"], text: input, axis: node["multiline"] == "true" ? .vertical : .horizontal) }
+                }
+                .textFieldStyle(.roundedBorder)
+                .keyboardType(keyboard)
             case "switch":
                 Toggle(node["name"], isOn: Binding(get: { input.wrappedValue == "on" },
                     set: { input.wrappedValue = $0 ? "on" : "off" }))
@@ -447,17 +498,47 @@ private struct Node: View {
             case "caption": .caption
             default: nil
             }
+            let weight: Font.Weight? = switch rule["fontWeight"] {
+            case "bold": .bold
+            case "semibold": .semibold
+            case "medium": .medium
+            default: nil
+            }
+            let design: Font.Design? = switch rule["fontFamily"] {
+            case "serif": .serif
+            case "monospace": .monospaced
+            default: nil
+            }
             Text(context.binding(node["bind"])?.wrappedValue ?? props.text)
                 .font(role ?? size.map { .system(size: CGFloat($0)) } ?? .body)
-                .fontWeight(rule["fontWeight"] == "bold" ? .bold : nil)
+                .fontWeight(weight)
                 .foregroundColor(color(rule["color"]))
+                .multilineTextAlignment(textAlignment(rule["textAlign"]))
+                .lineLimit(positiveLineCount(rule["numberOfLines"]))
+                .fontDesign(design)
                 .accessibilityAddTraits(context.inSectionTitle && node.press == nil ? .isHeader : [])
         } else if rule["flexDirection"] == "row" {
-            HStack { context.children(node) }
+            HStack(alignment: verticalAlignment(rule), spacing: dimension(rule["gap"])) {
+                context.children(node, horizontal: true)
+            }
         } else if node.tag == "list" {
             LazyVStack(alignment: .leading) { context.children(node) }
         } else {
-            VStack(alignment: .leading, spacing: 12) { context.children(node) }
+            VStack(alignment: crossAlignment(rule), spacing: dimension(rule["gap"]) ?? 12) { context.children(node) }
         }
+    }
+
+    private func crossAlignment(_ rule: [String: String]) -> HorizontalAlignment {
+        switch rule["alignItems"] { case "center": .center; case "end": .trailing; default: .leading }
+    }
+    private func verticalAlignment(_ rule: [String: String]) -> VerticalAlignment {
+        switch rule["alignItems"] { case "start": .top; case "end": .bottom; default: .center }
+    }
+    private func textAlignment(_ value: String?) -> TextAlignment {
+        switch value { case "start": .leading; case "center": .center; case "end": .trailing; default: inheritedAlignment }
+    }
+    private func positiveLineCount(_ value: String?) -> Int? {
+        guard let value, let count = Int(value), count > 0 else { return nil }
+        return count
     }
 }
