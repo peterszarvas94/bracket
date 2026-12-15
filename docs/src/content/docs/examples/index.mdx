@@ -6,9 +6,11 @@ sidebar:
 
 import NativeDemo from '../../../components/NativeDemo.astro'
 
-Open the [bundled document](/source/examples/offline/reading.hxml) in airplane mode. Tap a cover to show its publication year. Type a note, choose **Finished** and turn on **Share at book club**. Tapping the cover again hides the year and keeps your edits.
+Drag the page slider, favorite a book and tap its cover to reveal the year. The [bundled document](/source/examples/offline/reading.hxml) works in airplane mode.
 
 <NativeDemo demo="reading" />
+
+The app registers the slider and hearts as [native fields](/plugins/custom-plugins#connect-a-native-field). Write a note, choose **Finished** and turn on **Share at book club**. Toggling a cover keeps your edits.
 
 ## Group rows
 
@@ -16,7 +18,6 @@ Put each heading before its rows. Use `items` to group rows without adding anoth
 
 ```xml
 <section-list xmlns="https://hyperview.org/hyperview" sticky-section-titles="false">
-  <section-title><text>This month</text></section-title>
   <item key="winter"><text>The Left Hand of Darkness</text></item>
   <section-title><text>Up next</text></section-title>
   <items>

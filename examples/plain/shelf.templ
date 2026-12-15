@@ -11,31 +11,50 @@ import (
 var topics = []string{"Story", "Characters"}
 
 templ shelf(solaris bool) {
+	{{ meeting := time.Now().AddDate(0, 0, 7) }}
 	<doc xmlns="https://hyperview.org/hyperview" xmlns:books="urn:example:shelf" xmlns:controls="urn:bracket:controls">
 		<screen id="shelf">
 			<styles>
 				<style id="title" fontRole="largeTitle" fontWeight="bold"></style>
 				<style id="row" flexDirection="row"></style>
-				<style id="cover" width="80" height="112" resizeMode="contain"></style>
+				<style id="cover" width="135" height="189" resizeMode="contain"></style>
+				<style id="heading" fontRole="title" fontWeight="bold"></style>
+				<style id="onPoster" color="#FFFFFF"></style>
+				<style id="question" fontSize="20" fontWeight="bold"></style>
 			</styles>
 			<body>
-				<header><text style="title">Book club</text></header>
-				<books:featured>
+				<books:bar>
+					<text style="title">Book club</text>
+					<controls:menu label="Choose a book">
+						<text action="navigate" href="/">Kindred</text>
+						<text action="navigate" href="/?book=solaris">Solaris</text>
+					</controls:menu>
+				</books:bar>
+				if solaris {
+					@featuredBook("Solaris", "Stanisław Lem", examples.SolarisCover, "violet")
+				} else {
+					@featuredBook("Kindred", "Octavia E. Butler", examples.KindredCover, "ember")
+				}
+				<books:meeting month={ meeting.Format("Jan") } day={ meeting.Format("2") } time={ meeting.Format("Monday · 6 pm") } place="Main library">
+					<controls:sheet label="Next meeting">
+						<text style="heading">{ meeting.Format("Monday, January 2") }</text>
+						<text>6–7 pm · Main library, room 2</text>
+						<text style="question">Can you make it?</text>
+						<select-single name="attendance" style="row">
+							<option value="yes"><text>Going</text></option>
+							<option value="maybe"><text>Maybe</text></option>
+							<option value="no"><text>Can’t go</text></option>
+						</select-single>
+					</controls:sheet>
+				</books:meeting>
+				<books:prompt label="Conversation starter">
 					if solaris {
-						@featuredBook("Solaris", "Stanisław Lem", examples.SolarisCover)
+						<text style="question">What does the ocean learn about us?</text>
 					} else {
-						@featuredBook("Kindred", "Octavia E. Butler", examples.KindredCover)
+						<text style="question">How does Dana’s idea of home change?</text>
 					}
-				</books:featured>
-				<controls:menu label="Choose a book">
-					<text action="navigate" href="/">Kindred</text>
-					<text action="navigate" href="/?book=solaris">Solaris</text>
-				</controls:menu>
-				<controls:sheet label="Next meeting">
-					<text>Thursday at 6 pm</text>
-					<text>Main library, room 2</text>
-				</controls:sheet>
-				<text action="push" href="#suggest">Suggest a title</text>
+				</books:prompt>
+				<books:invite action="push" href="#suggest">Suggest a title</books:invite>
 			</body>
 		</screen>
 		<screen id="suggest">
@@ -46,24 +65,24 @@ templ shelf(solaris bool) {
 			</styles>
 			<body>
 				<text style="title">Suggest a title</text>
-				@preview(suggestion{day: time.Now().AddDate(0, 0, 7).Format(time.DateOnly), format: "Print", topics: []string{"Story"}}, false)
+				<books:panel>
+					@preview(suggestion{day: meeting.Format(time.DateOnly), format: "Print", topics: []string{"Story"}}, false)
+				</books:panel>
 			</body>
 		</screen>
 	</doc>
 }
 
-templ featuredBook(title, author, cover string) {
-	<view style="row">
+templ featuredBook(title, author, cover, palette string) {
+	<books:featured label="This month" palette={ palette }>
 		<image style="cover" source={ cover }></image>
-		<view>
-			<text>{ title }</text>
-			<text>{ author }</text>
-		</view>
-	</view>
+		<text style="heading onPoster">{ title }</text>
+		<text style="onPoster">{ author }</text>
+	</books:featured>
 }
 
 templ preview(pick suggestion, submitted bool) {
-	<form xmlns="https://hyperview.org/hyperview" xmlns:alert="https://hyperview.org/hyperview-alert" xmlns:fields="urn:example:fields" id="suggestion">
+	<form xmlns="https://hyperview.org/hyperview" xmlns:alert="https://hyperview.org/hyperview-alert" xmlns:fields="urn:example:fields" xmlns:books="urn:example:shelf" id="suggestion">
 		<view>
 			<text-field name="title" placeholder="Book title" value={ pick.title }></text-field>
 			if submitted && pick.title == "" {
@@ -108,10 +127,10 @@ templ preview(pick suggestion, submitted bool) {
 			<item key="close"><text action="hide" target="guide">Close guide</text></item>
 		</list>
 		if submitted && pick.title != "" {
-			<view>
+			<books:summary>
 				<text style="label">{ "Next pick: " + pick.title }</text>
 				<text>{ pick.summary() }</text>
-			</view>
+			</books:summary>
 		}
 		<text>
 			Preview
