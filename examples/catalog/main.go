@@ -14,7 +14,7 @@ import (
 
 func main() {
 	mux := http.NewServeMux()
-	for _, name := range []string{"", "layouts", "inputs", "pickers", "presentations", "scrolling",
+	for _, name := range []string{"", "layouts", "inputs", "pickers", "presentations", "scrolling", "sign-in",
 		"data-views", "navigation", "feedback", "media", "selection", "interactions"} {
 		path := "/" + name
 		if name == "" {
@@ -43,5 +43,9 @@ func main() {
 		fmt.Fprintf(w, `<text xmlns="https://hyperview.org/hyperview" id="summary">%s pages per night · $%s · %s books</text>`,
 			html.EscapeString(r.PostForm.Get("pages")), html.EscapeString(budget), html.EscapeString(r.PostForm.Get("queue")))
 	})
-	log.Fatal(http.ListenAndServe(":8792", mux))
+	port := os.Getenv("CATALOG_PORT")
+	if port == "" {
+		port = "8793"
+	}
+	log.Fatal(http.ListenAndServe(":"+port, mux))
 }

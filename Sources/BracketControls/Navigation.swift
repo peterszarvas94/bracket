@@ -50,44 +50,75 @@ private struct NavigationItems: View {
     @State private var selected = 0
     @State private var open = false
 
+    private func select(_ index: Int, from items: [Element]) {
+        guard items.indices.contains(index) else { return }
+        let item = items[index]
+        guard !context.registry.properties(item).disabled else { return }
+        selected = index
+        open = false
+        if let action = item.press { context.send(action) }
+    }
+
     var body: some View {
         let items = node.children.filter { $0.tag == "item" && context.visible($0) }
         let current = items.indices.contains(selected) ? selected : 0
-        let choices = ForEach(items.indices, id: \.self) { i in
-            let item = items[i]
-            Button(item["label"]) {
-                selected = i
-                open = false
-                if let action = item.press { context.send(action) }
-            }
-            .disabled(context.registry.properties(item).disabled)
-            .fontWeight(kind != .breadcrumbs && i == current ? .bold : .regular)
-            .accessibilityAddTraits(kind != .breadcrumbs && i == current ? .isSelected : [])
-        }
         switch kind {
         case .drawer:
             Button(node["label"]) { open = true }
-                .fullScreenCover(isPresented: $open) {
-                    HStack(spacing: 0) {
-                        ScrollView {
-                            VStack(alignment: .leading, spacing: 24) {
-                                Button("Close") { open = false }
-                                choices
-                            }.padding()
-                        }.frame(maxWidth: 300).background(.regularMaterial)
-                        Color.black.opacity(0.25).onTapGesture { open = false }
-                    }.presentationBackground(.clear)
+                .sheet(isPresented: $open) {
+                    NavigationStack {
+                        List(items.indices, id: \.self) { i in
+                            let item = items[i]
+                            Button(item["label"]) { select(i, from: items) }
+                                .disabled(context.registry.properties(item).disabled)
+                        }
+                        .navigationTitle(node["label"])
+                        .toolbar { ToolbarItem(placement: .cancellationAction) {
+                            Button { open = false } label: {
+                                Image(systemName: "xmark")
+                            }
+                            .accessibilityLabel(node["label"])
+                        } }
+                    }
                 }
         case .tabs:
             VStack(alignment: .leading, spacing: 12) {
-                ScrollView(.horizontal) { HStack(spacing: 20) { choices } }
+                Picker(node["label"], selection: Binding(
+                    get: { current },
+                    set: { select($0, from: items) }
+                )) {
+                    ForEach(items.indices, id: \.self) { i in
+                        Text(items[i]["label"]).tag(i)
+                            .disabled(context.registry.properties(items[i]).disabled)
+                    }
+                }
+                .pickerStyle(.segmented)
                 if !items.isEmpty { context.children(items[current]) }
             }
         case .breadcrumbs:
-            ScrollView(.horizontal) { HStack(spacing: 14) { choices } }
+            ScrollView(.horizontal) {
+                HStack(spacing: 14) {
+                    ForEach(items.indices, id: \.self) { i in
+                        Button(items[i]["label"]) { select(i, from: items) }
+                            .disabled(context.registry.properties(items[i]).disabled)
+                    }
+                }
+            }
         case .bottom:
-            HStack(spacing: 20) { choices }
-                .padding().frame(maxWidth: .infinity).background(.bar)
+            TabView(selection: Binding(
+                get: { current },
+                set: { select($0, from: items) }
+            )) {
+                ForEach(items.indices, id: \.self) { i in
+                    VStack {
+                        context.children(items[i])
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .disabled(context.registry.properties(items[i]).disabled)
+                        .tabItem { Text(items[i]["label"]) }
+                        .tag(i)
+                }
+            }
         }
     }
 }

@@ -1,0 +1,187 @@
+package dev.bracket.controls
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.CallMade
+import androidx.compose.material.icons.automirrored.outlined.CallReceived
+import androidx.compose.material.icons.automirrored.outlined.List
+import androidx.compose.material.icons.automirrored.outlined.ExitToApp
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import dev.bracket.renderer.Element
+import dev.bracket.renderer.qualified
+import dev.bracket.runtime.RemoteScreen
+import dev.bracket.runtime.Runtime
+import dev.bracket.runtime.RuntimeLabels
+import kotlinx.coroutines.launch
+
+private fun Element.child(tag: String) = children.firstOrNull { it.tag == tag }
+
+/**
+ * Renders the direct screen header as native app chrome and its body as
+ * independently scrolling content.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NativeScreen(
+    runtime: Runtime,
+    labels: RuntimeLabels = RuntimeLabels(),
+    rootAction: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    val screen = runtime.screen
+    val header = screen?.child("header")
+    val tabs = header?.child(qualified(CONTROLS, "bottom-bar"))?.children.orEmpty()
+        .filter { it.tag == "item" }
+    val drawer = header?.child(qualified(CONTROLS, "drawer"))
+    val menu = header?.child(qualified(CONTROLS, "menu"))
+    val selectedFromDocument = header?.child(qualified(CONTROLS, "bottom-bar"))?.get("selected").orEmpty()
+    val current = selectedFromDocument
+    var menuOpen by remember { mutableStateOf(false) }
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+
+    fun dispatch(item: Element, isTab: Boolean = false) {
+        if (runtime.loading || runtime.saving || runtime.registry.properties(item).disabled) return
+        if (isTab && item["name"] == current) return
+        if (item["action"] == "root") rootAction() else runtime.follow(item)
+    }
+
+    ModalNavigationDrawer(
+        modifier = modifier,
+        drawerState = drawerState,
+        gesturesEnabled = drawer != null && !runtime.loading && !runtime.saving,
+        drawerContent = {
+            if (drawer != null) {
+                ModalDrawerSheet(drawerState = drawerState) {
+                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp)) {
+                        Text(header?.get("title").orEmpty(), style = MaterialTheme.typography.titleLarge)
+                        header?.get("subtitle")?.takeIf { it.isNotBlank() }?.let {
+                            Text(it, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            IconButton(onClick = { scope.launch { drawerState.close() } }) {
+                                Icon(Icons.Outlined.Close, contentDescription = drawer["close-label"])
+                            }
+                        }
+                        tabs.forEach { item ->
+                            NavigationDrawerItem(
+                                label = { Text(item["label"]) },
+                                icon = { Icon(item.icon(), contentDescription = null) },
+                                selected = item["name"] == current,
+                                onClick = {
+                                    if (!runtime.loading && !runtime.saving &&
+                                        !runtime.registry.properties(item).disabled) {
+                                        scope.launch {
+                                            drawerState.close()
+                                             dispatch(item, isTab = true)
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                        drawer.children.filter { it.tag == "item" }.forEach { item ->
+                            NavigationDrawerItem(
+                                label = { Text(item["label"]) },
+                                icon = { Icon(item.icon(), contentDescription = null) },
+                                selected = item["name"].isNotEmpty() && item["name"] == current,
+                                onClick = {
+                                    if (!runtime.loading && !runtime.saving &&
+                                        !runtime.registry.properties(item).disabled) {
+                                        scope.launch {
+                                            drawerState.close()
+                                            dispatch(item)
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    ) {
+        Scaffold(
+            topBar = {
+                if (header != null) {
+                    TopAppBar(
+                        title = {
+                            Box {
+                                if (menu != null) {
+                                    TextButton(onClick = { menuOpen = true }, enabled = !runtime.loading && !runtime.saving) {
+                                        Text(header["title"])
+                                    }
+                                } else {
+                                    Text(header["title"])
+                                }
+                                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                    menu?.children?.forEach { item ->
+                                        DropdownMenuItem(
+                                            text = { Text(item.text.ifEmpty { item["label"] }) },
+                                            enabled = !runtime.loading && !runtime.saving &&
+                                                !runtime.registry.properties(item).disabled,
+                                            onClick = {
+                                                menuOpen = false
+                                                dispatch(item)
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        actions = {
+                            if (drawer != null) {
+                                IconButton(onClick = { scope.launch { drawerState.open() } },
+                                    enabled = !runtime.loading && !runtime.saving) {
+                                    Icon(Icons.Outlined.Menu, contentDescription = drawer["label"])
+                                }
+                            }
+                        }
+                    )
+                }
+            },
+            bottomBar = {
+                if (tabs.isNotEmpty()) {
+                    NavigationBar {
+                        tabs.forEach { item ->
+                            NavigationBarItem(
+                                selected = item["name"] == current,
+                                enabled = !runtime.loading && !runtime.saving &&
+                                    !runtime.registry.properties(item).disabled,
+                                onClick = { dispatch(item, isTab = true) },
+                                icon = { Icon(item.icon(), contentDescription = null) },
+                                label = { Text(item["label"]) }
+                            )
+                        }
+                    }
+                }
+            }
+        ) { insets ->
+            RemoteScreen(
+                runtime,
+                modifier = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding(),
+                labels = labels,
+                excludingTopLevel = setOf("header")
+            )
+        }
+    }
+}
+
+private fun Element.icon(): ImageVector = when (this["icon"]) {
+    "wallet" -> Icons.Outlined.AccountBalanceWallet
+    "book" -> Icons.Outlined.Book
+    "heart" -> Icons.Outlined.Favorite
+    "person" -> Icons.Outlined.Person
+    "arrow-down-left" -> Icons.AutoMirrored.Outlined.CallReceived
+    "arrow-up-right" -> Icons.AutoMirrored.Outlined.CallMade
+    "people" -> Icons.Outlined.People
+    "list" -> Icons.AutoMirrored.Outlined.List
+    "logout" -> Icons.AutoMirrored.Outlined.ExitToApp
+    else -> Icons.Outlined.Circle
+}

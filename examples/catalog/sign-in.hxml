@@ -1,0 +1,9 @@
+<doc xmlns="https://hyperview.org/hyperview">
+  <screen id="sign-in">
+    <body>
+      <text-field name="email" placeholder="Email" keyboard-type="email-address"/>
+      <text-field name="password" placeholder="Password" secure="true"/>
+      <button>Sign in</button>
+    </body>
+  </screen>
+</doc>

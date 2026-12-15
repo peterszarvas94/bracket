@@ -489,13 +489,20 @@ private fun dimension(value: String?): Dp? = value?.toFloatOrNull()?.takeIf { it
     drafts: Drafts = remember { Drafts() },
     enabled: Boolean = true,
     scrollable: Boolean = false,
+    excludingTopLevel: Set<String> = emptySet(),
     follow: (Element, Element?) -> Unit = { _, _ -> },
 ) {
     val screen = if (root.tag == "doc") root.children.firstOrNull { it.tag == "screen" } ?: return else root
     val styles = screen.children.find { it.tag == "styles" }?.children.orEmpty().associateBy { it["id"] }
     val context = RenderContext(registry, drafts, null, screen, styles, follow, enabled)
     val body = screen.children.firstOrNull { it.tag == "body" }
-    if (!scrollable) context.Render(screen)
+    if (excludingTopLevel.isNotEmpty()) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            screen.children.forEachIndexed { index, child ->
+                if (child.tag !in excludingTopLevel) key(index) { context.Render(child) }
+            }
+        }
+    } else if (!scrollable) context.Render(screen)
     else if (screen.plainContainer && body != null && body.plainContainer && body.children.any { it.plainList }) {
         if (context.visible(screen) && context.visible(body)) {
             val children = body.children.withIndex().filter { (_, child) -> !child.plainList || context.visible(child) }

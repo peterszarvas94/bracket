@@ -334,7 +334,12 @@ class RuntimeLabels(
     }) { Text(labels.message(issue)) }
 }
 
-@Composable fun RemoteScreen(runtime: Runtime, modifier: Modifier = Modifier, labels: RuntimeLabels = RuntimeLabels()) {
+@Composable fun RemoteScreen(
+    runtime: Runtime,
+    modifier: Modifier = Modifier,
+    labels: RuntimeLabels = RuntimeLabels(),
+    excludingTopLevel: Set<String> = emptySet(),
+) {
     val nav = rememberNavController()
     DisposableEffect(nav, runtime) { onDispose(runtime.attach(nav)) }
     NavHost(navController = nav, startDestination = runtime.startRoute, modifier = modifier) {
@@ -344,14 +349,20 @@ class RuntimeLabels(
                 if (runtime.loading || runtime.saving) LinearProgressIndicator()
                 RuntimeNotice(runtime, labels)
                 runtime.screenFor(args.getString("screen"))?.let {
-                    RuntimeContent(it, runtime, scrollable = true)
+                    RuntimeContent(it, runtime, scrollable = true, excludingTopLevel = excludingTopLevel)
                 }
             }
         }
     }
 }
 
-@Composable fun RuntimeContent(root: Element, runtime: Runtime, scrollable: Boolean = false) {
+@Composable fun RuntimeContent(
+    root: Element,
+    runtime: Runtime,
+    scrollable: Boolean = false,
+    excludingTopLevel: Set<String> = emptySet(),
+) {
     HXMLView(root, enabled = !runtime.loading && !runtime.saving, scrollable = scrollable,
+        excludingTopLevel = excludingTopLevel,
         registry = runtime.registry, drafts = runtime.drafts, follow = runtime::follow)
 }

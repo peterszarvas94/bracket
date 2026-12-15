@@ -389,9 +389,21 @@ public struct RuntimeNotice: View {
 public struct RemoteScreen: View {
     @ObservedObject private var runtime: Runtime
     private let labels: RuntimeLabels
-    public init(_ runtime: Runtime, labels: RuntimeLabels = RuntimeLabels()) {
+    private let excludedTopLevel: Set<String>
+    private let nativeHeader: Bool
+    private let titleMenu: ((Element) -> AnyView?)?
+    private let toolbarAction: ((Element) -> AnyView?)?
+    public init(_ runtime: Runtime, labels: RuntimeLabels = RuntimeLabels(),
+                excludingTopLevel tags: Set<String> = [],
+                nativeHeader: Bool = false,
+                titleMenu: ((Element) -> AnyView?)? = nil,
+                toolbarAction: ((Element) -> AnyView?)? = nil) {
         self.runtime = runtime
         self.labels = labels
+        excludedTopLevel = tags
+        self.nativeHeader = nativeHeader
+        self.titleMenu = titleMenu
+        self.toolbarAction = toolbarAction
     }
     public var body: some View {
         NavigationStack(path: runtime.navigationPath) {
@@ -402,15 +414,47 @@ public struct RemoteScreen: View {
     }
 
     private func page(_ visit: Visit) -> some View {
-        VStack {
+        let screen = runtime.screen(for: visit)
+        return VStack {
             if runtime.loading || runtime.saving { ProgressView() }
             RuntimeNotice(runtime, labels: labels)
-            if let screen = runtime.screen(for: visit) {
+            if let screen {
                 HXMLView(screen, registry: runtime.registry, drafts: runtime.drafts,
-                         scrollable: true, follow: runtime.follow)
+                         scrollable: true, excludingTopLevel: excludedTopLevel, follow: runtime.follow)
                     .disabled(runtime.saving || runtime.loading)
                     .id(visit.id)
             }
+        }
+        .modifier(NativeHeaderTitle(
+            header: nativeHeader ? screen?.child("header") : nil,
+            menu: screen.flatMap { titleMenu?($0) }
+        ))
+        .toolbar {
+            if let screen {
+                if let toolbarAction, let action = toolbarAction(screen) {
+                    ToolbarItem(placement: .topBarTrailing) { action }
+                }
+            }
+        }
+    }
+}
+
+private struct NativeHeaderTitle: ViewModifier {
+    let header: Element?
+    let menu: AnyView?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let header {
+            let titled = content.navigationTitle(header["title"])
+                .navigationBarTitleDisplayMode(.inline)
+            if let menu {
+                titled.toolbarTitleMenu { menu }
+            } else {
+                titled
+            }
+        } else {
+            content
         }
     }
 }
