@@ -10,7 +10,7 @@ let package = Package(
     targets: [
         .target(name: "Bracket"),
         .target(name: "BracketRuntime", dependencies: ["Bracket"]),
-        .target(name: "BracketControls", dependencies: ["Bracket"]),
+        .target(name: "BracketControls", dependencies: ["Bracket", "BracketRuntime"]),
         .target(name: "BracketDatastar", dependencies: ["BracketRuntime", "Bracket"])
     ]
 )

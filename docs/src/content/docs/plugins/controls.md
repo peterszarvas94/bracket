@@ -19,7 +19,7 @@ Use [the catalog](/examples/catalog) to try these controls on a simulator or emu
 
 ## SwiftUI
 
-Link `Bracket` and `BracketControls`. Create the registry once in the host.
+Link `BracketControls`, which depends on `BracketRuntime` and `Bracket`. Create the registry once in the host and use `NativeScreen` for screen-level navigation.
 
 ```swift
 import Bracket
@@ -27,18 +27,24 @@ import BracketControls
 
 let registry = Registry()
 registry.installControls()
+NativeScreen(runtime: runtime) { showRoot() }
 ```
+
+`NativeScreen` renders a direct screen `header` as native navigation chrome and its sibling `body` as scrolling content. The optional closure handles `action="root"` items.
 
 ## Compose
 
-Add `implementation("dev.bracket:controls:0.1.0-local")` using the [local Maven setup](/docs/compose). For source builds include `:renderer` and `:controls`.
+Add `implementation("dev.bracket:controls:0.1.0-local")` using the [local Maven setup](/docs/compose). Controls expose `NativeScreen` and depend on the matching runtime artifact. For source builds include `:renderer`, `:runtime` and `:controls`.
 
 ```kotlin
 import dev.bracket.renderer.Registry
 import dev.bracket.controls.installControls
 
 val registry = Registry().apply { installControls() }
+NativeScreen(runtime, rootAction = ::showRoot)
 ```
+
+`NativeScreen` renders a direct screen `header` as native navigation chrome and its sibling `body` as scrolling content. The optional callback handles `action="root"` items.
 
 Pass the registry to `HXMLView` or `Runtime` before rendering. Register each group once.
 

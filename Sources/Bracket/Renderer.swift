@@ -234,6 +234,13 @@ public struct RenderContext {
         children(node, horizontal: false)
     }
 
+    public func children(_ node: Element, excludingTopLevel tags: Set<String>) -> some View {
+        let next = childContext(node, horizontal: false)
+        return ForEach(node.children.indices.filter { !tags.contains(node.children[$0].tag) }, id: \.self) { i in
+            Node(node: node.children[i], context: next)
+        }
+    }
+
     @ViewBuilder fileprivate func children(_ node: Element, horizontal: Bool) -> some View {
         if node.tag == "list" || node.tag == "section-list" {
             let rows = node.listRows.enumerated().map { ListRow(index: $0.offset, node: $0.element) }
@@ -270,22 +277,32 @@ public struct HXMLView: View {
     @State private var localDrafts = Drafts()
     private let drafts: Drafts?
     private let scrollable: Bool
+    private let excludedTopLevel: Set<String>
 
     public init(_ root: Element, registry: Registry = Registry(), drafts: Drafts? = nil,
                 scrollable: Bool = false,
+                excludingTopLevel tags: Set<String> = [],
                 follow: @escaping (Element, Element?) -> Void = { _, _ in }) {
         node = root.tag == "doc" ? root.child("screen") ?? root : root
         self.registry = registry
         self.follow = follow
         self.drafts = drafts
         self.scrollable = scrollable
+        excludedTopLevel = tags
     }
 
     public var body: some View {
         let context = RenderContext(registry: registry, drafts: drafts ?? localDrafts, form: nil, root: node,
             styles: node.child("styles")?.children ?? [], follow: follow)
-        if !scrollable {
+        if !excludedTopLevel.isEmpty {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    context.children(node, excludingTopLevel: excludedTopLevel)
+                }
+            }
+        } else if !scrollable || node.containsBottomBar {
             Node(node: node, context: context)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let body = node.child("body"), node.plainContainer, body.plainContainer,
                   body.children.contains(where: \.plainList) {
             if context.visible(node) && context.visible(body) {
@@ -303,6 +320,12 @@ public struct HXMLView: View {
         } else {
             ScrollView { Node(node: node, context: context) }
         }
+    }
+}
+
+private extension Element {
+    var containsBottomBar: Bool {
+        tag == "bottom-bar" || children.contains(where: \.containsBottomBar)
     }
 }
 

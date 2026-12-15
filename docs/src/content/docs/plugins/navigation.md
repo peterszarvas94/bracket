@@ -4,21 +4,29 @@ sidebar:
   order: 17
 ---
 
-Install [Controls](/plugins/controls) for local navigation. To open another screen, give an `item` a [navigation action](/docs/navigation-and-forms).
+Use `NativeScreen` from [Controls](/plugins/controls) for screen-level navigation. Put a `header` directly under `screen`, beside `body`; the host renders the header as native chrome and the body as scrolling content.
 
 ```xml
-<ui:tabs>
-  <item label="Featured"><text>Staff picks</text></item>
-  <item label="New"><text>Fresh arrivals</text></item>
-</ui:tabs>
-<ui:drawer label="Browse">
-  <item label="All books" action="push" href="/books"/>
-</ui:drawer>
+<header title="Lantern Books">
+  <ui:menu label="Lantern Books">
+    <text action="navigate" href="/saved">Saved books</text>
+  </ui:menu>
+  <ui:bottom-bar selected="discover">
+    <item name="discover" label="Discover" icon="book" action="navigate" href="/"/>
+    <item name="saved" label="Saved" icon="heart" action="navigate" href="/saved"/>
+  </ui:bottom-bar>
+  <ui:drawer label="Browse" close-label="Close">
+    <item name="all-books" label="All books" icon="list" action="root"/>
+  </ui:drawer>
+</header>
+<body><text>Screen content</text></body>
 ```
 
-`ui:tabs` and Android’s `ui:rail` show the selected item’s children. Each selection also dispatches the item's optional action. `ui:drawer`, `ui:breadcrumbs` and `ui:bottom-bar` use the same labeled items for actions.
+`ui:bottom-bar` uses a native tab bar and dispatches each item’s navigation action. `icon` names map to platform symbols when available. The drawer lists tabs and its own items; `rootAction` handles items with `action="root"`. `ui:menu` becomes a native title menu. Inline `ui:tabs` uses a segmented picker on iOS and Material tabs on Android; `ui:rail` is Android-only.
 
-`ui:bar` shows a `title` and child controls. `ui:fab` places an action button over the trailing edge of its content. These controls sit in document order; the host owns fixed screen chrome.
+Bracket controls should use platform-native components that fit their semantics. Prefer native navigation, menus, sheets, lists and controls over custom replicas; keep styling minimal and avoid imitating platform materials.
+
+`ui:fab` places an action button over the trailing edge of its content.
 
 ## Links and sharing
 
