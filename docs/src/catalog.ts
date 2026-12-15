@@ -8,11 +8,11 @@ export type PlatformFamily = {
 
 export const examples = {
   reading: ['Reading list', '/examples'],
-  kyoto: ['Kyoto', '/examples/kyoto'],
+  catalog: ['Catalog', '/examples/catalog'],
   'book-club': ['Book club', '/examples/book-club'],
 } as const
 
-export const statuses = ['Core', 'Runtime', 'Controls', 'Example', 'Host', 'Internal', 'None'] as const
+export const statuses = ['Core', 'Runtime', 'Controls', 'Device', 'None'] as const
 type Support = typeof statuses[number]
 export type Coverage = {
   ios: Support

@@ -4,7 +4,18 @@ sidebar:
   order: 2
 ---
 
-This built-in renderer plugin adds menus and sheets. It works offline and needs no HTTP runtime.
+Use [the catalog](/examples/catalog) to try these controls on a simulator or emulator. The plugin works with bundled and remote HXML.
+
+| `installControls()` | Examples |
+| --- | --- |
+| [Layouts](/plugins/layouts) | Grids, overlays, wrapping rows and split panels |
+| [Inputs](/plugins/inputs) | Sliders, steppers, chips and search |
+| [Pickers](/plugins/pickers) | Dates, times, ranges and colors |
+| [Presentations](/plugins/presentations) | Menus, sheets, dialogs and inspectors |
+| [Scrolling](/plugins/scrolling) | Accordions, pagers and pull to refresh |
+| [Data views](/plugins/data-views) | Tables, trees, pagination and reorderable rows |
+| [Navigation](/plugins/navigation) | Tabs, bars, rails and drawers |
+| [Feedback](/plugins/feedback) | Rich text, badges, gauges and charts |
 
 ## SwiftUI
 
@@ -29,7 +40,13 @@ import dev.bracket.controls.installControls
 val registry = Registry().apply { installControls() }
 ```
 
-Pass the registry to `HXMLView` or `Runtime` before rendering.
+Pass the registry to `HXMLView` or `Runtime` before rendering. Register each group once.
+
+## Device controls
+
+For trusted documents, call `registry.installDeviceControls()` to enable [media](/plugins/media), [file and photo selection](/plugins/selection), [gestures and device actions](/plugins/interactions), [external links and sharing](/plugins/navigation). In Kotlin, import `dev.bracket.controls.installDeviceControls`.
+
+This group is independent of `installControls()`. Remote images need an explicit [host allowlist](/plugins/media#remote-image). File and photo fields can submit metadata, not file contents.
 
 ## Elements
 

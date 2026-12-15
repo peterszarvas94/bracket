@@ -37,6 +37,8 @@ val registry = Registry().apply {
 
 Pass the registry to `HXMLView` or `Runtime`. The children inherit the current form, styles and action dispatcher. The [Kyoto example](/examples/kyoto) registers `trip:guide` this way: its tabs, sidebar, sheets and controls are app-owned native code, while built-in HXML elements remain the renderer’s. See Book club’s [Swift](/source/examples/plain/Club.swift) and [Kotlin](/source/android/plain/src/main/java/demo/club/Club.kt) hosts for a simpler custom element.
 
+Use `registry.container` instead of `registry.element` for a layout whose children should participate in the enclosing form. It takes the same arguments. Bindings and submission traverse those children even when the layout is collapsed.
+
 ## Connect a native field
 
 Use `Registry.field` when a control contributes a value to a form. The control receives a normal SwiftUI binding or a Compose value and callback. It can keep focus, selection and other private state locally.

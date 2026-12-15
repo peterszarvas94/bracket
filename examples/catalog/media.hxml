@@ -1,0 +1,26 @@
+<doc xmlns="https://hyperview.org/hyperview" xmlns:ui="urn:bracket:controls">
+<screen id="media">
+  <styles>
+    <style id="body" gap="18"/>
+    <style id="title" fontRole="largeTitle" fontWeight="bold"/>
+    <style id="section" fontSize="18" fontWeight="semibold" color="primary"/>
+    <style id="muted" fontSize="14" color="secondary"/>
+    <style id="card" backgroundColor="surfaceVariant" cornerRadius="12" padding="12" gap="12"/>
+  </styles>
+  <body style="body">
+    <text style="title">Media</text>
+    <view style="card">
+      <text style="section">Kyoto at sunset</text>
+      <ui:video source="sample.mp4"/>
+    </view>
+    <view style="card">
+      <text style="section">Closing chime</text>
+      <ui:audio source="sample.wav"/>
+    </view>
+    <view style="card" platform="ios">
+      <text style="section">New York Public Library</text>
+      <ui:map latitude="40.7532" longitude="-73.9822"/>
+    </view>
+  </body>
+</screen>
+</doc>

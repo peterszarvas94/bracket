@@ -1,0 +1,45 @@
+<doc xmlns="https://hyperview.org/hyperview" xmlns:ui="urn:bracket:controls">
+  <screen id="feedback">
+    <styles>
+      <style id="body" gap="18"/>
+      <style id="title" fontRole="largeTitle" fontWeight="bold" color="primary"/>
+      <style id="section" fontRole="headline" color="accent"/>
+      <style id="muted" color="secondary"/>
+      <style id="card" padding="14" backgroundColor="surfaceVariant" cornerRadius="14"/>
+      <style id="row" flexDirection="row" alignItems="center" gap="10"/>
+      <style id="spaced" gap="8"/>
+    </styles>
+    <body style="body">
+      <text style="title">Feedback</text>
+      <text style="muted">The Paper Lantern · bookstore updates</text>
+      <view style="card spaced">
+        <text style="section">Your order</text>
+        <ui:rich-text><text>We’re preparing </text><text weight="bold">Small Things Like These</text><text> for pickup.</text></ui:rich-text>
+        <ui:progress value="0.72" label="Order progress"/>
+        <view style="row">
+          <ui:icon name="book.closed" glyph="▣" label="Book"/>
+          <ui:badge>In progress</ui:badge>
+        </view>
+      </view>
+      <view style="card spaced">
+        <text style="section">Community shelf</text>
+        <ui:gauge value="68" label="Monthly reading goal"/>
+        <text style="muted">68 of 100 books read this month</text>
+        <ui:chart label="Readers’ picks">
+          <item label="Fiction" value="82"/>
+          <item label="Poetry" value="56"/>
+          <item label="History" value="34"/>
+        </ui:chart>
+      </view>
+      <view style="card row">
+        <ui:spinner label="Loading recommendations"/>
+        <text>Finding your next favorite…</text>
+      </view>
+      <ui:notice icon="sparkles">A new author event is coming this Friday.</ui:notice>
+      <view style="card">
+        <ui:empty title="No saved books" icon="books.vertical"
+                  message="Save a title from the shelf and it’ll appear here." glyph="▤"/>
+      </view>
+    </body>
+  </screen>
+</doc>

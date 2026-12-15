@@ -1,0 +1,73 @@
+<doc xmlns="https://hyperview.org/hyperview" xmlns:ui="urn:bracket:controls">
+<screen id="data-views">
+  <styles>
+    <style id="body" gap="18"/>
+    <style id="title" fontRole="largeTitle" fontWeight="bold" color="primary"/>
+    <style id="section" fontRole="headline" fontWeight="semibold" color="primary"/>
+    <style id="muted" color="secondary"/>
+    <style id="card" padding="14" cornerRadius="12" backgroundColor="surfaceVariant"/>
+    <style id="book" padding="10" cornerRadius="8" backgroundColor="surface"/>
+    <style id="line" flexDirection="row" gap="10" alignItems="center"/>
+  </styles>
+  <body style="body">
+    <text style="title">Data views</text>
+    <text style="muted">Browse the shelves at Paper &amp; Pine.</text>
+    <view style="card">
+      <text style="section">Inventory</text>
+      <ui:table>
+        <headers><header>Title</header><header>Author</header><header>Price</header></headers>
+        <items>
+          <item key="garden"><text>The Paper Garden</text><text>M. Ellis</text><text>$18</text></item>
+          <item key="northbound"><text>Northbound</text><text>R. Chen</text><text>$22</text></item>
+          <item key="small-hours"><text>Small Hours</text><text>A. Reed</text><text>$16</text></item>
+        </items>
+      </ui:table>
+    </view>
+    <view style="card">
+      <text style="section">Browse by shelf</text>
+      <ui:tree>
+        <view><text>Fiction</text><view><text>Literary</text><view><text>New voices</text></view><view><text>Book club</text></view></view><view><text>Mystery</text></view></view>
+        <view><text>Nonfiction</text><view><text>Nature</text></view><view><text>History</text></view></view>
+      </ui:tree>
+    </view>
+    <view style="card">
+      <text style="section">Staff recommendations</text>
+      <ui:pages page-size="2">
+        <items>
+          <item><view style="book"><text style="section">The Long Weekend</text><text>A bright, gentle novel.</text></view></item>
+          <item><view style="book"><text style="section">Blue Orchard</text><text>Poems for a new season.</text></view></item>
+          <item><view style="book"><text style="section">Ways of Seeing</text><text>A fresh look at familiar art.</text></view></item>
+        </items>
+      </ui:pages>
+    </view>
+    <view style="card">
+      <text style="section">Put these in order</text>
+      <ui:reorder>
+        <items>
+          <item key="one"><view style="line"><text>1.</text><text>Read the first chapter</text></view></item>
+          <item key="two"><view style="line"><text>2.</text><text>Choose a cozy corner</text></view></item>
+          <item key="three"><view style="line"><text>3.</text><text>Find your next favorite</text></view></item>
+        </items>
+      </ui:reorder>
+    </view>
+    <view style="card">
+      <text style="section">Recently shelved</text>
+      <ui:swipe>
+        <items>
+          <item key="letter" action-label="Save"><view style="line"><text>📚</text><text>Letters from the coast</text></view><behavior action="show" target="archive-note"/></item>
+          <item key="weather" action-label="Save"><view style="line"><text>📚</text><text>A field guide to weather</text></view><behavior action="show" target="archive-note"/></item>
+        </items>
+      </ui:swipe>
+      <text id="archive-note" hide="true" style="muted">Added to your reading list.</text>
+    </view>
+    <view style="card">
+      <text style="section">Shelf by genre</text>
+      <ui:sticky-list>
+        <section><section-title><text>Poetry</text></section-title><item><text>Small Hours — A. Reed</text></item><item><text>Blue Orchard — J. Vale</text></item></section>
+        <section><section-title><text>Travel</text></section-title><item><text>Northbound — R. Chen</text></item><item><text>Island Notes — K. Moss</text></item></section>
+        <section><section-title><text>Fiction</text></section-title><item><text>Kindred — Octavia E. Butler</text></item><item><text>Beloved — Toni Morrison</text></item></section>
+      </ui:sticky-list>
+    </view>
+  </body>
+</screen>
+</doc>

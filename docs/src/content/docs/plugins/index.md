@@ -9,7 +9,7 @@ Bracket ships two optional plugins. Enable either, both or neither. The renderer
 
 | Plugin | Adds | Requires |
 | --- | --- | --- |
-| [Controls](/plugins/controls) | Native menus and sheets | Renderer |
+| [Controls](/plugins/controls) | Layouts, forms, navigation, media and device actions | Renderer |
 | [Datastar](/plugins/datastar) | Signals, JSON submissions and live updates | HTTP runtime |
 
 ## How HXML extensions work

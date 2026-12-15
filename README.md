@@ -116,7 +116,7 @@ These ship with Bracket as separate, opt-in libraries. Add either or both.
 
 | Plugin | Swift product | Android module | Enable |
 | --- | --- | --- | --- |
-| [Controls](docs/src/content/docs/plugins/controls.md) | `BracketControls` | `:controls` | Call `registry.installControls()` for menus and sheets. |
+| [Controls](docs/src/content/docs/plugins/controls.md) | `BracketControls` | `:controls` | `installControls()` adds layouts, fields, presentations, scrolling, data views, navigation and feedback. Opt into media, gestures and device actions with `installDeviceControls()`. |
 | [Datastar](docs/src/content/docs/plugins/datastar.md) | `BracketDatastar` | `:datastar` | Pass `Datastar()` to the runtime for signals, JSON submissions and live updates. |
 
 HXML namespaces identify extensions. The app registers their behavior.

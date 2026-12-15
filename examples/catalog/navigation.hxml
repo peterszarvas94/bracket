@@ -1,0 +1,54 @@
+<doc xmlns="https://hyperview.org/hyperview" xmlns:ui="urn:bracket:controls">
+<screen id="navigation">
+  <styles>
+    <style id="body" gap="16"/>
+    <style id="heading" fontRole="title" fontWeight="bold" color="primary"/>
+    <style id="card" padding="14" cornerRadius="12" backgroundColor="surfaceVariant"/>
+    <style id="muted" fontRole="caption" color="secondary"/>
+    <style id="row" flexDirection="row" gap="8" alignItems="center"/>
+  </styles>
+  <body style="body">
+    <text style="heading">Navigation</text>
+    <ui:bar title="Lantern Books">
+      <text style="muted">BOOKSHOP</text>
+    </ui:bar>
+    <ui:breadcrumbs>
+      <item label="Home" action="toggle" target="welcome"/>
+      <item label="Books" action="toggle" target="welcome"/>
+      <item label="Staff picks" action="toggle" target="welcome"/>
+    </ui:breadcrumbs>
+    <view style="card">
+      <text style="heading">The Lantern Bookshop</text>
+      <text id="welcome">A good book makes a lovely home.</text>
+    </view>
+    <ui:tabs>
+      <item label="For you"><text style="heading">Curated for curious readers</text></item>
+      <item label="New"><text style="heading">Just arrived this week</text></item>
+      <item label="Saved"><text style="heading">Your reading shelf</text></item>
+    </ui:tabs>
+    <ui:rail platform="android">
+      <item label="Fiction"><text>Stories for every sort of afternoon.</text></item>
+      <item label="Poetry"><text>Small books, lasting words.</text></item>
+      <item label="Travel"><text>Take the long way around.</text></item>
+    </ui:rail>
+    <ui:drawer label="Browse departments">
+      <item label="Fiction" action="toggle" target="department"/>
+      <item label="Art &amp; design" action="toggle" target="department"/>
+      <item label="Children's books" action="toggle" target="department"/>
+    </ui:drawer>
+    <view id="department" style="card" hide="true">
+      <text>Our booksellers are happy to help you find your next favorite.</text>
+    </view>
+    <view style="row">
+      <ui:link href="https://openlibrary.org/" label="Open Library"/>
+      <ui:share text="Discover The Lantern Bookshop" label="Share shop"/>
+    </view>
+    <ui:fab label="Find a book" action="toggle" target="welcome"/>
+    <ui:bottom-bar>
+      <item label="Discover" action="toggle" target="welcome"/>
+      <item label="Wishlist" action="toggle" target="welcome"/>
+      <item label="Account" action="toggle" target="welcome"/>
+    </ui:bottom-bar>
+  </body>
+</screen>
+</doc>

@@ -5,6 +5,12 @@ session:
 build:
     framework: ios
     profiles:
+        catalog:
+            ios:
+                app_id: b18ed031-e037-4ae2-80f9-90ba2f543b8e
+                build_commands:
+                    - bash ios/host.sh catalog
+                output_path: ios/build/Catalog.app
         kyoto:
             ios:
                 app_id: 7aeef11b-a117-4fba-839e-3ce899697ad6

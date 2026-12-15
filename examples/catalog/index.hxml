@@ -1,0 +1,31 @@
+<doc xmlns="https://hyperview.org/hyperview" xmlns:ui="urn:bracket:controls">
+  <screen id="catalog">
+    <styles>
+      <style id="page" gap="16"/>
+      <style id="title" fontRole="largeTitle" fontWeight="bold"/>
+      <style id="section" fontRole="headline" color="secondary"/>
+      <style id="link" paddingHorizontal="6" paddingVertical="10" fontWeight="semibold"/>
+      <style id="panel" padding="12" backgroundColor="surfaceVariant" cornerRadius="16"/>
+    </styles>
+    <body style="page">
+      <text style="title">Catalog</text>
+      <text style="section">Controls</text>
+      <ui:grid columns="2" gap="12" style="panel">
+        <text style="link" action="push" href="/layouts">Layouts</text>
+        <text style="link" action="push" href="/inputs">Inputs</text>
+        <text style="link" action="push" href="/pickers">Pickers</text>
+        <text style="link" action="push" href="/presentations">Presentations</text>
+        <text style="link" action="push" href="/scrolling">Scrolling</text>
+        <text style="link" action="push" href="/data-views">Data views</text>
+        <text style="link" action="push" href="/navigation">Navigation</text>
+        <text style="link" action="push" href="/feedback">Feedback</text>
+      </ui:grid>
+      <text style="section">Device controls</text>
+      <ui:grid columns="2" gap="12" style="panel">
+        <text style="link" action="push" href="/media">Media</text>
+        <text style="link" action="push" href="/selection">Selection</text>
+        <text style="link" action="push" href="/interactions">Interactions</text>
+      </ui:grid>
+    </body>
+  </screen>
+</doc>

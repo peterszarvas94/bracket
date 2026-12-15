@@ -2,6 +2,11 @@
 package inputs
 
 var Sources = []string{
+	"examples/catalog/main.go", "examples/catalog/Catalog.swift", "android/catalog/src/main/java/demo/catalog/Catalog.kt",
+	"examples/catalog/index.hxml", "examples/catalog/layouts.hxml", "examples/catalog/inputs.hxml",
+	"examples/catalog/pickers.hxml", "examples/catalog/presentations.hxml", "examples/catalog/scrolling.hxml",
+	"examples/catalog/data-views.hxml", "examples/catalog/navigation.hxml", "examples/catalog/feedback.hxml",
+	"examples/catalog/interactions.hxml", "examples/catalog/media.hxml", "examples/catalog/selection.hxml",
 	"examples/offline/reading.hxml", "examples/offline/Reading.swift", "android/offline/src/main/java/demo/reading/Reading.kt",
 	"examples/kyoto/kyoto.hxml", "examples/kyoto/Kyoto.swift", "android/kyoto/src/main/java/demo/kyoto/Kyoto.kt",
 	"examples/plain/main.go", "examples/plain/shelf.templ", "examples/plain/Club.swift", "android/plain/src/main/java/demo/club/Club.kt",

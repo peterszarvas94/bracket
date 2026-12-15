@@ -10,6 +10,7 @@ public struct Properties {
 public final class Registry {
     public typealias Renderer = (Element, RenderContext) -> AnyView
     private var renderers: [String: Renderer] = [:]
+    private var containers: Set<String> = []
     private var fields: [String: (Element, Binding<String>, RenderContext) -> AnyView] = [:]
     private var attributes: [String: (String, inout Properties) -> Void] = [:]
     private var actions: [String: (Element) -> Void] = [:]
@@ -20,6 +21,12 @@ public final class Registry {
         let key = qualified(namespace, name)
         precondition(renderers[key] == nil && fields[key] == nil, "Duplicate element: \(key)")
         renderers[key] = render
+    }
+
+    /// Like element, but the children participate in the enclosing form.
+    public func container(_ namespace: String, _ name: String, render: @escaping Renderer) {
+        element(namespace, name, render: render)
+        containers.insert(qualified(namespace, name))
     }
 
     /// Adapt a native control to a named draft value or a plugin-provided binding.
@@ -40,6 +47,7 @@ public final class Registry {
             switch node.tag {
             case "list", "section-list": node.listRows.forEach(collect)
             case "view", "section-title", "item", "header": node.children.forEach(collect)
+            case let tag where containers.contains(tag): node.children.forEach(collect)
             default:
                 if !node["name"].isEmpty && (isField(node.tag) || node.tag == "select-single" || node.tag == "select-multiple") {
                     visit(node)
@@ -64,6 +72,7 @@ public final class Registry {
     public func properties(_ node: Element) -> Properties {
         var result = Properties(text: node.text)
         for (key, value) in node.attributes { attributes[key]?(value, &result) }
+        if node["disabled"] == "true" { result.disabled = true }
         return result
     }
 
@@ -411,7 +420,6 @@ private struct Node: View {
                     Button {
                         if action["action"] == "alert" { confirming = true } else { context.send(action) }
                     } label: { label(props, rule) }
-                    .disabled(node.tag == "image" && node["disabled"] == "true")
                     .confirmationDialog(action[alertNamespace, "title"], isPresented: $confirming, titleVisibility: .visible) {
                         ForEach(action.children.indices, id: \.self) { i in
                             let option = action.children[i]

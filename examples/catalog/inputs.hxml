@@ -1,0 +1,44 @@
+<doc xmlns="https://hyperview.org/hyperview" xmlns:ui="urn:bracket:controls">
+  <screen id="inputs">
+    <styles>
+      <style id="page" gap="16"/>
+      <style id="title" fontRole="largeTitle" fontWeight="bold" color="primary"/>
+      <style id="section" fontRole="headline" fontWeight="semibold" color="accent"/>
+      <style id="caption" fontRole="caption" color="secondary"/>
+      <style id="row" flexDirection="row" gap="12" alignItems="center"/>
+      <style id="card" padding="14" backgroundColor="surfaceVariant" cornerRadius="14" gap="10"/>
+    </styles>
+    <body style="page">
+      <text style="title">Inputs</text>
+      <form id="book-search" style="card">
+        <ui:search name="book" placeholder="Title or author" autocomplete="true" value="" label="Search books">
+          <option value="Piranesi" label="Piranesi — Susanna Clarke"/>
+          <option value="The Overstory" label="The Overstory — Richard Powers"/>
+          <option value="Tomorrow, and Tomorrow, and Tomorrow" label="Tomorrow, and Tomorrow, and Tomorrow"/>
+        </ui:search>
+        <text bind="book"/>
+      </form>
+      <section-title><text style="section">Reading preferences</text></section-title>
+      <form id="reading-preferences" style="card">
+        <ui:fieldset label="Evening reading">
+          <ui:slider name="pages" label="Pages per night" min="10" max="100" step="5" value="35"/>
+          <text bind="pages"/>
+          <ui:range-slider name="price" label="Book budget ($)" min="0" max="80" value="15,45"/>
+          <text bind="price"/>
+          <ui:stepper name="queue" label="Books in queue" min="0" max="20" value="4"/>
+        </ui:fieldset>
+        <text action="replace" verb="post" href="/preview" target="summary">Preview</text>
+        <text id="summary"/>
+      </form>
+      <section-title><text style="section">Your shelf</text></section-title>
+      <form id="shelf-settings" style="card">
+        <ui:chip name="fiction" label="Fiction" value="on"/>
+        <ui:chip name="essays" label="Essays" value="off"/>
+        <ui:tri-state name="loaned" label="Include loaned books" value="mixed"/>
+        <ui:toggle-button name="favorites" label="Favorites only" value="on"/>
+        <view style="row"><text>Fiction</text><text bind="fiction"/><text>Essays</text><text bind="essays"/></view>
+        <view style="row"><text>Loaned</text><text bind="loaned"/><text>Favorites</text><text bind="favorites"/></view>
+      </form>
+    </body>
+  </screen>
+</doc>

@@ -1,0 +1,22 @@
+<doc xmlns="https://hyperview.org/hyperview" xmlns:ui="urn:bracket:controls">
+<screen id="selection">
+  <styles>
+    <style id="title" fontRole="largeTitle" fontWeight="bold" color="primary"/>
+    <style id="heading" fontRole="headline" color="primary"/>
+    <style id="card" padding="16" gap="12" cornerRadius="16" backgroundColor="surfaceVariant"/>
+    <style id="page" gap="16"/>
+  </styles>
+  <body style="page">
+    <view style="page">
+      <text style="title">Selection</text>
+      <form id="desk" style="card">
+        <text style="heading">Reader’s desk</text>
+        <ui:file-picker name="manuscript" label="Choose manuscript"/>
+        <text bind="manuscript" platform="android"/>
+        <ui:photo-picker name="cover" label="Choose a cover photo"/>
+        <ui:camera name="shelf" label="Photograph the shelf" platform="android"/>
+      </form>
+    </view>
+  </body>
+</screen>
+</doc>

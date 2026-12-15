@@ -1,0 +1,51 @@
+<doc xmlns="https://hyperview.org/hyperview" xmlns:ui="urn:bracket:controls">
+<screen id="presentations">
+  <styles>
+    <style id="body" gap="16"/>
+    <style id="title" fontRole="largeTitle" fontWeight="bold"/>
+    <style id="section" color="accent" fontRole="headline"/>
+    <style id="card" backgroundColor="surfaceVariant" cornerRadius="14" padding="16" gap="12"/>
+    <style id="note" color="secondary"/>
+  </styles>
+  <body style="body">
+    <text style="title">Presentations</text>
+    <view style="card">
+      <text style="section">The Reading Room</text>
+      <text>The Secret Garden · Frances Hodgson Burnett</text>
+      <ui:menu label="Book actions">
+        <text action="show" target="reserved">Reserve this book</text>
+        <ui:submenu label="Reading list">
+          <text action="show" target="saved">Save for later</text>
+          <text action="hide" target="saved">Remove</text>
+        </ui:submenu>
+      </ui:menu>
+      <ui:context-menu label="Hold for quick actions">
+        <text action="show" target="reserved">Reserve</text>
+        <text action="show" target="saved">Save</text>
+      </ui:context-menu>
+      <text id="reserved" style="note" hide="true">We’ll set this book aside for you.</text>
+      <ui:snackbar id="saved" hide="true" message="Saved to your reading list" action-label="Undo">
+        <text action="hide" target="saved">Undo</text>
+      </ui:snackbar>
+    </view>
+    <view style="card">
+      <text style="section">More details</text>
+      <ui:popover label="Opening hours">
+        <text>Every day, 9 am–7 pm</text>
+      </ui:popover>
+      <ui:dialog label="Reserve a copy" title="Your reservation">
+        <text>We’ll keep this title at the front desk until tomorrow.</text>
+      </ui:dialog>
+      <ui:full-screen label="Reader’s note" close-label="Done">
+        <text style="section">A note from the bookseller</text>
+        <text>Stories are better when they find the right reader. Ask our team for a personal recommendation.</text>
+      </ui:full-screen>
+      <ui:tooltip label="Need help?" message="Ask a bookseller for a recommendation." />
+      <ui:inspector platform="ios" label="Book details" close-label="Done">
+        <text style="section">Staff pick</text>
+        <text>The Secret Garden · Frances Hodgson Burnett</text>
+      </ui:inspector>
+    </view>
+  </body>
+</screen>
+</doc>
