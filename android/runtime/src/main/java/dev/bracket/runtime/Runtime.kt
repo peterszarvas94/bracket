@@ -51,8 +51,23 @@ open class Runtime(
     private var document by mutableStateOf<Element?>(null)
     private val initial = URL(origin).resolve(origin)
     private var path = initial
-    private enum class Move { Replace, Push, Refresh }
-    private var move = Move.Refresh
+    private sealed interface Move {
+        data object Replace : Move
+        data object Push : Move
+        data object Refresh : Move
+        data object Reset : Move
+        class Tab(val entries: List<Visit>) : Move
+    }
+    // Retain routes, never documents or drafts, for inactive stacks.
+    private data class Visit(val id: String, val url: URL, val screen: String? = null, val visitId: String = id)
+    private val visits = mutableListOf(Visit("root", initial))
+    private val stacks = mutableMapOf<String, List<Visit>>()
+    private var restoring = false
+    var presented by mutableStateOf<Runtime?>(null)
+        private set
+    private var presenter: Runtime? = null
+    val isPresented get() = presenter != null
+    private var move: Move = Move.Refresh
     private var destination = path
     private var nav: NavHostController? = null
     internal var documentId by mutableStateOf("root")
@@ -90,6 +105,11 @@ open class Runtime(
     fun close() {
         if (!viewModelScope.isActive) return
         viewModelScope.cancel()
+        dismissPresented()
+        presenter = null
+        visits.clear()
+        stacks.clear()
+        move = Move.Refresh
         document = null
         navigationJob?.cancel()
         navigationJob = null
@@ -108,25 +128,41 @@ open class Runtime(
     }
 
     fun back() {
-        if (!canGoBack) return
+        if (!canGoBack) {
+            presenter?.dismissPresented()
+            return
+        }
         nav?.popBackStack() ?: run { localScreen = null; canGoBack = false }
+    }
+
+    fun dismissPresented() {
+        presented?.close()
+        presented = null
+    }
+
+    override fun onCleared() {
+        dismissPresented()
     }
 
     internal val startRoute = "page/root/${Uri.encode(initial.toString())}"
 
-    // The controller owns the history. Entries contain only an address and
-    // identities, never a protected document or a saved form.
-    private fun route(id: String? = null) = "page/$documentId/${Uri.encode(path.toString())}" +
-        if (id == null) "" else "?screen=${Uri.encode(id)}"
+    // A local push shares the document ID, but even repeated pushes of
+    // the same screen must have distinct entries when the controller pops.
+    private fun route(entry: Visit) = "page/${entry.id}/${Uri.encode(entry.url.toString())}" +
+        if (entry.screen == null) "" else "?screen=${Uri.encode(entry.screen)}&visit=${entry.visitId}"
 
     internal fun attach(controller: NavHostController): () -> Unit {
         nav = controller
         val listener = NavController.OnDestinationChangedListener { _, _, args ->
-            if (!viewModelScope.isActive) return@OnDestinationChangedListener
+            if (!viewModelScope.isActive || restoring) return@OnDestinationChangedListener
             val id = args?.getString("doc") ?: return@OnDestinationChangedListener
             val address = initial.resolve(requireNotNull(args.getString("url")))
             canGoBack = controller.previousBackStackEntry != null
             val local = args.getString("screen")
+            val visitId = args.getString("visit") ?: id
+            val index = visits.indexOfLast { it.visitId == visitId }
+            if (index >= 0) visits.subList(index + 1, visits.size).clear()
+            else visits.add(Visit(id, address, local, visitId))
             if (id != documentId || local != localScreen) {
                 localScreen = local
                 updateIssue = null
@@ -177,8 +213,13 @@ open class Runtime(
         navigationJob = viewModelScope.launch {
             try {
                 val doc = http.fetch(url)
-                if (direction == Move.Refresh && localScreen != null) {
-                    require(doc.children.any { it.tag == "screen" && it["id"] == localScreen })
+                val local = when (direction) {
+                    Move.Refresh -> localScreen
+                    is Move.Tab -> direction.entries.lastOrNull()?.screen
+                    else -> null
+                }
+                if (local != null) {
+                    require(doc.children.any { it.tag == "screen" && it["id"] == local })
                 }
                 val live = plugin?.begin(doc)
                 subscription?.cancel()
@@ -187,13 +228,29 @@ open class Runtime(
                 updateIssue = null
                 drafts = Drafts()
                 document = doc
-                if (direction != Move.Refresh) {
+                if (direction == Move.Reset || direction is Move.Tab) {
+                    if (direction == Move.Reset) stacks.clear()
+                    visits.clear()
+                    if (direction is Move.Tab) visits.addAll(direction.entries)
+                    if (visits.isEmpty()) visits.add(Visit(UUID.randomUUID().toString(), url))
+                    documentId = visits.last().id
+                    localScreen = visits.last().screen
+                    canGoBack = visits.size > 1
+                    nav?.let { controller ->
+                        restoring = true
+                        try {
+                            controller.navigate(route(visits.first())) { popUpTo(controller.graph.id) }
+                            visits.drop(1).forEach { controller.navigate(route(it)) }
+                        } finally { restoring = false }
+                    }
+                } else if (direction != Move.Refresh) {
                     localScreen = null
                     canGoBack = false
                     documentId = UUID.randomUUID().toString()
                     nav?.let { controller ->
                         val top = controller.currentDestination
-                        controller.navigate(route()) {
+                        if (direction == Move.Replace && visits.isNotEmpty()) visits.removeAt(visits.lastIndex)
+                        controller.navigate(route(Visit(documentId, path))) {
                             if (direction == Move.Replace && top != null) popUpTo(top.id) { inclusive = true }
                         }
                     }
@@ -243,8 +300,42 @@ open class Runtime(
         if (!viewModelScope.isActive || saving || loading) return
         when (link["action"]) {
             "back" -> return back()
+            "present", "reset", "tab" -> {
+                val key = link["href"].ifEmpty { return }
+                val target = runCatching { path.resolve(key) }.getOrNull() ?: return
+                when (link["action"]) {
+                    "present" -> if (presented == null) {
+                        presented = Runtime(target.toString(), registry, headers = http.headers,
+                            onResponse = http.onResponse).also { it.presenter = this }
+                    }
+                    "reset" -> {
+                        var owner = this
+                        while (true) owner = owner.presenter ?: break
+                        owner.dismissPresented()
+                        owner.startNavigation(target, Move.Reset)
+                    }
+                    else -> {
+                        val current = screen?.children?.find { it.tag == "header" }?.get("stack").orEmpty()
+                        if (current.isNotEmpty()) stacks[current] = visits.toList()
+                        val stack = if (key == current || link["root"] == "true") emptyList() else stacks[key].orEmpty()
+                        startNavigation(stack.lastOrNull()?.url ?: target, Move.Tab(stack))
+                    }
+                }
+                return
+            }
             "navigate" -> {
-                val target = runCatching { path.resolve(link["href"]) }.getOrNull() ?: return
+                var target = runCatching { path.resolve(link["href"]) }.getOrNull() ?: return
+                if (link["verb"] == "get" && form != null) {
+                    val uri = Uri.parse(target.toString())
+                    val fields = drafts.fields(form, registry)
+                    val names = fields.map { it.first }.toSet()
+                    val query = uri.encodedQuery?.split('&')?.filterNot {
+                        Uri.decode(it.substringBefore('=')) in names
+                    }?.joinToString("&")
+                    val builder = uri.buildUpon().encodedQuery(query?.takeIf { it.isNotEmpty() })
+                    fields.forEach { (key, value) -> builder.appendQueryParameter(key, value) }
+                    target = path.resolve(builder.toString())
+                }
                 startNavigation(target, Move.Replace)
                 return
             }
@@ -253,8 +344,9 @@ open class Runtime(
                 if (href.startsWith("#")) {
                     val id = href.drop(1)
                     if (screenFor(id) != null) {
-                        if (nav != null) nav?.navigate(route(id))
-                        else {
+                        if (nav != null) {
+                            nav?.navigate(route(Visit(documentId, path, id, UUID.randomUUID().toString())))
+                        } else {
                             localScreen = id
                             canGoBack = true
                         }
@@ -343,7 +435,10 @@ class RuntimeLabels(
     val nav = rememberNavController()
     DisposableEffect(nav, runtime) { onDispose(runtime.attach(nav)) }
     NavHost(navController = nav, startDestination = runtime.startRoute, modifier = modifier) {
-        composable("page/{doc}/{url}?screen={screen}", arguments = listOf(navArgument("screen") { nullable = true })) { entry ->
+        composable("page/{doc}/{url}?screen={screen}&visit={visit}", arguments = listOf(
+            navArgument("screen") { nullable = true },
+            navArgument("visit") { nullable = true },
+        )) { entry ->
             val args = entry.arguments
             if (args?.getString("doc") == runtime.documentId) Column {
                 if (runtime.loading || runtime.saving) LinearProgressIndicator()

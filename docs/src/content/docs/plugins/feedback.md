@@ -18,7 +18,7 @@ Install [Controls](/plugins/controls) to show status and data in HXML.
 | Element | Attributes and content |
 | --- | --- |
 | `ui:rich-text` | Ordered `text` children. Use `weight="bold"` for emphasis. |
-| `ui:icon` | `name` is an SF Symbol on iOS; `glyph` supplies the Compose fallback. `label` is the accessible name. |
+| `ui:icon` | `name` uses the same symbols as navigation items. `label` is the accessible name. |
 | `ui:badge` | Short text displayed as a compact pill. |
 | `ui:progress` | Determinate linear progress; `value` is from `0` to `1`, optionally supplied through `urn:bracket:bind`. `label` names the progress to assistive technology. |
 | `ui:spinner` | Indeterminate activity indicator. Optional `label`. |
@@ -29,6 +29,8 @@ Install [Controls](/plugins/controls) to show status and data in HXML.
 
 Bound numeric values resolve using `context.attribute(node, "value")`, so a `urn:bracket:bind` value takes precedence over the literal attribute. Invalid values use the lower bound and out-of-range values are clamped. Charts expose each label/value to accessibility services.
 
-Icons are platform-specific, not a shared icon catalog: use SF Symbol names on iOS and provide a `glyph` for Android. Chart data is static markup apart from bound values; these controls do not provide animation, chart selection, or editing.
+For `ui:icon`, names such as `book`, `settings`, `privacy` and `next` map to native symbols on both platforms. Other names fall back to SF Symbols on iOS and `glyph` on Android.
+
+Chart data is static markup apart from bound values; these controls do not provide animation, chart selection, or editing.
 
 See the [Feedback example](/source/examples/catalog/feedback.hxml).

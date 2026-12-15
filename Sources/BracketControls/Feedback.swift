@@ -13,7 +13,7 @@ extension Registry {
             return AnyView(Text(content))
         }
         element(controlsNamespace, "icon") { node, _ in
-            AnyView(Image(systemName: node["name"].isEmpty ? "circle" : node["name"])
+            AnyView(Image(systemName: NativeScreen.symbol(node["name"]))
                 .accessibilityLabel(node["label"]))
         }
         element(controlsNamespace, "badge") { node, _ in

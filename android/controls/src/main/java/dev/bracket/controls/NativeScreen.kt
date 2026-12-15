@@ -4,6 +4,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.automirrored.outlined.CallMade
 import androidx.compose.material.icons.automirrored.outlined.CallReceived
 import androidx.compose.material.icons.automirrored.outlined.List
@@ -14,6 +18,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import dev.bracket.renderer.Element
 import dev.bracket.renderer.qualified
 import dev.bracket.runtime.RemoteScreen
@@ -42,7 +49,8 @@ fun NativeScreen(
     val drawer = header?.child(qualified(CONTROLS, "drawer"))
     val menu = header?.child(qualified(CONTROLS, "menu"))
     val selectedFromDocument = header?.child(qualified(CONTROLS, "bottom-bar"))?.get("selected").orEmpty()
-    val current = selectedFromDocument
+    val current = tabs.firstOrNull { it["name"] == selectedFromDocument }?.get("name")
+        ?: tabs.firstOrNull()?.get("name").orEmpty()
     var menuOpen by remember { mutableStateOf(false) }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -53,8 +61,15 @@ fun NativeScreen(
 
     fun dispatch(item: Element, isTab: Boolean = false) {
         if (runtime.loading || runtime.saving || runtime.registry.properties(item).disabled) return
-        if (isTab && item["name"] == current) return
+        if (isTab && item["name"] == current && item["action"] != "tab") return
         if (item["action"] == "root") rootAction() else runtime.follow(item)
+    }
+
+    runtime.presented?.let { child ->
+        Dialog(onDismissRequest = { if (!child.saving) child.back() },
+            properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            NativeScreen(child, labels, rootAction, Modifier.fillMaxSize())
+        }
     }
 
     ModalNavigationDrawer(
@@ -87,7 +102,7 @@ fun NativeScreen(
                                         !runtime.registry.properties(item).disabled) {
                                         scope.launch {
                                             drawerState.close()
-                                             dispatch(item, isTab = true)
+                                            dispatch(item, isTab = true)
                                         }
                                     }
                                 }
@@ -116,21 +131,33 @@ fun NativeScreen(
     ) {
         Scaffold(
             topBar = {
-                if (header != null) {
+                if (header != null || runtime.isPresented || runtime.canGoBack) {
                     TopAppBar(
+                        navigationIcon = {
+                            if (runtime.canGoBack || runtime.isPresented) {
+                                IconButton(onClick = runtime::back, enabled = !runtime.saving) {
+                                    if (runtime.canGoBack) {
+                                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, header?.get("back-label").orEmpty().ifEmpty { "Back" })
+                                    } else Icon(Icons.Outlined.Close, header?.get("close-label").orEmpty().ifEmpty { labels.dismiss })
+                                }
+                            }
+                        },
                         title = {
                             Box {
                                 if (menu != null) {
                                     TextButton(onClick = { menuOpen = true }, enabled = !runtime.loading && !runtime.saving) {
-                                        Text(header["title"])
+                                        Text(header["title"], Modifier.weight(1f, fill = false),
+                                            style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Icon(Icons.Outlined.ArrowDropDown, null)
                                     }
                                 } else {
-                                    Text(header["title"])
+                                    Text(header?.get("title").orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                     menu?.children?.forEach { item ->
                                         DropdownMenuItem(
                                             text = { Text(item.text.ifEmpty { item["label"] }) },
+                                            trailingIcon = { if (item["selected"] == "true") Icon(Icons.Outlined.Check, null) },
                                             enabled = !runtime.loading && !runtime.saving &&
                                                 !runtime.registry.properties(item).disabled,
                                             onClick = {
@@ -143,6 +170,30 @@ fun NativeScreen(
                             }
                         },
                         actions = {
+                            header?.child(qualified(CONTROLS, "actions"))?.children?.forEach { item ->
+                                val enabled = !runtime.loading && !runtime.saving && !runtime.registry.properties(item).disabled
+                                if (item.tag == "item") {
+                                    IconButton(onClick = { dispatch(item) }, enabled = enabled) {
+                                        Icon(item.icon(), contentDescription = item["label"])
+                                    }
+                                } else if (item.tag == qualified(CONTROLS, "menu")) {
+                                    var expanded by remember(item) { mutableStateOf(false) }
+                                    Box {
+                                        IconButton(onClick = { expanded = true }, enabled = enabled) {
+                                            Icon(symbol(item["icon"]) ?: Icons.Outlined.MoreVert, contentDescription = item["label"])
+                                        }
+                                        DropdownMenu(expanded, { expanded = false }) {
+                                            item.children.forEach { option ->
+                                                DropdownMenuItem(text = {
+                                                    Text(option.text.ifEmpty { option["label"] }, color = if (option["destructive"] == "true")
+                                                        MaterialTheme.colorScheme.error else LocalContentColor.current)
+                                                }, enabled = enabled && !runtime.registry.properties(option).disabled,
+                                                    onClick = { expanded = false; dispatch(option) })
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             if (drawer != null) {
                                 IconButton(onClick = { scope.launch { drawerState.open() } },
                                     enabled = !runtime.loading && !runtime.saving) {
@@ -163,7 +214,7 @@ fun NativeScreen(
                                     !runtime.registry.properties(item).disabled,
                                 onClick = { dispatch(item, isTab = true) },
                                 icon = { Icon(item.icon(), contentDescription = null) },
-                                label = { Text(item["label"]) }
+                                label = { Text(item["label"], maxLines = 1, overflow = TextOverflow.Ellipsis) }
                             )
                         }
                     }
@@ -180,7 +231,26 @@ fun NativeScreen(
     }
 }
 
-private fun Element.icon(): ImageVector = when (this["icon"]) {
+private fun Element.icon() = symbol(this["icon"]) ?: Icons.Outlined.Circle
+
+internal fun symbol(name: String): ImageVector? = when (name) {
+    "home" -> Icons.Outlined.Home
+    "calendar" -> Icons.Outlined.CalendarToday
+    "grid" -> Icons.Outlined.GridView
+    "receipt" -> Icons.AutoMirrored.Outlined.ReceiptLong
+    "avatar" -> Icons.Outlined.AccountCircle
+    "plus" -> Icons.Outlined.Add
+    "filter" -> Icons.Outlined.FilterList
+    "edit" -> Icons.Outlined.Edit
+    "share" -> Icons.Outlined.Share
+    "car" -> Icons.Outlined.DirectionsCar
+    "history" -> Icons.Outlined.History
+    "business" -> Icons.Outlined.Business
+    "settings" -> Icons.Outlined.Settings
+    "privacy" -> Icons.Outlined.Lock
+    "help" -> Icons.AutoMirrored.Outlined.HelpOutline
+    "music" -> Icons.Outlined.MusicNote
+    "next" -> Icons.AutoMirrored.Outlined.KeyboardArrowRight
     "wallet" -> Icons.Outlined.AccountBalanceWallet
     "book" -> Icons.Outlined.Book
     "heart" -> Icons.Outlined.Favorite
@@ -190,5 +260,5 @@ private fun Element.icon(): ImageVector = when (this["icon"]) {
     "people" -> Icons.Outlined.People
     "list" -> Icons.AutoMirrored.Outlined.List
     "logout" -> Icons.AutoMirrored.Outlined.ExitToApp
-    else -> Icons.Outlined.Circle
+    else -> null
 }

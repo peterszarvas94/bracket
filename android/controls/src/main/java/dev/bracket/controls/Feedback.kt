@@ -28,7 +28,9 @@ internal fun Registry.installFeedback() {
         Text(content)
     }
     element(CONTROLS, "icon") { node ->
-        Text(node["glyph"].ifEmpty { "●" }, modifier = Modifier.semantics {
+        val image = symbol(node["name"])
+        if (image != null) Icon(image, node["label"].ifEmpty { null })
+        else Text(node["glyph"].ifEmpty { "●" }, modifier = Modifier.semantics {
             contentDescription = node["label"].ifEmpty { node["glyph"] }
         })
     }
