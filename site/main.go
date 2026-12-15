@@ -2,12 +2,15 @@
 package main
 
 import (
+	"archive/tar"
+	"compress/gzip"
 	"html/template"
 	"log"
 	"net/http"
 	"os"
 	"strings"
 
+	"github.com/peterszarvas94/bracket/starter"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
 )
@@ -72,6 +75,7 @@ func main() {
 	plugins := chapters("Plugins", "/plugins", "site/plugins.md")
 	pages = append(pages, plugins...)
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /new/{name}", downloadStarter)
 	for old, current := range map[string]string{
 		"/reference/extensions": "/plugins/custom-plugins",
 		"/reference/datastar":   "/plugins/datastar",
@@ -120,4 +124,35 @@ func main() {
 		})
 	}
 	log.Fatal(http.ListenAndServe(":8788", mux))
+}
+
+func downloadStarter(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	files, err := starter.Files(name)
+	if err == starter.ErrName {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if err != nil {
+		log.Print(err)
+		http.Error(w, "Starter unavailable", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/gzip")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`.tar.gz"`)
+	gz := gzip.NewWriter(w)
+	defer gz.Close()
+	archive := tar.NewWriter(gz)
+	defer archive.Close()
+	for _, file := range files {
+		header := &tar.Header{Name: file.Path, Mode: int64(file.Mode), Size: int64(len(file.Data))}
+		if err := archive.WriteHeader(header); err != nil {
+			log.Print(err)
+			return
+		}
+		if _, err := archive.Write(file.Data); err != nil {
+			log.Print(err)
+			return
+		}
+	}
 }

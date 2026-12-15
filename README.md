@@ -17,6 +17,22 @@ Filter by built-in platform support and current Bracket coverage.
 | `Bracket` | `:renderer` | XML parsing, native views, inputs and plugin registration |
 | `BracketRuntime` | `:runtime` | Navigation, forms, HTTP and targeted updates |
 
+## Quick setup
+
+Create a standalone SwiftUI app and a Compose app:
+
+```sh
+curl -fsSL https://bracket.peterszarvas.hu/new/my-app | tar -xzk
+```
+
+Open `my-app/ios/App.xcodeproj` in Xcode or `my-app/android` in Android Studio
+and press **Run**. Both apps bundle `my-app/screens/hello.hxml`. Edit it and
+rebuild to change both screens. The folder includes Bracket's source and the
+Gradle wrapper, so you can move it to its own repository. From a Bracket
+checkout, `go run ./create my-app` creates the same project locally.
+
+[Getting started](https://bracket.peterszarvas.hu/docs)
+
 ## Render a document
 
 **SwiftUI (iOS 17+):** add the repository root as a local package in Xcode.

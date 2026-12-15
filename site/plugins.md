@@ -172,7 +172,7 @@ The [Datastar plugin](/plugins/datastar) can subscribe to server-sent events. Se
 
 Respond to `/live` with `text/event-stream`. Separate events with a blank line.
 
-```text
+```sse
 event: datastar-patch-signals
 data: signals {"count":3}
 

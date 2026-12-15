@@ -148,9 +148,13 @@ figcaption { margin-top: .9rem; color: var(--muted); font-size: .85rem; text-ali
 }
 #matrix [hidden] { display: none }
 .prose .code-block pre { white-space: pre-wrap; overflow-wrap: anywhere }
-.prose .tk-t { color: var(--accent) }
+.prose :not(pre) > code, .prose .tk-t { color: var(--accent) }
 .prose .tk-a { color: light-dark(#79440a, #ffc982) }
 .prose .tk-s { color: light-dark(#594489, #c7b9ff) }
+.prose .tk-f { color: light-dark(#155ca2, #8ecbff) }
+.prose .tk-k { color: light-dark(#932273, #f3a5db) }
+.prose .tk-n { color: light-dark(#a33123, #ff9b8f) }
+.prose .tk-c { color: var(--muted); font-style: italic }
 .copy-btn { font: 600 .75rem system-ui; min-height: 1.75rem; min-width: 3.5rem; opacity: 1 }
 .code-block pre { padding-block-start: 2.75rem }
 .code-block .copy-btn:focus-visible { outline-color: currentColor }
