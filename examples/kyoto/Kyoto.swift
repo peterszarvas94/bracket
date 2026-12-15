@@ -49,6 +49,7 @@ private struct Guide: View {
                         Button { togglePlaces() } label: {
                             Image(systemName: "sidebar.left").font(.title2)
                                 .frame(width: 44, height: 44)
+                                .guideControl()
                         }
                         .tint(.primary).accessibilityLabel("Browse places")
                         VStack(alignment: .leading, spacing: 3) {
@@ -66,7 +67,8 @@ private struct Guide: View {
                             }
                         } label: {
                             Image(systemName: "ellipsis").font(.title3.bold())
-                                .frame(width: 44, height: 44).background(.quaternary, in: Circle())
+                                .frame(width: 44, height: 44)
+                                .guideControl()
                         }
                         .tint(.primary).accessibilityLabel("Sort places")
                     }
@@ -97,6 +99,7 @@ private struct Guide: View {
                     }
             }
             .tabItem { Label("Saved", systemImage: "heart") }
+            .badge(saved.count)
         }
         .accessibilityHidden(showingPlaces)
         .overlay {
@@ -198,7 +201,7 @@ private struct Guide: View {
     }
 
     private func badge(_ place: Element) -> some View {
-        heart(place).background(.regularMaterial, in: Circle()).padding(14)
+        heart(place).guideControl().padding(14)
     }
 
     private func row(_ place: Element, timed: Bool = false) -> some View {
@@ -217,5 +220,19 @@ private struct Guide: View {
             }.buttonStyle(.plain)
             heart(place)
         }
+    }
+}
+
+private extension View {
+    @ViewBuilder func guideControl() -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            glassEffect(.regular.interactive(), in: Circle())
+        } else {
+            background(.regularMaterial, in: Circle())
+        }
+        #else
+        background(.regularMaterial, in: Circle())
+        #endif
     }
 }

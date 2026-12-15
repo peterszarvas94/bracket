@@ -129,10 +129,21 @@ class Kyoto : ComponentActivity() {
         }
     }) {
         Scaffold(bottomBar = {
-            NavigationBar {
+            ShortNavigationBar(
+                modifier = Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)
+                    .clip(CircleShape),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                windowInsets = WindowInsets(0)
+            ) {
                 tabs.forEachIndexed { index, (title, icon) ->
-                    NavigationBarItem(selected = tab == index, onClick = { tab = index },
-                        icon = { Icon(icon, null) }, label = { Text(title) })
+                    ShortNavigationBarItem(selected = tab == index, onClick = { tab = index },
+                        icon = {
+                            BadgedBox(badge = {
+                                if (index == 2 && saved.isNotEmpty()) {
+                                    Badge(containerColor = MaterialTheme.colorScheme.primary) { Text("${saved.size}") }
+                                }
+                            }) { Icon(icon, null) }
+                        }, label = { Text(title) })
                 }
             }
         }) { insets ->
@@ -184,7 +195,7 @@ class Kyoto : ComponentActivity() {
 @Composable private fun Header(node: Element, alphabetical: Boolean, browse: () -> Unit, sort: (Boolean) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = browse) { Icon(Icons.Default.Menu, "Browse places") }
+        FilledTonalIconButton(onClick = browse) { Icon(Icons.Default.Menu, "Browse places") }
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
