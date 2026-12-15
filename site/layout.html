@@ -65,24 +65,29 @@
   </div>
   {{else}}
   <main class="container">
-    <section class="hero">
-      <h1 id="main" tabindex="-1">One document.<br><span>Two native screens.</span></h1>
-      <p class="lede">Bracket renders HXML in SwiftUI and Jetpack Compose. Bundle a screen with your app or serve it over HTTP.</p>
-      <div class="hero-actions">
-        <a class="btn btn--primary" href="/docs">Get started</a>
-        <a class="btn" href="/examples">Run the examples</a>
-      </div>
-    </section>
-    <div class="showcase">
-      <div class="source">
-        <div class="filename"><img src="/assets/bracket.svg" width="22" height="22" alt="">reading.hxml</div>
-        <div class="code-block"><pre tabindex="0" role="region" aria-label="Reading list HXML"><code class="language-xml">{{.Reading}}</code></pre></div>
+    <section class="showcase">
+      <div class="hero">
+        <h1 id="main" tabindex="-1">One document.<br><span>Two native screens.</span></h1>
+        <p class="lede">Bracket renders HXML in SwiftUI and Jetpack Compose. Bundle a screen with your app or serve it over HTTP.</p>
+        <div class="hero-actions">
+          <a class="btn btn--primary" href="/docs">Get started</a>
+          <a class="btn" href="/examples/kyoto">Run the example</a>
+        </div>
       </div>
       <div class="devices">
-        <figure><img src="/site/reading-ios.png" width="1320" height="2868" alt="Reading list with a SwiftUI text field and picker"><figcaption>SwiftUI</figcaption></figure>
-        <figure><img src="/site/reading-android.png" width="720" height="1600" alt="The same books with Compose outlined inputs"><figcaption>Jetpack Compose</figcaption></figure>
+        <figure><img src="/site/kyoto/ios-explore.png" data-platform="ios" width="1320" height="2868" fetchpriority="high" alt="Kyoto guide with a featured district, favorite places and a tab bar"><figcaption>SwiftUI</figcaption></figure>
+        <figure><img src="/site/kyoto/android-explore.png" data-platform="android" width="720" height="1564" fetchpriority="high" alt="Kyoto guide with a featured district, favorite places and a navigation bar"><figcaption>Jetpack Compose</figcaption></figure>
+        <div id="preview" role="group" aria-label="Kyoto preview" hidden>
+          <button type="button" value="explore" aria-pressed="true">Explore</button>
+          <button type="button" value="menu" aria-pressed="false">Menu</button>
+          <button type="button" value="details" aria-pressed="false">Details</button>
+        </div>
       </div>
-    </div>
+      <div class="source">
+        <div class="filename"><img src="/assets/bracket.svg" width="22" height="22" alt="">kyoto.hxml</div>
+        <div class="code-block"><pre tabindex="0" role="region" aria-label="Kyoto guide HXML"><code class="language-xml">{{.Example}}</code></pre></div>
+      </div>
+    </section>
     <section class="features" aria-label="Explore Bracket">
       <div class="card"><h2><a href="/docs">Render offline</a></h2><p>Parse a bundled XML file into native views. The renderer works without a WebView or a server.</p></div>
       <div class="card"><h2><a href="/docs/navigation-and-forms">Add HTTP</a></h2><p>Load screens, submit forms and replace part of a document with the runtime.</p></div>

@@ -5,6 +5,12 @@ session:
 build:
     framework: ios
     profiles:
+        kyoto:
+            ios:
+                app_id: 7aeef11b-a117-4fba-839e-3ce899697ad6
+                build_commands:
+                    - bash ios/host.sh kyoto
+                output_path: ios/build/Kyoto.app
         sessions:
             ios:
                 app_id: d16b9022-8d7c-430a-8b53-55af98b1a04a
