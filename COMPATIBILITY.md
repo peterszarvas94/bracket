@@ -138,7 +138,12 @@ installs its plugin there.
   origin. Transport redirects are disabled. Only a POST or PUT `303` with a valid
   same-origin `Location` starts a new document GET. Resolve `Location`
   against the write URL. If it matches the previous entry, return to that
-  entry; otherwise replace the current one. Use HTTPS beyond local development.
+  entry; otherwise replace the current one. On a presented POST action with
+  `dismiss="true"`, dismiss the presented runtime and apply the redirect to its
+  presenter. Add `redirect="push"` to push the destination instead; Back then
+  reloads the presenter with a GET. Without `redirect="push"`, the presenter
+  keeps the default refresh-or-replace behavior. Use HTTPS beyond local
+  development.
 
 ### Layout and styling
 

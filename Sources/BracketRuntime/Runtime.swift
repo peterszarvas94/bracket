@@ -215,9 +215,15 @@ private struct Visit: Hashable {
         child.close()
     }
 
-    private func receivePresentedRedirect(_ target: URL) {
+    private func receivePresentedRedirect(_ target: URL, push: Bool) {
         guard presented != nil else { return }
         dismissPresented()
+        if push {
+            destination = target
+            move = .push
+            startNavigation()
+            return
+        }
         let previous = path.dropLast().last ?? root
         if canGoBack && previous.url == target {
             pop(to: path.count - 1)
@@ -427,7 +433,7 @@ private struct Visit: Hashable {
         } catch HTTPFailure.seeOther(let target) {
             guard !closed, sender == visit else { return false }
             if action["verb"] == "post", action["dismiss"] == "true", let presenter {
-                presenter.receivePresentedRedirect(target)
+                presenter.receivePresentedRedirect(target, push: action["redirect"] == "push")
                 return false
             }
             // Only the GET can be retried if the next document fails.
