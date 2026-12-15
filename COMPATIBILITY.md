@@ -32,6 +32,7 @@ installs its plugin there.
 | `select-all`, `unselect-all` | Bulk selection | Same | Renderer |
 | `alert` with cancel and confirm options | Confirmation dialog | Alert dialog | Renderer |
 | `push`, `back`, `navigate`, `replace` | Yes | Yes | Runtime |
+| `tab`, `reset`, `present` | Yes | Yes | Runtime + NativeScreen |
 
 - `HXMLView` accepts a document, screen or subtree. A document starts at its
   first screen. The host supplies scrolling, safe-area layout, navigation and
@@ -120,6 +121,14 @@ installs its plugin there.
   rendering `RuntimeContent` directly keeps one local `#id` screen, and Back
   returns to the root. Remote pushes replace the document without history.
   Use `RemoteScreen` when the full native stack is needed.
+- `NativeScreen` uses `header stack` as the tab's canonical `href` on
+  roots and details. `tab` restores a stack by GET, or opens its root on
+  reselection or with `root="true"`. `reset` starts fresh across tabs.
+  `present` opens a child stack; Back at its root dismisses it.
+- `navigate` with `verb="get"` in a form replaces matching query parameters
+  with the named fields and keeps unrelated parameters. `ui:search` dispatches
+  its `trigger="submit"` behavior from the keyboard or when clearing a
+  server-supplied query.
 - `action="replace"` with `verb="post"` or `verb="put"` submits URL-encoded fields
   (`application/x-www-form-urlencoded`, not multipart)
   and replaces `target` with a fragment of the same ID. A direct

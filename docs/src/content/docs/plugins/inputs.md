@@ -22,6 +22,18 @@ Declare `xmlns:ui="urn:bracket:controls"`. Every element below participates in n
 
 An unnamed field can edit another field through `bind`. Search matches option values and labels. Set initial values explicitly: submission uses the draft string, including an empty value, until the user edits it.
 
+## Search over HTTP
+
+```xml
+<form id="filters">
+  <ui:search name="q" value="Willows" placeholder="Find books" clear-label="Clear search">
+    <behavior trigger="submit" action="navigate" verb="get" href="/books?sort=title"/>
+  </ui:search>
+</form>
+```
+
+Press **Search** to load `/books?sort=title&q=Willows`. Named fields replace matching query parameters. Return the current query in `value` so clearing it loads the unfiltered results with `q=`. When `value` starts empty, clearing unsent text only edits the field.
+
 ## Example
 
 ```xml

@@ -70,7 +70,12 @@ private struct Visit: Hashable {
     @Published fileprivate var root: Visit
     @Published private var path: [Visit] = []
     private var visit: Visit { path.last ?? root }
-    private enum Move { case replace, push, refresh }
+    // Keep addresses, not documents or form drafts. A restored tab performs a GET.
+    private var stacks: [String: [Visit]] = [:]
+    @Published public private(set) var presented: Runtime?
+    private weak var presenter: Runtime?
+    public var isPresented: Bool { presenter != nil }
+    private enum Move { case replace, push, refresh, reset, tab([Visit]) }
     private var move = Move.replace
     private var destination: URL
     @Published var stream: URL?
@@ -103,6 +108,9 @@ private struct Visit: Hashable {
     public func close() {
         guard !closed else { return }
         closed = true
+        dismissPresented()
+        stacks.removeAll()
+        move = .replace
         revision = UUID()
         session.invalidateAndCancel()
         stream = nil
@@ -160,14 +168,25 @@ private struct Visit: Hashable {
     public var canGoBack: Bool { !path.isEmpty }
 
     fileprivate var navigationPath: Binding<[Visit]> {
-        Binding(get: { self.path }, set: { entries in
-            guard self.path.starts(with: entries) else { return }
+        // A disappearing tab can still write its old path during the transition.
+        let rootID = root.id
+        return Binding(get: { self.root.id == rootID ? self.path : [] }, set: { entries in
+            guard self.root.id == rootID, self.path.starts(with: entries) else { return }
+            // TabView also pops its stack on reselection. The tab GET owns that transition.
+            if self.loading, case .tab = self.move { return }
             self.pop(to: entries.count)
         })
     }
 
     public func back() {
         if canGoBack { pop(to: path.count - 1) }
+        else { presenter?.dismissPresented() }
+    }
+
+    public func dismissPresented() {
+        guard let child = presented else { return }
+        presented = nil
+        child.close()
     }
 
     private func pop(to depth: Int) {
@@ -199,7 +218,45 @@ private struct Visit: Hashable {
     public func follow(_ action: Element, form: Element? = nil) {
         guard !closed && !saving && !loading else { return }
         switch action["action"] {
-        case "navigate": navigate(action)
+        case "present":
+            guard presented == nil, !action["href"].isEmpty,
+                  let target = try? resolve(action["href"]) else { return }
+            let child = Runtime(origin: target, registry: registry, configuration: session.configuration,
+                                headers: headers, onResponse: onResponse)
+            child.presenter = self
+            presented = child
+        case "reset", "tab":
+            guard !action["href"].isEmpty, let target = try? resolve(action["href"]) else { return }
+            if action["action"] == "reset" {
+                var owner = self
+                while let parent = owner.presenter { owner = parent }
+                owner.dismissPresented()
+                owner.destination = target
+                owner.move = .reset
+                owner.startNavigation()
+                return
+            }
+            let key = action["href"]
+            let current = screen?.child("header")?["stack"] ?? ""
+            if !current.isEmpty { stacks[current] = [root] + path }
+            let saved = key == current || action["root"] == "true" ? nil : stacks[key]
+            destination = saved?.last?.url ?? target
+            move = .tab(saved ?? [Visit(target)])
+            startNavigation()
+        case "navigate":
+            if action["verb"] == "get", let form,
+               let target = try? resolve(action["href"]),
+               var parts = URLComponents(url: target, resolvingAgainstBaseURL: false) {
+                let fields = drafts.fields(in: form, registry: registry)
+                let names = Set(fields.map(\.name))
+                parts.percentEncodedQueryItems = (parts.percentEncodedQueryItems ?? []).filter {
+                    !names.contains($0.name.removingPercentEncoding ?? $0.name)
+                } + fields.map { URLQueryItem(name: formEncode($0.name), value: formEncode($0.value ?? "")) }
+                guard let url = parts.url else { return }
+                destination = url
+                move = .replace
+                startNavigation()
+            } else { navigate(action) }
         case "back": back()
         case "push":
             let href = action["href"]
@@ -229,11 +286,24 @@ private struct Visit: Hashable {
             do {
                 let doc = try await fetch(resolve(target.absoluteString))
                 guard !Task.isCancelled, current == revision else { return }
-                if case .refresh = move, let id = visit.screenID, doc.body(id) == nil {
+                let localID: String?
+                switch move {
+                case .refresh: localID = visit.screenID
+                case .tab(let visits): localID = visits.last?.screenID
+                default: localID = nil
+                }
+                if let id = localID, doc.body(id) == nil {
                     throw URLError(.cannotParseResponse)
                 }
                 let live = try plugin?.begin(doc)
                 switch move {
+                case .reset:
+                    stacks.removeAll()
+                    root = Visit(target)
+                    path = []
+                case .tab(let visits):
+                    root = visits[0]
+                    path = Array(visits.dropFirst())
                 case .push: path.append(Visit(target))
                 case .refresh: break
                 case .replace:
@@ -393,24 +463,35 @@ public struct RemoteScreen: View {
     private let nativeHeader: Bool
     private let titleMenu: ((Element) -> AnyView?)?
     private let toolbarAction: ((Element) -> AnyView?)?
+    private let managesTasks: Bool
     public init(_ runtime: Runtime, labels: RuntimeLabels = RuntimeLabels(),
                 excludingTopLevel tags: Set<String> = [],
                 nativeHeader: Bool = false,
+                managesTasks: Bool = true,
                 titleMenu: ((Element) -> AnyView?)? = nil,
                 toolbarAction: ((Element) -> AnyView?)? = nil) {
         self.runtime = runtime
         self.labels = labels
         excludedTopLevel = tags
         self.nativeHeader = nativeHeader
+        self.managesTasks = managesTasks
         self.titleMenu = titleMenu
         self.toolbarAction = toolbarAction
     }
     public var body: some View {
+        if managesTasks {
+            stack.bracketTasks(runtime)
+        } else {
+            stack
+        }
+    }
+
+    private var stack: some View {
         NavigationStack(path: runtime.navigationPath) {
             page(runtime.root)
                 .navigationDestination(for: Visit.self) { page($0) }
         }
-        .bracketTasks(runtime)
+        .id(runtime.root.id)
     }
 
     private func page(_ visit: Visit) -> some View {
@@ -429,7 +510,17 @@ public struct RemoteScreen: View {
             header: nativeHeader ? screen?.child("header") : nil,
             menu: screen.flatMap { titleMenu?($0) }
         ))
+        // Keep the bar mounted while Back waits for a new remote header.
+        .toolbar(nativeHeader && (screen == nil || screen?.child("header") != nil || runtime.isPresented)
+                 ? .visible : .automatic, for: .navigationBar)
         .toolbar {
+            if runtime.isPresented && !runtime.canGoBack {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { runtime.back() } label: { Image(systemName: "xmark") }
+                        .accessibilityLabel(screen?.child("header")?["close-label"].nonEmpty ?? labels.dismiss)
+                        .disabled(runtime.saving)
+                }
+            }
             if let screen {
                 if let toolbarAction, let action = toolbarAction(screen) {
                     ToolbarItem(placement: .topBarTrailing) { action }
@@ -437,6 +528,10 @@ public struct RemoteScreen: View {
             }
         }
     }
+}
+
+private extension String {
+    var nonEmpty: String? { isEmpty ? nil : self }
 }
 
 private struct NativeHeaderTitle: ViewModifier {

@@ -1,9 +1,16 @@
 package dev.bracket.controls
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.state.ToggleableState
 import dev.bracket.renderer.Registry
 import dev.bracket.renderer.Element
@@ -56,9 +63,27 @@ internal fun Registry.installInputs() {
     }
     field(CONTROLS, "search") { node, value, edit ->
         var expanded by remember { mutableStateOf(false) }
+        val focus = LocalFocusManager.current
+        val submit = node.children.find { it.tag == "behavior" && it["trigger"] == "submit" }
+        fun search() {
+            expanded = false
+            focus.clearFocus()
+            submit?.let(::send)
+        }
         val matches = node.children.filter { it.tag == "option" && visible(it) && (it["value"].contains(value, true) || it["label"].contains(value, true)) }
         ExposedDropdownMenuBox(expanded && node["autocomplete"] == "true" && matches.isNotEmpty(), { expanded = it }) {
-            OutlinedTextField(value, { edit(it); expanded = true }, Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable, enabled), enabled = enabled, singleLine = true, label = { Text(node["placeholder"].ifEmpty { "Search" }) }, trailingIcon = { if (value.isNotEmpty()) TextButton(onClick = { edit(""); expanded = false }, enabled = enabled) { Text("Clear") } })
+            OutlinedTextField(value, { edit(it); expanded = true }, Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable, enabled), enabled = enabled, singleLine = true,
+                placeholder = { Text(node["placeholder"].ifEmpty { "Search" }) },
+                leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { search() }),
+                trailingIcon = {
+                    if (value.isNotEmpty()) IconButton(onClick = {
+                        edit("")
+                        expanded = false
+                        if (node["value"].isNotEmpty()) search()
+                    }, enabled = enabled) { Icon(Icons.Outlined.Close, node["clear-label"].ifEmpty { "Clear" }) }
+                })
             ExposedDropdownMenu(expanded && node["autocomplete"] == "true" && matches.isNotEmpty(), { expanded = false }) {
                 matches.forEach { option -> DropdownMenuItem(text = { Text(option["label"].ifEmpty { option["value"] }) }, enabled = enabled && !registry.properties(option).disabled, onClick = { edit(option["value"]); expanded = false }) }
             }

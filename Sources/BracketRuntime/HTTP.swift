@@ -27,7 +27,7 @@ private func sameOrigin(_ url: URL, _ origin: URL) -> Bool {
     return (current.port ?? defaultPort) == (base.port ?? defaultPort)
 }
 
-private func formEncode(_ value: String) -> String {
+func formEncode(_ value: String) -> String {
     value.addingPercentEncoding(withAllowedCharacters: formAllowed) ?? ""
 }
 

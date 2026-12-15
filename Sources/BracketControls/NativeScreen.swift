@@ -36,12 +36,11 @@ public struct NativeScreen: View {
             ?? ""
     }
     private var drawer: Element? { header?.child(qualified(controlsNamespace, "drawer")) }
-    private var menu: Element? { header?.child(qualified(controlsNamespace, "menu")) }
 
     private func dispatch(_ item: Element, isTab: Bool = false) {
         guard !runtime.loading, !runtime.saving,
               !runtime.registry.properties(item).disabled else { return }
-        if isTab && item["name"] == current { return }
+        if isTab && item["name"] == current && item["action"] != "tab" { return }
         if item["action"] == "root" { rootAction() }
         else { runtime.follow(item) }
     }
@@ -77,14 +76,19 @@ public struct NativeScreen: View {
             labels: labels,
             excludingTopLevel: ["header"],
             nativeHeader: true,
+            managesTasks: false,
             titleMenu: { screen in
                 guard let titleMenu = screen.child("header")?
                     .child(qualified(controlsNamespace, "menu")) else { return nil }
                 return AnyView(
                     ForEach(Array(titleMenu.children.enumerated()), id: \.offset) { _, item in
-                        Button(item.text.isEmpty ? item["label"] : item.text) {
+                        Button {
                             if item["action"] == "root" { rootAction() }
                             else { runtime.follow(item) }
+                        } label: {
+                            let title = item.text.isEmpty ? item["label"] : item.text
+                            if item["selected"] == "true" { Label(title, systemImage: "checkmark") }
+                            else { Text(title) }
                         }
                         .disabled(runtime.loading || runtime.saving ||
                                   runtime.registry.properties(item).disabled)
@@ -92,17 +96,43 @@ public struct NativeScreen: View {
                 )
             },
             toolbarAction: { screen in
-                guard let screenDrawer = screen.child("header")?
-                    .child(qualified(controlsNamespace, "drawer")) else { return nil }
-                return AnyView(
-                    Button(screenDrawer["label"], systemImage: "line.3.horizontal") {
-                        drawerPresented = true
-                    }
-                    .disabled(runtime.loading || runtime.saving)
-                )
+                let header = screen.child("header")
+                let actions = header?.child(qualified(controlsNamespace, "actions"))
+                let drawer = header?.child(qualified(controlsNamespace, "drawer"))
+                guard actions != nil || drawer != nil else { return nil }
+                return AnyView(toolbar(actions, drawer: drawer))
             }
         )
             .sheet(isPresented: $drawerPresented) { drawerSheet }
+    }
+
+    private func toolbar(_ actions: Element?, drawer: Element?) -> some View {
+        HStack {
+            ForEach(Array((actions?.children ?? []).enumerated()), id: \.offset) { _, item in
+                if item.tag == "item" {
+                    Button(item["label"], systemImage: Self.symbol(item["icon"])) { dispatch(item) }
+                        .labelStyle(.iconOnly)
+                        .disabled(runtime.registry.properties(item).disabled)
+                } else if item.tag == qualified(controlsNamespace, "menu") {
+                    Menu(item["label"], systemImage: item["icon"].isEmpty ? "ellipsis" : Self.symbol(item["icon"])) {
+                        ForEach(Array(item.children.enumerated()), id: \.offset) { _, option in
+                            Button(option.text.isEmpty ? option["label"] : option.text,
+                                   role: option["destructive"] == "true" ? .destructive : nil) {
+                                dispatch(option)
+                            }
+                            .disabled(runtime.registry.properties(option).disabled)
+                        }
+                    }
+                    .labelStyle(.iconOnly)
+                    .disabled(runtime.registry.properties(item).disabled)
+                }
+            }
+            if let drawer {
+                Button(drawer["label"], systemImage: "line.3.horizontal") { drawerPresented = true }
+                    .labelStyle(.iconOnly)
+            }
+        }
+        .disabled(runtime.loading || runtime.saving)
     }
 
     private var drawerSheet: some View {
@@ -169,7 +199,7 @@ public struct NativeScreen: View {
     }
 
     public var body: some View {
-        Group {
+        ZStack {
             if displayedTabs.isEmpty {
                 remotePage()
             } else {
@@ -192,6 +222,16 @@ public struct NativeScreen: View {
                 }
             }
         }
+        // A tab switch removes the old page before its replacement GET completes.
+        .bracketTasks(runtime)
+        .sheet(isPresented: Binding(get: { runtime.presented != nil }, set: { shown in
+            if !shown { runtime.dismissPresented() }
+        })) {
+            if let child = runtime.presented {
+                NativeScreen(runtime: child, labels: labels, rootAction: rootAction)
+                    .interactiveDismissDisabled(child.saving)
+            }
+        }
         .onChange(of: screen?.id, initial: true) { _, _ in
             updateSavedTabsForScreen()
         }
@@ -204,8 +244,23 @@ public struct NativeScreen: View {
         }
     }
 
-    private static func symbol(_ name: String) -> String {
+    nonisolated static func symbol(_ name: String) -> String {
         switch name {
+        case "home": "house"
+        case "grid": "square.grid.2x2"
+        case "receipt": "receipt"
+        case "avatar": "person.crop.circle"
+        case "filter": "line.3.horizontal.decrease.circle"
+        case "edit": "pencil"
+        case "share": "square.and.arrow.up"
+        case "car": "car"
+        case "history": "clock.arrow.circlepath"
+        case "business": "building.2"
+        case "settings": "gearshape"
+        case "privacy": "lock"
+        case "help": "questionmark.circle"
+        case "music": "music.note"
+        case "next": "chevron.right"
         case "wallet": "wallet.pass"
         case "book": "book"
         case "heart": "heart"

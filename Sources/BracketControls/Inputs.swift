@@ -88,9 +88,19 @@ private struct SearchInput: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField(node["placeholder"].isEmpty ? "Search" : node["placeholder"], text: $value).focused($focused)
-                if !value.isEmpty { Button("Clear", systemImage: "xmark.circle.fill") { value = "" }.labelStyle(.iconOnly) }
+                    .submitLabel(.search)
+                    .onSubmit { submit() }
+                if !value.isEmpty {
+                    Button(node["clear-label"].isEmpty ? "Clear" : node["clear-label"], systemImage: "xmark.circle.fill") {
+                        value = ""
+                        if !node["value"].isEmpty { submit() }
+                    }.labelStyle(.iconOnly)
+                }
             }
+            .padding(10)
+            .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
             if node["autocomplete"] == "true" && focused {
                 ForEach(suggestions.indices, id: \.self) { i in
                     let option = suggestions[i]
@@ -99,6 +109,12 @@ private struct SearchInput: View {
                         .disabled(context.registry.properties(option).disabled)
                 }
             }
+        }
+    }
+    private func submit() {
+        if let action = node.children.first(where: { $0.tag == "behavior" && $0["trigger"] == "submit" }) {
+            focused = false
+            context.send(action)
         }
     }
 }
