@@ -7,9 +7,11 @@ next: false
 
 import NativeDemo from '../../../components/NativeDemo.astro'
 
-Book club uses the HTTP runtime for navigation and plain form submissions. The [Controls plugin](/plugins/controls) adds the menu and sheet. The app registers its own `books:featured` element through the same [registry](/plugins/custom-plugins).
+Choose a book to change the poster and discussion question. Open **Next meeting** to try the RSVP sheet, then suggest a title and preview the server’s response.
 
 <NativeDemo demo="book-club" />
+
+The [Controls plugin](/plugins/controls) adds the menu and sheet. The app registers `books:featured` through the same [registry](/plugins/custom-plugins). The RSVP stays on the device. **Preview** posts the suggestion over HTTP and replaces just the form.
 
 Start the Go server on port 8790:
 

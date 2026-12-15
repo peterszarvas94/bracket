@@ -1,64 +1,62 @@
-<doc xmlns="https://hyperview.org/hyperview">
+<doc xmlns="https://hyperview.org/hyperview" xmlns:reader="urn:example:reader">
   <screen id="shelf">
     <styles>
-      <style id="title" fontSize="32" fontWeight="bold"/>
-      <style id="heading" fontSize="19" fontWeight="bold"/>
-      <style id="author" fontSize="15" color="#777C86"/>
-      <style id="book" padding="5" flexDirection="row"/>
-      <style id="cover" width="50" height="70" resizeMode="contain"/>
+      <style id="heading" fontSize="21" fontWeight="bold"/>
+      <style id="cover" width="60" height="84" resizeMode="contain"/>
+      <style id="large" width="105" height="147" resizeMode="contain"/>
+      <style id="year" fontRole="caption"/>
+      <style id="onOcean" color="#A1F1E3"/>
       <style id="row" flexDirection="row"/>
     </styles>
     <body>
-      <header><text style="title">Reading list</text></header>
+      <header><reader:title>Reading list</reader:title></header>
       <section-list sticky-section-titles="false">
-        <section-title id="current"><text style="heading">This month</text></section-title>
-        <item key="winter" style="book">
-          <image id="The-Left-Hand-of-Darkness" source="./covers/winter.png" style="cover"
-                 action="toggle" target="winter-year"/>
-          <view>
-            <text>The Left Hand of Darkness</text>
-            <text style="author">Ursula K. Le Guin</text>
-            <text id="winter-year" hide="true">Published in 1969</text>
-          </view>
+        <item key="winter">
+          <reader:book title="The Left Hand of Darkness" author="Ursula K. Le Guin" label="Now reading">
+            <image id="The Left Hand of Darkness" source="./covers/winter.png" style="large"
+                   action="toggle" target="winter-year"/>
+            <text id="winter-year" style="year onOcean" hide="true">Published in 1969</text>
+            <reader:progress name="page" value="164" pages="304"/>
+          </reader:book>
         </item>
+        <section-title id="queue"><text style="heading">Up next</text></section-title>
         <items>
-          <section-title id="queue"><text style="heading">Up next</text></section-title>
-          <item key="solaris" style="book">
-            <image id="Solaris" source="./covers/solaris.png" style="cover"
-                   action="toggle" target="solaris-year"/>
-            <view>
-              <text>Solaris</text>
-              <text style="author">Stanisław Lem</text>
-              <text id="solaris-year" hide="true">Published in 1961</text>
-            </view>
+          <item key="solaris">
+            <reader:book title="Solaris" author="Stanisław Lem">
+              <image id="Solaris" source="./covers/solaris.png" style="cover"
+                     action="toggle" target="solaris-year"/>
+              <text id="solaris-year" style="year" hide="true">Published in 1961</text>
+              <reader:favorite name="favorite-solaris" label="Solaris"/>
+            </reader:book>
           </item>
-          <item key="kindred" style="book">
-            <image id="Kindred" source="./covers/kindred.png" style="cover"
-                   action="toggle" target="kindred-year"/>
-            <view>
-              <text>Kindred</text>
-              <text style="author">Octavia E. Butler</text>
-              <text id="kindred-year" hide="true">Published in 1979</text>
-            </view>
+          <item key="kindred">
+            <reader:book title="Kindred" author="Octavia E. Butler">
+              <image id="Kindred" source="./covers/kindred.png" style="cover"
+                     action="toggle" target="kindred-year"/>
+              <text id="kindred-year" style="year" hide="true">Published in 1979</text>
+              <reader:favorite name="favorite-kindred" label="Kindred" value="on"/>
+            </reader:book>
           </item>
         </items>
       </section-list>
-      <view style="row">
-        <text action="toggle" target="prompt">Writing prompt</text>
-        <text action="set-value" target="note" new-value="">Clear note</text>
-      </view>
-      <text id="prompt" hide="true">Which scene would you read again?</text>
-      <form id="notes">
-        <text-field id="note" name="note" placeholder="Reading notes" multiline="true"/>
-        <picker-field name="status" placeholder="Status" value="reading">
-          <picker-item label="Reading" value="reading"/>
-          <picker-item label="Finished" value="done"/>
-        </picker-field>
+      <reader:journal label="Reading journal">
         <view style="row">
-          <text>Share at book club</text>
-          <switch name="share"/>
+          <text action="toggle" target="prompt">Writing prompt</text>
+          <text action="set-value" target="note" new-value="">Clear note</text>
         </view>
-      </form>
+        <text id="prompt" hide="true">Which scene would you read again?</text>
+        <form id="notes">
+          <text-field id="note" name="note" placeholder="Reading notes" multiline="true"/>
+          <picker-field name="status" placeholder="Status" value="reading">
+            <picker-item label="Reading" value="reading"/>
+            <picker-item label="Finished" value="done"/>
+          </picker-field>
+          <view style="row">
+            <text>Share at book club</text>
+            <switch name="share"/>
+          </view>
+        </form>
+      </reader:journal>
     </body>
   </screen>
 </doc>

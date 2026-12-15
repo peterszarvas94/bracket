@@ -4,7 +4,7 @@ export const families = {
   "Buttons and choices": [
     ["Button", "Button", "Button", "<button>", "Core", "text with a press action"],
     ["Image button", "Button with Image", "IconButton", "<input type=image> (submit)", "Core", "image with a press action"],
-    ["Toggle button", "Toggle with .button style", "IconToggleButton", "+button, aria-pressed", "Gap", "Pressed state"],
+    ["Toggle button", "Toggle with .button style", "IconToggleButton", "+button, aria-pressed", "Example", "reader:favorite in Reading list"],
     ["Floating action button", "+Button in overlay", "FloatingActionButton", "+fixed button", "Gap", "Floating placement"],
     ["Switch", "Toggle", "Switch", "<input type=checkbox switch> (falls back to checkbox)", "Core", "switch sends on or off"],
     ["Checkbox", "Toggle with .button style", "Checkbox", "<input type=checkbox>", "Core", "select-multiple with one option"],
@@ -14,7 +14,7 @@ export const families = {
     ["Dropdown picker", "Picker, .menu style", "ExposedDropdownMenuBox", "<select>", "Core", "picker-field, picker-item"],
     ["Segmented control", "Picker, .segmented style", "SegmentedButton", "+styled radio group", "Partial", "Simple horizontal select-single on iOS"],
     ["Filter chip", "+Toggle with custom style", "FilterChip", "+styled checkbox", "Gap", "Chip styling"],
-    ["Slider", "Slider", "Slider", "<input type=range>", "Gap", "Numeric value and step"],
+    ["Slider", "Slider", "Slider", "<input type=range>", "Example", "reader:progress in Reading list"],
     ["Range slider", "+Two coordinated sliders", "RangeSlider", "+two range inputs", "Gap", "Lower and upper bounds"],
     ["Stepper", "Stepper", "+Buttons and value", "<input type=number>", "Gap", "Increment and decrement"],
   ],
