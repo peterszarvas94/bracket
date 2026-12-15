@@ -58,6 +58,7 @@ extension Runtime {
         var result = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 35)
         result.httpMethod = method
         for (key, value) in headers(url, method) { result.setValue(value, forHTTPHeaderField: key) }
+        result.setValue("ios", forHTTPHeaderField: "Bracket-Platform")
         result.setValue(accept, forHTTPHeaderField: "Accept")
         return result
     }

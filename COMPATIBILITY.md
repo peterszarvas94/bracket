@@ -15,12 +15,13 @@ installs its plugin there.
 | HXML | SwiftUI | Compose | Package |
 | --- | --- | --- | --- |
 | `doc`, `screen`, `body`, `header`, `view` | Stacks | Columns and rows | Renderer |
+| `spacer`, `divider` | Flexible row space, horizontal rule | Weighted row space, horizontal rule | Renderer |
 | `text` | Text or button | Text or button | Renderer |
 | `image` | App bundle or data URI | App assets or data URI | Renderer |
 | `list`, `item`, `items` | List or lazy stack | LazyColumn or column | Renderer |
 | `section-list`, `section-title` | Inline headings and keyed rows | Inline headings and keyed rows | Renderer |
 | `styles`, `style`, `style="a b"` | Named rules | Named rules | Renderer |
-| `form`, `text-field` | Single-line or multiline text field | Single-line or multiline outlined field | Renderer |
+| `form`, `text-field` | TextField or SecureField | OutlinedTextField with optional masking | Renderer |
 | `picker-field`, `picker-item` | Picker | Dropdown | Renderer |
 | `switch` | Toggle | Switch | Renderer |
 | `select-single`, `option` | Segmented picker or toggles | Radio buttons | Renderer |
@@ -49,13 +50,7 @@ installs its plugin there.
   pass `scrollable: true` (Swift) or `scrollable = true` (Kotlin) instead
   of wrapping the screen in another scroll view.
 - Put `styles` directly inside `screen`. Rules are matched by `id` and applied
-  in reference order, last property wins. Supported: `flexDirection="row"`
-  (default column), numeric `padding`, `fontSize`, `fontWeight="bold"`, and
-  `color`/`backgroundColor` in `#RRGGBB`. Text properties apply to text.
-  Layout uses platform spacing, not a full flexbox engine.
-- Prefer `fontRole="largeTitle"`, `title`, `headline` or `caption` for text.
-  Roles use SwiftUI text styles and Material typography, taking precedence
-  over a numeric `fontSize`.
+  in reference order, last property wins. See [Layout and styling](#layout-and-styling).
 - `image` accepts `source="./covers/solaris.png"` or a standard base64
   `data:image/png` or `data:image/jpeg` URI. Use `.png`, `.jpg` or `.jpeg`
   for bundled files. Supply positive numeric `width` and `height` in a named
@@ -85,7 +80,9 @@ installs its plugin there.
   on the render context. Declare `xmlns:bind="urn:bracket:bind"`.
   The literal `label` is the fallback. Bindings use names, not expressions.
 - Set `value` and `placeholder` on text fields and pickers. Use `multiline="true"`
-  for line breaks. Keyboard hints: `default`, `number-pad`, `decimal-pad`,
+  for line breaks. `secure="true"` masks a single line even with `multiline`
+  set. It only changes input presentation; binding and submission still use
+  the original value. `keyboard-type` hints: `default`, `number-pad`, `decimal-pad`,
   `phone-pad`, `email-address` and `url`. Picker items use `label` and `value`.
 - A switch sends `on` or `off` (default). Use direct `option` children with
   distinct `value` attributes and a `text` label. `selected="true"` sets the
@@ -131,6 +128,92 @@ installs its plugin there.
   same-origin `Location` starts a new document GET. Resolve `Location`
   against the write URL. If it matches the previous entry, return to that
   entry; otherwise replace the current one. Use HTTPS beyond local development.
+
+### Layout and styling
+
+```xml
+<screen xmlns="https://hyperview.org/hyperview">
+  <styles>
+    <style id="card" padding="16" gap="10" cornerRadius="14"
+           backgroundColor="surfaceVariant" borderWidth="1" borderColor="accent"/>
+    <style id="row" flexDirection="row" alignItems="center" gap="4"/>
+    <style id="title" fontRole="title" fontFamily="serif" fontWeight="semibold"/>
+    <style id="note" color="secondary" numberOfLines="2"/>
+  </styles>
+  <body>
+    <view style="card">
+      <view style="row">
+        <text style="title">Solaris</text>
+        <spacer min="8"/>
+        <text>1961</text>
+      </view>
+      <divider/>
+      <text style="note">Stanisław Lem</text>
+    </view>
+  </body>
+</screen>
+```
+
+- `body`, `view`, `header`, `form` and `item` stack vertically by default.
+  Use `flexDirection="row"` for a row. `gap` sets the space between children.
+  `alignItems` places them across the stack: `start`, `center` or `end`.
+- A `spacer` takes remaining width in a row. Elsewhere it adds only its
+  `min` height (default zero). A `divider` draws a horizontal line.
+- `paddingHorizontal` and `paddingVertical` override `padding` on their axis.
+  `cornerRadius` clips the background and content. Set both `borderWidth`
+  and `borderColor` for an outline. Layout dimensions use points or dp, from 0 to 2048.
+- `color`, `backgroundColor` and `borderColor` take `#RRGGBB` or a theme color:
+  `primary` and `secondary` for text, `accent` for emphasis, `surface` and
+  `surfaceVariant` for backgrounds.
+- On `text`, `fontRole` (`largeTitle`, `title`, `headline`, `caption`) uses
+  platform typography and takes precedence over numeric `fontSize`. Choose a
+  `fontWeight` (`medium`, `semibold`, `bold`) or `fontFamily` (`serif`, `monospace`).
+  `textAlign` aligns lines within the text (`start`, `center`, `end`).
+  `numberOfLines` limits the text to a positive number of lines.
+
+See the [Book club form](examples/plain/shelf.templ) for a styled preview card.
+
+### Platform-specific HXML
+
+Leave `platform` off for shared markup. Use `platform="ios"` or
+`platform="android"` on an element, style or behavior to include it on
+one platform. This works in bundled documents and remote responses.
+
+```xml
+<screen xmlns="https://hyperview.org/hyperview">
+  <styles>
+    <style id="segments" platform="ios" flexDirection="row"/>
+  </styles>
+  <body>
+    <form id="preferences">
+      <text>Format</text>
+      <select-single platform="ios" name="format" style="segments">
+        <option value="print" selected="true"><text>Print</text></option>
+        <option value="audio"><text>Audio</text></option>
+      </select-single>
+      <picker-field platform="android" name="format" value="print">
+        <picker-item value="print" label="Print"/>
+        <picker-item value="audio" label="Audio"/>
+      </picker-field>
+    </form>
+  </body>
+</screen>
+```
+
+Only the matching field contributes `format`. The parser excludes other
+branches before bindings, actions, list keys and submission. In contrast,
+`hide="true"` preserves the field. Values match exactly; an empty or unknown
+value excludes the branch. Keep document and fragment roots shared: a
+nonmatching root fails to parse.
+
+Often a single control is enough. [Book club](examples/plain/shelf.templ)
+uses the iOS-only `segments` style on one shared `select-single`. Android
+ignores the missing style and stacks the choices.
+
+For remote documents, the runtime also sends `Bracket-Platform: ios` or
+`Bracket-Platform: android` on reads, writes and subscriptions. This is a
+presentation hint. Use a shared fallback for clients without the header,
+including older clients that ignore `platform` attributes.
 
 ### App-owned HTTP sessions
 
@@ -204,13 +287,33 @@ read timeout; iOS uses a 35-second request timeout.
 
 Use `github.com/peterszarvas94/bracket/brackethttp` for negotiation. Only
 explicit HXML media types select native output; absent or wildcard `Accept`
-defaults to HTML. `Respond` sets `Vary: Accept` and the appropriate media type.
+defaults to HTML. `Respond` varies by `Accept` and also by `Bracket-Platform`
+for HXML. The platform header alone never selects HXML.
 Pass `true` for a fragment (`application/vnd.hyperview_fragment+xml`).
 
 ```go
 views := brackethttp.Views{HTML: Web(model), HXML: Native(model)}
 views.Respond(w, r, false)
 ```
+
+Use `brackethttp.Platform(r)` when the server should choose a template.
+It returns `ios`, `android` or an empty string. Keep a shared fallback:
+
+```go
+native := Shared(model)
+switch brackethttp.Platform(r) {
+case "ios":
+    native = IOS(model)
+case "android":
+    native = Android(model)
+}
+views := brackethttp.Views{HTML: Web(model), HXML: native}
+views.Respond(w, r, false)
+```
+
+If you write platform-specific responses yourself, add `Bracket-Platform`
+to `Vary`. For small differences inside one document, use `platform` on
+the individual elements instead.
 
 Use explicit closing tags for HXML and escape dynamic text and attributes via
 templ. Keep validation, authorization and actions in the application. Neither

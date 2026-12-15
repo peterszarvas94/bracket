@@ -16,6 +16,27 @@ const (
 	Fragment = "application/vnd.hyperview_fragment+xml"
 )
 
+// Platform returns the requested Bracket-Platform hint ("ios" or "android").
+// It returns an empty string when the hint is missing, unknown, or conflicting.
+// Responses with platform-specific HXML outside Views.Respond should vary their
+// cache key on Bracket-Platform.
+func Platform(r *http.Request) string {
+	var platform string
+	for _, line := range r.Header.Values("Bracket-Platform") {
+		for _, value := range strings.Split(line, ",") {
+			value = strings.ToLower(strings.TrimSpace(value))
+			if value != "ios" && value != "android" {
+				return ""
+			}
+			if platform != "" && platform != value {
+				return ""
+			}
+			platform = value
+		}
+	}
+	return platform
+}
+
 // Native requires an explicit HXML preference. Browsers and wildcard requests
 // default to HTML. text/event-stream describes the envelope, not the payload.
 func Native(r *http.Request) bool {
@@ -63,6 +84,9 @@ func (v Views) selectView(native bool) templ.Component {
 func (v Views) Respond(w http.ResponseWriter, r *http.Request, fragment bool) {
 	w.Header().Add("Vary", "Accept")
 	native := Native(r)
+	if native {
+		w.Header().Add("Vary", "Bracket-Platform")
+	}
 	component := v.selectView(native)
 	if component == nil {
 		http.Error(w, "Representation unavailable", http.StatusNotAcceptable)

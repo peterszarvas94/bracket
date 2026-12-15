@@ -1,7 +1,10 @@
 package dev.bracket.renderer
 
 import android.util.Log
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -14,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
@@ -22,7 +26,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -211,7 +221,9 @@ class RenderContext internal constructor(
         }
     }
 
-    @Composable fun Children(node: Element) {
+    @Composable fun Children(node: Element) = children(node, null)
+
+    @Composable private fun children(node: Element, rowSpacer: Modifier?) {
         if (node.tag == "list" || node.tag == "section-list") {
             for ((i, row) in node.listRows().withIndex()) {
                 key(row.rowKey(i)) { Render(row) }
@@ -229,11 +241,15 @@ class RenderContext internal constructor(
             RenderContext(registry, drafts, node, root, styles, follow, enabled, fields)
         } else this
         for ((i, child) in node.children.withIndex()) {
-            key(child.attributes["id"] ?: child.attributes["key"] ?: i) { next.Render(child) }
+            key(child.attributes["id"] ?: child.attributes["key"] ?: i) {
+                next.render(node = child, rowSpacer = rowSpacer)
+            }
         }
     }
 
-    @Composable fun Render(node: Element) {
+    @Composable fun Render(node: Element) = render(node, null)
+
+    @Composable private fun render(node: Element, rowSpacer: Modifier?) {
         if (node.tag in listOf("styles", "style", "behavior")) return
         val props = registry.properties(node)
         if (!visible(node, props)) return
@@ -242,13 +258,23 @@ class RenderContext internal constructor(
         val style = buildMap {
             for (id in node["style"].split(' ')) styles[id]?.let { putAll(it.attributes) }
         }
-        val padding = style["padding"]?.toFloatOrNull() ?: 0f
-        val modifier = Modifier.padding(padding.dp)
+        val padding = dimension(style["padding"]) ?: 0.dp
+        val horizontalPadding = dimension(style["paddingHorizontal"]) ?: padding
+        val verticalPadding = dimension(style["paddingVertical"]) ?: padding
+        val radius = dimension(style["cornerRadius"]) ?: 0.dp
+        val shape = RoundedCornerShape(radius)
         val background = color(style["backgroundColor"], Color.Transparent)
-        val styled = padding != 0f || background != Color.Transparent
+        val borderColor = color(style["borderColor"], Color.Transparent)
+        val borderWidth = dimension(style["borderWidth"]) ?: 0.dp
+        var decoration: Modifier = Modifier
+        if (radius > 0.dp) decoration = decoration.clip(shape)
+        if (background != Color.Transparent) decoration = decoration.background(background, shape)
+        if (borderWidth > 0.dp && borderColor != Color.Transparent) decoration = decoration.border(borderWidth, borderColor, shape)
+        val modifier = Modifier.padding(horizontal = horizontalPadding, vertical = verticalPadding)
+        val styled = horizontalPadding != 0.dp || verticalPadding != 0.dp || decoration != Modifier
         val custom = registry.elements[node.tag]
         if (custom != null) {
-            if (styled) StyledCustom(modifier, background) { custom(context, node) }
+            if (styled) StyledCustom(decoration, modifier) { custom(context, node) }
             else custom(context, node)
             return
         }
@@ -256,8 +282,14 @@ class RenderContext internal constructor(
         val (value, edit) = alias ?: drafts.binding(form, node, props)
         val field = registry.fields[node.tag]
         if (field != null) {
-            if (styled) StyledCustom(modifier, background) { field(context, node, value, edit) }
+            if (styled) StyledCustom(decoration, modifier) { field(context, node, value, edit) }
             else field(context, node, value, edit)
+            return
+        }
+        if (node.tag == "spacer") {
+            val minimum = dimension(node["min"]) ?: 0.dp
+            val space = rowSpacer?.widthIn(min = minimum) ?: Modifier.height(minimum)
+            Spacer(space.then(decoration).then(modifier))
             return
         }
         val focus = LocalFocusManager.current
@@ -290,12 +322,14 @@ class RenderContext internal constructor(
                     }) { Text(option[ALERT, "label"]) }
                 })
         }
-        Surface(color = background, contentColor = LocalContentColor.current) {
+        Surface(modifier = decoration, color = Color.Transparent, contentColor = LocalContentColor.current) {
             when (node.tag) {
+                "divider" -> HorizontalDivider(modifier = modifier, color = LocalContentColor.current.copy(alpha = 0.25f))
                 "image" -> HXMLImage(node, style, modifier, enabled, if (action == null) null else ::press)
                 "text-field" -> OutlinedTextField(value, edit, modifier.fillMaxWidth(), enabled = enabled,
-                    label = { Text(node["placeholder"]) }, singleLine = node["multiline"] != "true",
-                    keyboardOptions = KeyboardOptions(keyboardType = when (node["keyboard-type"]) {
+                    label = { Text(node["placeholder"]) }, singleLine = node["secure"] == "true" || node["multiline"] != "true",
+                    visualTransformation = if (node["secure"] == "true") PasswordVisualTransformation() else VisualTransformation.None,
+                    keyboardOptions = KeyboardOptions(keyboardType = if (node["secure"] == "true") KeyboardType.Password else when (node["keyboard-type"]) {
                         "number-pad" -> KeyboardType.Number
                         "decimal-pad" -> KeyboardType.Decimal
                         "phone-pad" -> KeyboardType.Phone
@@ -308,6 +342,7 @@ class RenderContext internal constructor(
                 "select-single", "select-multiple" -> context.Choices(node, modifier, style["flexDirection"] == "row")
                 "picker-field" -> Picker(node, value, edit, modifier, enabled)
                 "text" -> {
+                    val lines = style["numberOfLines"]?.toIntOrNull()?.takeIf { it > 0 }
                     val label: @Composable () -> Unit = {
                         Text(alias?.value ?: props.text, color = color(style["color"], Color.Unspecified),
                             style = when (style["fontRole"]) {
@@ -319,7 +354,25 @@ class RenderContext internal constructor(
                                     style["fontSize"]?.toFloatOrNull()?.let { base.copy(fontSize = it.sp) } ?: base
                                 }
                             },
-                            fontWeight = if (style["fontWeight"] == "bold") FontWeight.Bold else null)
+                            fontWeight = when (style["fontWeight"]) {
+                                "bold" -> FontWeight.Bold
+                                "medium" -> FontWeight.Medium
+                                "semibold" -> FontWeight.SemiBold
+                                else -> null
+                            },
+                            textAlign = when (style["textAlign"]) {
+                                "start" -> TextAlign.Start
+                                "center" -> TextAlign.Center
+                                "end" -> TextAlign.End
+                                else -> null
+                            },
+                            maxLines = lines ?: Int.MAX_VALUE,
+                            overflow = if (lines == null) TextOverflow.Clip else TextOverflow.Ellipsis,
+                            fontFamily = when (style["fontFamily"]) {
+                                "serif" -> FontFamily.Serif
+                                "monospace" -> FontFamily.Monospace
+                                else -> null
+                            })
                     }
                     if (action != null) Button(onClick = ::press, modifier = modifier, enabled = enabled) { label() }
                     else Box(modifier) { label() }
@@ -331,9 +384,22 @@ class RenderContext internal constructor(
                     val layout = if (node.tag == "section-title") modifier.semantics(mergeDescendants = true) { heading() }
                         else modifier
                     val box = if (action != null) layout.clickable(enabled = enabled, onClick = ::press).padding(12.dp) else layout
-                    if (style["flexDirection"] == "row") Row(box, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically) { context.Children(node) }
-                    else Column(box, verticalArrangement = Arrangement.spacedBy(12.dp)) { context.Children(node) }
+                    val gap = dimension(style["gap"])
+                    if (style["flexDirection"] == "row") {
+                        Row(box, horizontalArrangement = Arrangement.spacedBy(gap ?: 8.dp),
+                            verticalAlignment = when (style["alignItems"]) {
+                                "start" -> Alignment.Top
+                                "end" -> Alignment.Bottom
+                                else -> Alignment.CenterVertically
+                            }) { context.children(node, Modifier.weight(1f)) }
+                    } else {
+                        Column(box, verticalArrangement = Arrangement.spacedBy(gap ?: 12.dp),
+                            horizontalAlignment = when (style["alignItems"]) {
+                                "center" -> Alignment.CenterHorizontally
+                                "end" -> Alignment.End
+                                else -> Alignment.Start
+                            }) { context.Children(node) }
+                    }
                 }
                 else -> LaunchedEffect(node.tag) { Log.w("Bracket", "Unsupported HXML element: ${node.tag}") }
             }
@@ -375,13 +441,21 @@ class RenderContext internal constructor(
 
 data class BoundValue(val value: String, val edit: (String) -> Unit)
 
-private fun color(hex: String?, fallback: Color): Color {
-    if (hex?.length != 7 || hex[0] != '#') return fallback
-    return hex.drop(1).toIntOrNull(16)?.let { Color(it or 0xff000000.toInt()) } ?: fallback
+private fun dimension(value: String?): Dp? = value?.toFloatOrNull()?.takeIf { it in 0f..2048f }?.dp
+
+@Composable private fun color(name: String?, fallback: Color): Color = when (name) {
+    "primary" -> MaterialTheme.colorScheme.onSurface
+    "secondary" -> MaterialTheme.colorScheme.onSurfaceVariant
+    "accent" -> MaterialTheme.colorScheme.primary
+    "surface" -> MaterialTheme.colorScheme.surface
+    "surfaceVariant" -> MaterialTheme.colorScheme.surfaceVariant
+    else -> if (name?.length == 7 && name[0] == '#') {
+        name.drop(1).toIntOrNull(16)?.let { Color(it or 0xff000000.toInt()) } ?: fallback
+    } else fallback
 }
 
-@Composable private fun StyledCustom(modifier: Modifier, background: Color, content: @Composable () -> Unit) {
-    Surface(color = background, contentColor = LocalContentColor.current) {
+@Composable private fun StyledCustom(decoration: Modifier, modifier: Modifier, content: @Composable () -> Unit) {
+    Surface(modifier = decoration, color = Color.Transparent, contentColor = LocalContentColor.current) {
         Box(modifier) { content() }
     }
 }

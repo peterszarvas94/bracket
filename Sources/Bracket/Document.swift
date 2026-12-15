@@ -58,6 +58,10 @@ public final class Document: NSObject, XMLParserDelegate {
     private var stack: [Element] = []
     private var prefixes: [String: [String]] = [:]
 
+    private static func includes(_ element: Element) -> Bool {
+        element.attributes["platform"].map { $0 == "ios" } ?? true
+    }
+
     public static func parse(_ data: Data) throws -> Element {
         guard let xml = String(data: data, encoding: .utf8), !xml.contains("<!DOCTYPE") else {
             throw URLError(.cannotParseResponse)
@@ -68,7 +72,7 @@ public final class Document: NSObject, XMLParserDelegate {
         parser.shouldReportNamespacePrefixes = true
         parser.shouldResolveExternalEntities = false
         parser.delegate = reader
-        guard parser.parse(), reader.stack.count == 1, let root = reader.stack.first else {
+        guard parser.parse(), reader.stack.count == 1, let root = reader.stack.first, includes(root) else {
             throw URLError(.cannotParseResponse)
         }
         return root
@@ -103,7 +107,7 @@ public final class Document: NSObject, XMLParserDelegate {
     public func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) {
         if stack.count > 1 {
             let child = stack.removeLast()
-            stack[stack.count - 1].append(child)
+            if Self.includes(child) { stack[stack.count - 1].append(child) }
         }
     }
 }

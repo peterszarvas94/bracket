@@ -66,17 +66,6 @@ private fun Registry.installClub(omitFeatured: Boolean) {
             Text(node.text, style = MaterialTheme.typography.titleMedium)
         }
     }
-    for (name in listOf("panel", "summary")) {
-        element(BOOKS, name) { node ->
-            val colors = MaterialTheme.colorScheme
-            Surface(shape = RoundedCornerShape(20.dp),
-                color = if (name == "summary") colors.primaryContainer else colors.surfaceContainer) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Children(node)
-                }
-            }
-        }
-    }
 }
 
 @Composable
