@@ -228,21 +228,7 @@ public struct NativeScreen: View {
             if !shown { runtime.requestDismissPresented() }
         })) {
             if let child = runtime.presented {
-                NativeScreen(runtime: child, labels: labels, rootAction: rootAction)
-                    .interactiveDismissDisabled(child.saving)
-                    .confirmationDialog(child.discardConfirmation?["discard-title"] ?? "",
-                                        isPresented: Binding(
-                                            get: { child.discardConfirmation != nil },
-                                            set: { if !$0 { child.cancelDiscard() } }
-                                        ),
-                                        titleVisibility: .visible) {
-                        Button(child.discardConfirmation?["discard-label"] ?? "Discard", role: .destructive) {
-                            child.confirmDiscard()
-                        }
-                        Button(child.discardConfirmation?["cancel-label"] ?? "Cancel", role: .cancel) {
-                            child.cancelDiscard()
-                        }
-                    }
+                PresentedNativeScreen(runtime: child, labels: labels, rootAction: rootAction)
             }
         }
         .onChange(of: screen?.id, initial: true) { _, _ in
@@ -254,8 +240,8 @@ public struct NativeScreen: View {
         .onChange(of: current) { _, _ in
             guard screen != nil, !tabs.isEmpty else { return }
             rememberTabs()
-        }
     }
+}
 
     nonisolated static func symbol(_ name: String) -> String {
         switch name {
@@ -285,5 +271,43 @@ public struct NativeScreen: View {
         case "logout": "rectangle.portrait.and.arrow.right"
         default: name.isEmpty ? "circle" : name
         }
+    }
+}
+
+/// Owns sheet-only state so changes in the child runtime update its dismissal UI.
+private struct PresentedNativeScreen: View {
+    @ObservedObject private var runtime: Runtime
+    private let labels: RuntimeLabels
+    private let rootAction: () -> Void
+
+    init(runtime: Runtime, labels: RuntimeLabels, rootAction: @escaping () -> Void) {
+        self.runtime = runtime
+        self.labels = labels
+        self.rootAction = rootAction
+    }
+
+    private var hasUnsavedChanges: Bool {
+        guard let form = runtime.discardForm else { return false }
+        return runtime.drafts.hasChanges(in: form, registry: runtime.registry)
+    }
+
+    var body: some View {
+        NativeScreen(runtime: runtime, labels: labels, rootAction: rootAction)
+            // SwiftUI cannot reliably present a confirmation from an interactive
+            // sheet gesture. Protect dirty drafts there; explicit Close still asks.
+            .interactiveDismissDisabled(runtime.saving || hasUnsavedChanges)
+            .confirmationDialog(runtime.discardConfirmation?["discard-title"] ?? "",
+                                isPresented: Binding(
+                                    get: { runtime.discardConfirmation != nil },
+                                    set: { if !$0 { runtime.cancelDiscard() } }
+                                ),
+                                titleVisibility: .visible) {
+                Button(runtime.discardConfirmation?["discard-label"] ?? "Discard", role: .destructive) {
+                    runtime.confirmDiscard()
+                }
+                Button(runtime.discardConfirmation?["cancel-label"] ?? "Cancel", role: .cancel) {
+                    runtime.cancelDiscard()
+                }
+            }
     }
 }
