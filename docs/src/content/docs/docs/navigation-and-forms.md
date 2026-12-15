@@ -89,19 +89,21 @@ Use `verb="put"` to update an existing resource. To show a new page after saving
 
 When the form is inside a presented screen, add `dismiss="true"` to the
 `action="replace" verb="post"` action to apply that redirect in the presenter
-instead of leaving the destination behind the sheet:
+instead of leaving the destination behind the sheet. Use `redirect="push"` for
+a new record when Back should return to the presenting screen:
 
 ```xml
 <text action="replace" verb="post" href="/preview"
-      target="pick" dismiss="true">Save</text>
+      target="pick" dismiss="true" redirect="push">Create</text>
 ```
 
 On a `303`, Bracket dismisses the presented runtime and navigates its presenter
-to the redirect. If that destination is already visible, it refreshes it; if it
-matches the previous navigation entry, Bracket returns to that entry. Without a
-presenter, the redirect behaves normally. Other responses, including fragment
-updates and validation errors, do not dismiss the screen. The POST is never
-replayed.
+to the redirect. `redirect="push"` opens the destination above the presenter,
+so Back returns to it with a fresh GET. Without that option, an already visible
+destination is refreshed, and a match with the previous entry returns to that
+entry. Without a presenter, the redirect behaves normally. Other responses,
+including fragment updates and validation errors, do not dismiss the screen.
+The POST is never replayed.
 
 ## Handle the form in Go
 

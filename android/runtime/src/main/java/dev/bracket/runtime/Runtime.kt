@@ -165,9 +165,13 @@ open class Runtime(
 
     fun cancelDiscard() { discardConfirmation = null }
 
-    private fun receivePresentedRedirect(target: URL) {
+    private fun receivePresentedRedirect(target: URL, push: Boolean) {
         if (presented == null) return
         dismissPresented()
+        if (push) {
+            startNavigation(target, Move.Push)
+            return
+        }
         val previous = visits.getOrNull(visits.lastIndex - 1)?.url
         when {
             canGoBack && previous == target -> {
@@ -421,7 +425,7 @@ open class Runtime(
                     // Retry only the GET if the next document fails.
                     response?.status == 303 && response.redirect != null -> {
                         if (link["verb"] == "post" && link["dismiss"] == "true" && presenter != null) {
-                            presenter?.receivePresentedRedirect(response.redirect)
+                            presenter?.receivePresentedRedirect(response.redirect, link["redirect"] == "push")
                             return@launch
                         }
                         val previous = nav?.previousBackStackEntry?.arguments?.getString("url")
