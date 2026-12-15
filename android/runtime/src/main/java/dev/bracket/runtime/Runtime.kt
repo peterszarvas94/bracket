@@ -140,6 +140,20 @@ open class Runtime(
         presented = null
     }
 
+    private fun receivePresentedRedirect(target: URL) {
+        if (presented == null) return
+        dismissPresented()
+        val previous = visits.getOrNull(visits.lastIndex - 1)?.url
+        when {
+            canGoBack && previous == target -> {
+                back()
+                if (!loading) startNavigation(target, Move.Refresh)
+            }
+            path == target -> startNavigation(target, Move.Refresh)
+            else -> startNavigation(target, Move.Replace)
+        }
+    }
+
     override fun onCleared() {
         dismissPresented()
     }
@@ -381,6 +395,10 @@ open class Runtime(
                     response?.status == 422 -> updateIssue = RuntimeIssue.UpdateRejected
                     // Retry only the GET if the next document fails.
                     response?.status == 303 && response.redirect != null -> {
+                        if (link["verb"] == "post" && link["dismiss"] == "true" && presenter != null) {
+                            presenter?.receivePresentedRedirect(response.redirect)
+                            return@launch
+                        }
                         val previous = nav?.previousBackStackEntry?.arguments?.getString("url")
                         if (previous == response.redirect.toString()) {
                             back()
