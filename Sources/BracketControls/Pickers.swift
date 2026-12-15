@@ -24,7 +24,10 @@ extension Registry {
                 .disabled(context.registry.properties(node).disabled)
         }
         field(controlsNamespace, "date-range") { node, input, context in
-            DateRangePicker(label: context.attribute(node, "label"), value: input,
+            let label = context.attribute(node, "label")
+            DateRangePicker(startLabel: context.attribute(node, "start-label").isEmpty ? "\(label) · Start" : context.attribute(node, "start-label"),
+                            endLabel: context.attribute(node, "end-label").isEmpty ? "End" : context.attribute(node, "end-label"),
+                            value: input,
                             disabled: context.registry.properties(node).disabled)
         }
         field(controlsNamespace, "color") { node, input, context in
@@ -62,7 +65,8 @@ private func timeString(_ date: Date) -> String {
 }
 
 private struct DateRangePicker: View {
-    let label: String
+    let startLabel: String
+    let endLabel: String
     @Binding var value: String
     let disabled: Bool
 
@@ -75,11 +79,11 @@ private struct DateRangePicker: View {
 
     var body: some View {
         VStack(alignment: .leading) {
-            DatePicker("\(label) · Start", selection: Binding(
+            DatePicker(startLabel, selection: Binding(
                 get: { dates.0 },
                 set: { value = "\(pickerDateFormat.format($0))/\(pickerDateFormat.format(max($0, dates.1)))" }
             ), in: pickerMinimum...pickerMaximum, displayedComponents: .date)
-            DatePicker("End", selection: Binding(
+            DatePicker(endLabel, selection: Binding(
                 get: { dates.1 },
                 set: { value = "\(pickerDateFormat.format(min(dates.0, $0)))/\(pickerDateFormat.format($0))" }
             ), in: pickerMinimum...pickerMaximum, displayedComponents: .date)
