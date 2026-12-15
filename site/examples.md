@@ -41,9 +41,9 @@ Source: [SwiftUI](examples/offline/Reading.swift) and [Compose](android/offline/
 
 ## Kyoto
 
-The [homepage](/) shows an offline city guide. Both apps read the same [Kyoto document](examples/kyoto/kyoto.hxml). Each host registers `trip:guide` as a [custom element](/plugins/custom-plugins) and supplies its own tabs, sort menu and place sheet.
+The [homepage](/) plays recordings of the same offline city guide in SwiftUI and Compose. Both apps read one [Kyoto document](examples/kyoto/kyoto.hxml). Each host registers `trip:guide` as a [custom element](/plugins/custom-plugins) and supplies its own navigation and controls.
 
-Tap **Fushimi Inari** to open the sheet. Tap a heart to update **Saved**. Choose **Day plan** to see the stops in time order.
+Open the **Places** sidebar and choose **Philosopher’s Path**. Tap the heart to add it to **Saved**. Open **Day plan** to see the stops in time order, or sort by name from the **Explore** menu.
 
 ### Android emulator
 
