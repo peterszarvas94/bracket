@@ -4,10 +4,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 case "${1:-}" in
     offline) name=Reading; products="Bracket" ;;
+    kyoto) name=Kyoto; products="Bracket" ;;
     plain) name=Club; products="Bracket BracketRuntime BracketControls" ;;
     live) name=Live; products="BracketRuntime BracketDatastar" ;;
     session) name=Sessions; products="Bracket BracketRuntime BracketDatastar" ;;
-    *) echo "Usage: bash ios/host.sh offline|plain|live|session" >&2; exit 2 ;;
+    *) echo "Usage: bash ios/host.sh offline|kyoto|plain|live|session" >&2; exit 2 ;;
 esac
 host=$(mktemp -d)
 trap 'rm -rf "$host"' EXIT
@@ -26,6 +27,7 @@ mkdir -p "$app"
 cp "$bin/$name" "$app/"
 cp ios/Info.plist "$app/"
 if [[ $1 == offline ]]; then cp -R examples/offline/{reading.hxml,covers} "$app/"; fi
+if [[ $1 == kyoto ]]; then cp -R examples/kyoto/{kyoto.hxml,photos} "$app/"; fi
 id=$(echo "$name" | tr '[:upper:]' '[:lower:]')
 plutil -replace CFBundleIdentifier -string "demo.$id" "$app/Info.plist"
 for key in CFBundleName CFBundleDisplayName CFBundleExecutable; do

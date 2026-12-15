@@ -39,6 +39,33 @@ xcrun simctl launch booted demo.reading
 
 Source: [SwiftUI](examples/offline/Reading.swift) and [Compose](android/offline/src/main/java/demo/reading/Reading.kt).
 
+## Kyoto
+
+The [homepage](/) shows an offline city guide. Both apps read the same [Kyoto document](examples/kyoto/kyoto.hxml). Each host registers `trip:guide` as a [custom element](/plugins/custom-plugins) and supplies its own tabs, sort menu and place sheet.
+
+Tap **Fushimi Inari** to open the sheet. Tap a heart to update **Saved**. Choose **Day plan** to see the stops in time order.
+
+### Android emulator
+
+From the repository root with SDK 36 and a running emulator:
+
+```sh
+mise x java@21 gradle@8.13.0 android-sdk@22.0 -- gradle -p android :kyoto:installDebug
+adb -e shell am start -n demo.kyoto/.Kyoto
+```
+
+### iOS simulator
+
+On an Apple silicon Mac with Xcode and a booted simulator:
+
+```sh
+bash ios/host.sh kyoto
+xcrun simctl install booted ios/build/Kyoto.app
+xcrun simctl launch booted demo.kyoto
+```
+
+Source: [SwiftUI](examples/kyoto/Kyoto.swift) and [Compose](android/kyoto/src/main/java/demo/kyoto/Kyoto.kt).
+
 ## Book club
 
 Book club uses the HTTP runtime for navigation and plain form submissions. The [Controls plugin](/plugins/controls) adds the menu and sheet. The app registers its own `books:featured` element through the same [registry](/plugins/custom-plugins).

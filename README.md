@@ -129,6 +129,7 @@ and [Live books](examples/live/README.md) for the optional Datastar plugin.
 | Example | Server | Android | iOS simulator |
 | --- | --- | --- | --- |
 | [Reading list](examples/offline/reading.hxml) | None | `:offline:installDebug` | `bash ios/host.sh offline` |
+| [Kyoto](examples/kyoto/kyoto.hxml) | None | `:kyoto:installDebug` | `bash ios/host.sh kyoto` |
 | [Book club](examples/plain/shelf.templ) | `go run ./examples/plain` on 8790 | `:plain:installDebug` | `bash ios/host.sh plain` |
 
 Run each Android task from the root with
@@ -160,6 +161,11 @@ in `site/bracket.css`.
 
 - Browser only: stock Datastar JS 1.0.5, `ui/datastar.js` and `ui/Datastar-LICENSE.txt` (MIT).
   Source: https://github.com/starfederation/datastar/blob/v1.0.5/bundles/datastar.js
+- Kyoto photos ([Unsplash License](https://unsplash.com/license)):
+  [Higashiyama](https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e),
+  [shrine gates](https://images.unsplash.com/photo-1478436127897-769e1b3f0f36),
+  [cherry blossoms](https://images.unsplash.com/photo-1522383225653-ed111181a951)
+  and [sunset](https://images.unsplash.com/photo-1545569341-9eb8b30979d9).
 - Inter, converted to TrueType for the browser:
   `Inter-LICENSE.txt` (SIL Open Font License).
 - Google Material Symbols Outlined, 24dp Android vectors, with Compose

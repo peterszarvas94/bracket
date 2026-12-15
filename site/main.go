@@ -24,7 +24,7 @@ type view struct {
 	page
 	Pages      []page
 	Prev, Next *page
-	Reading    string
+	Example    string
 	Matrix     []family
 }
 
@@ -92,7 +92,7 @@ func main() {
 			}
 		})
 	}
-	render("/{$}", view{Reading: read("examples/offline/reading.hxml")})
+	render("/{$}", view{Example: read("examples/kyoto/kyoto.hxml")})
 	for i, p := range pages {
 		data := view{page: p, Pages: pages}
 		if p.Path == "/reference/components" {
@@ -107,11 +107,13 @@ func main() {
 		}
 		render(p.Path, data)
 	}
-	for _, path := range []string{"assets/bracket.svg", "site/shared/site.css", "site/bracket.css", "site/site.js", "site/reading-ios.png", "site/reading-android.png"} {
+	mux.Handle("GET /site/kyoto/{image}", http.StripPrefix("/site/kyoto/", http.FileServer(http.Dir("site/kyoto"))))
+	for _, path := range []string{"assets/bracket.svg", "site/shared/site.css", "site/bracket.css", "site/site.js"} {
 		mux.Handle("GET /"+path, http.FileServer(http.Dir(".")))
 	}
 	for _, path := range []string{
 		"examples/offline/reading.hxml", "examples/offline/Reading.swift", "android/offline/src/main/java/demo/reading/Reading.kt",
+		"examples/kyoto/kyoto.hxml", "examples/kyoto/Kyoto.swift", "android/kyoto/src/main/java/demo/kyoto/Kyoto.kt",
 		"examples/plain/main.go", "examples/plain/shelf.templ", "examples/plain/Club.swift", "android/plain/src/main/java/demo/club/Club.kt",
 		"examples/fields/DateField.swift", "examples/fields/DateField.kt",
 		"examples/host/build.gradle.kts", "examples/live/README.md", "examples/live/main.go",

@@ -1,0 +1,29 @@
+<doc xmlns="https://hyperview.org/hyperview"
+     xmlns:trip="urn:example:travel">
+  <screen>
+    <body>
+      <trip:guide city="Kyoto" country="Japan">
+        <item id="yasaka" title="Higashiyama"
+              photo="yasaka.jpg" at="16:00"
+              kind="Historic district" duration="1 hour">
+          <text>Start at Yasaka Pagoda and walk up the stone steps of Ninenzaka. Stop for tea in one of the old wooden townhouses.</text>
+        </item>
+        <item id="inari" title="Fushimi Inari"
+              photo="inari.jpg" at="07:00" saved="true"
+              kind="Shrine" duration="2 hours">
+          <text>Take the train to Inari Station. Follow the vermilion gates up to the Yotsutsuji crossroads for a view over the city.</text>
+        </item>
+        <item id="path" title="Philosopher’s Path"
+              photo="cherry.jpg" at="11:00"
+              kind="Canal walk" duration="45 min">
+          <text>Follow the canal south from Ginkaku-ji. Look for the little footbridges under the cherry trees on the way to Nanzen-ji.</text>
+        </item>
+        <item id="kiyomizu" title="Kiyomizu-dera"
+              photo="sunset.jpg" at="17:00"
+              kind="Temple" duration="45 min">
+          <text>Walk out onto the wooden stage for a view of Kyoto, then follow the path toward Koyasu Pagoda.</text>
+        </item>
+      </trip:guide>
+    </body>
+  </screen>
+</doc>

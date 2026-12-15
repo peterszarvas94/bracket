@@ -13,6 +13,27 @@ theme.addEventListener("click", () => {
   try { localStorage.setItem("bracket-theme", scheme.content) } catch {}
 })
 
+const preview = document.querySelector("#preview")
+if (preview) {
+  const screens = document.querySelectorAll(".devices img")
+  const descriptions = {
+    explore: "Kyoto guide with a featured district, favorite places and bottom navigation",
+    menu: "Sort places by guide order or name",
+    details: "Fushimi Inari details in a bottom sheet",
+  }
+  const buttons = preview.querySelectorAll("button")
+  for (const button of buttons) {
+    button.addEventListener("click", () => {
+      for (const choice of buttons) choice.ariaPressed = String(choice === button)
+      for (const screen of screens) {
+        screen.src = `/site/kyoto/${screen.dataset.platform}-${button.value}.png`
+        screen.alt = descriptions[button.value]
+      }
+    })
+  }
+  preview.hidden = false
+}
+
 const sidebar = document.querySelector("#sidebar")
 if (sidebar && "popover" in HTMLElement.prototype) {
   const compact = matchMedia("(max-width: 860px)")
