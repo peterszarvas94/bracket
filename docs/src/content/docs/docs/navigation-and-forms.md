@@ -156,10 +156,12 @@ confirm dismissal after an edited value changes. `discard-label` and
 </form>
 ```
 
-The native confirmation applies to the sheet's close and Back controls and
-system dismissal gestures. Untouched forms dismiss immediately. A successful
-`dismiss="true"` form submission dismisses directly, without a confirmation.
-Forms without `discard-title` retain the default dismissal behavior.
+The native confirmation applies to the sheet's Close and Back controls.
+Interactive dismissal is disabled while values have changed because SwiftUI
+cannot reliably present a confirmation from a swipe gesture. Untouched forms
+dismiss immediately. A successful `dismiss="true"` form submission dismisses
+directly, without a confirmation. Forms without `discard-title` retain the
+default dismissal behavior.
 
 ## Submit multiple choices
 
