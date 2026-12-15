@@ -73,11 +73,11 @@ class Datastar : RuntimePlugin {
         }
     }
 
-    private fun applySignals(root: Element, reset: Boolean) {
+    private fun applySignals(root: Element, reset: Boolean, formID: String? = null) {
         val delta = root[DATASTAR, "signals"].takeIf(String::isNotEmpty)?.let { JSONObject(it) }
         if (reset) clear()
         if (delta != null) patch(delta)
-        bind(root)
+        bind(root, formID, isTarget = true)
     }
 
     override fun begin(document: Element): String {
@@ -85,12 +85,23 @@ class Datastar : RuntimePlugin {
         return document[DATASTAR, "stream"]
     }
 
-    override fun submitted(fragment: Element) = applySignals(fragment, reset = false)
+    override fun submitted(fragment: Element) = submitted(fragment, null)
 
-    private fun bind(fragment: Element) {
+    override fun submitted(fragment: Element, formID: String?) {
+        applySignals(fragment, reset = false, formID = formID)
+    }
+
+    private fun bind(fragment: Element, formID: String?, isTarget: Boolean = false) {
+        if (!isTarget && fragment.tag == "form" && !formID.isNullOrEmpty() && fragment["id"] != formID) return
         val ref = fragment[DATASTAR, "bind"]
-        if (reference.matches(ref)) this[ref] = fragment["value"]
-        fragment.children.forEach(::bind)
+        if (reference.matches(ref)) {
+            if (fragment.attributes.containsKey("value")) {
+                this[ref] = fragment["value"]
+            } else if (get(ref) == null) {
+                this[ref] = if (fragment.tag == "switch") "off" else ""
+            }
+        }
+        fragment.children.forEach { bind(it, formID) }
     }
 
     override fun receive(event: String, data: List<String>): Element? {
@@ -102,7 +113,10 @@ class Datastar : RuntimePlugin {
             when (event to row.substringBefore(' ')) {
                 "datastar-patch-elements" to "elements", "datastar-patch-signals" to "signals" -> lines.add(value)
                 "datastar-patch-elements" to "mode" -> require(value == "outer")
-                "datastar-patch-signals" to "onlyIfMissing" -> missing = value == "true"
+                "datastar-patch-signals" to "onlyIfMissing" -> {
+                    require(value == "true" || value == "false")
+                    missing = value == "true"
+                }
                 else -> error("Unsupported patch option")
             }
         }

@@ -26,6 +26,8 @@ private extension Runtime {
         let (bytes, response) = try await session.bytes(for: request(live, accept: "text/event-stream, \(hxml)"))
         guard liveDocument == id else { return }
         try check(response, "text/event-stream")
+        guard liveDocument == id else { return }
+        reconnecting = false
         var event = ""
         var data: [String] = []
         var line = Data()
@@ -40,7 +42,6 @@ private extension Runtime {
             if text.hasPrefix("event:") { event = text.dropFirst(6).trimmingCharacters(in: .whitespaces) }
             if text.hasPrefix("data:") { data.append(String(text.dropFirst(text.hasPrefix("data: ") ? 6 : 5))) }
             if !text.isEmpty { continue }
-            if reconnecting { reconnecting = false }
             if !data.isEmpty {
                 do {
                     if let region = try plugin?.receive(event: event, data: data) { try apply(region) }

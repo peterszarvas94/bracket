@@ -3,6 +3,37 @@ import Bracket
 
 let hxml = "application/vnd.hyperview+xml"
 private let fragmentType = "application/vnd.hyperview_fragment+xml"
+private let formAllowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")
+
+private func originComponents(_ url: URL) -> URLComponents? {
+    guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+          let scheme = components.scheme?.lowercased(), ["http", "https"].contains(scheme),
+          let host = components.host, !host.isEmpty,
+          components.user == nil, components.password == nil else { return nil }
+    if let port = components.port, !(1...65535).contains(port) { return nil }
+    return components
+}
+
+internal func validOrigin(_ url: URL) -> Bool {
+    originComponents(url) != nil
+}
+
+private func sameOrigin(_ url: URL, _ origin: URL) -> Bool {
+    guard let current = originComponents(url), let base = originComponents(origin),
+          let scheme = current.scheme?.lowercased(), scheme == base.scheme?.lowercased(),
+          let host = current.host?.lowercased(), host == base.host?.lowercased()
+    else { return false }
+    let defaultPort = scheme == "https" ? 443 : 80
+    return (current.port ?? defaultPort) == (base.port ?? defaultPort)
+}
+
+private func formEncode(_ value: String) -> String {
+    value.addingPercentEncoding(withAllowedCharacters: formAllowed) ?? ""
+}
+
+private func formBody(_ items: [URLQueryItem]) -> Data {
+    Data(items.map { "\(formEncode($0.name))=\(formEncode($0.value ?? ""))" }.joined(separator: "&").utf8)
+}
 
 final class NoRedirect: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask,
@@ -19,9 +50,7 @@ enum HTTPFailure: Error {
 extension Runtime {
     func resolve(_ path: String, relativeTo base: URL? = nil) throws -> URL {
         guard let url = URL(string: path, relativeTo: base ?? page)?.absoluteURL,
-              ["http", "https"].contains(url.scheme ?? ""), url.scheme == origin.scheme,
-              url.host == origin.host, url.port == origin.port, url.user == nil, url.password == nil
-        else { throw URLError(.badURL) }
+              sameOrigin(url, origin) else { throw URLError(.badURL) }
         return url
     }
 
@@ -55,9 +84,7 @@ extension Runtime {
             request.httpBody = json
         } else if method != "GET" {
             request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-            var fields = URLComponents()
-            fields.queryItems = items
-            request.httpBody = fields.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B").data(using: .utf8)
+            request.httpBody = formBody(items)
         }
         let (data, response) = try await session.data(for: request)
         try check(response, expected)

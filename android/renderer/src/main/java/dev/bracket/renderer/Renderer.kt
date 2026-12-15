@@ -136,6 +136,7 @@ class Drafts {
     }
 
     internal fun select(form: Element?, field: Element, values: List<String>) {
+        if (field["name"].isEmpty()) return
         edits[key(form, field)] = values
     }
 
@@ -174,6 +175,10 @@ class RenderContext internal constructor(
     val enabled: Boolean,
     private val formFields: Map<String, Element> = emptyMap(),
 ) {
+    /** Effective visibility from local hide/show and registered attributes. */
+    fun visible(node: Element, props: Properties = registry.properties(node)) =
+        props.visible && !drafts.isHidden(node)
+
     /** Resolve a field name in this form for custom elements and adapters. */
     fun binding(name: String): BoundValue? {
         val field = formFields[name] ?: return null
@@ -231,23 +236,29 @@ class RenderContext internal constructor(
     @Composable fun Render(node: Element) {
         if (node.tag in listOf("styles", "style", "behavior")) return
         val props = registry.properties(node)
-        if (!props.visible || drafts.isHidden(node)) return
+        if (!visible(node, props)) return
         val enabled = this.enabled && !props.disabled
         val context = if (enabled == this.enabled) this else RenderContext(registry, drafts, form, root, styles, follow, enabled, formFields)
+        val style = buildMap {
+            for (id in node["style"].split(' ')) styles[id]?.let { putAll(it.attributes) }
+        }
+        val padding = style["padding"]?.toFloatOrNull() ?: 0f
+        val modifier = Modifier.padding(padding.dp)
+        val background = color(style["backgroundColor"], Color.Transparent)
+        val styled = padding != 0f || background != Color.Transparent
         val custom = registry.elements[node.tag]
         if (custom != null) {
-            custom(context, node)
+            if (styled) StyledCustom(modifier, background) { custom(context, node) }
+            else custom(context, node)
             return
         }
         val alias = if (props.input == null && node["name"].isEmpty()) binding(node["bind"]) else null
         val (value, edit) = alias ?: drafts.binding(form, node, props)
         val field = registry.fields[node.tag]
         if (field != null) {
-            field(context, node, value, edit)
+            if (styled) StyledCustom(modifier, background) { field(context, node, value, edit) }
+            else field(context, node, value, edit)
             return
-        }
-        val style = buildMap {
-            for (id in node["style"].split(' ')) styles[id]?.let { putAll(it.attributes) }
         }
         val focus = LocalFocusManager.current
         val action = node.press
@@ -258,19 +269,28 @@ class RenderContext internal constructor(
             if (action["action"] == "alert") confirming = true else send(action)
         }
         if (confirming && action != null) {
-            val cancel = action.children.find { it[ALERT, "style"] == "cancel" }
-            val confirm = action.children.find { it[ALERT, "style"] != "cancel" }
+            val cancel = action.children.filter { it[ALERT, "style"] == "cancel" }
+            val confirm = action.children.filter { it[ALERT, "style"] != "cancel" }
+            val title = action[ALERT, "title"]
+            val message = action[ALERT, "message"]
             AlertDialog(onDismissRequest = { confirming = false },
-                title = { Text(action[ALERT, "title"]) }, text = { Text(action[ALERT, "message"]) },
-                dismissButton = { if (cancel != null) TextButton(onClick = { confirming = false }) { Text(cancel[ALERT, "label"]) } },
-                confirmButton = {
-                    if (confirm != null) TextButton(enabled = enabled, onClick = { confirming = false; send(confirm) }) {
-                        Text(confirm[ALERT, "label"])
+                title = if (title.isEmpty()) null else { { Text(title) } },
+                text = if (message.isEmpty()) null else { { Text(message) } },
+                dismissButton = if (cancel.isEmpty()) null else {
+                    {
+                        for (option in cancel) TextButton(onClick = { confirming = false }) {
+                            Text(option[ALERT, "label"])
+                        }
                     }
+                },
+                confirmButton = {
+                    for (option in confirm) TextButton(enabled = enabled, onClick = {
+                        confirming = false
+                        send(option)
+                    }) { Text(option[ALERT, "label"]) }
                 })
         }
-        val modifier = Modifier.padding((style["padding"]?.toFloatOrNull() ?: 0f).dp)
-        Surface(color = color(style["backgroundColor"], Color.Transparent), contentColor = LocalContentColor.current) {
+        Surface(color = background, contentColor = LocalContentColor.current) {
             when (node.tag) {
                 "image" -> HXMLImage(node, style, modifier, enabled, if (action == null) null else ::press)
                 "text-field" -> OutlinedTextField(value, edit, modifier.fillMaxWidth(), enabled = enabled,
@@ -326,16 +346,18 @@ class RenderContext internal constructor(
         val group = if (multiple) modifier else modifier.selectableGroup()
         val choices: @Composable () -> Unit = {
             for (option in node.children) {
-                if (option.tag != "option" || drafts.isHidden(option)) continue
+                if (option.tag != "option") continue
                 val props = registry.properties(option)
-                if (!props.visible) continue
+                if (!visible(option, props)) continue
                 val value = option["value"]
                 val checked = value in selected
                 val active = enabled && !props.disabled
                 val press = if (multiple) Modifier.toggleable(checked, active, Role.Checkbox) {
-                    drafts.select(form, node, if (it) selected + value else selected - value)
+                    val current = drafts.selection(form, node)
+                    drafts.select(form, node, if (it) current + value else current - value)
                 } else Modifier.selectable(checked, active, Role.RadioButton) {
-                    val clear = checked && node["allow-deselect"] == "true"
+                    val current = drafts.selection(form, node)
+                    val clear = value in current && node["allow-deselect"] == "true"
                     drafts.select(form, node, if (clear) emptyList() else listOf(value))
                 }
                 Row(press.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
@@ -356,6 +378,12 @@ data class BoundValue(val value: String, val edit: (String) -> Unit)
 private fun color(hex: String?, fallback: Color): Color {
     if (hex?.length != 7 || hex[0] != '#') return fallback
     return hex.drop(1).toIntOrNull(16)?.let { Color(it or 0xff000000.toInt()) } ?: fallback
+}
+
+@Composable private fun StyledCustom(modifier: Modifier, background: Color, content: @Composable () -> Unit) {
+    Surface(color = background, contentColor = LocalContentColor.current) {
+        Box(modifier) { content() }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -387,13 +415,16 @@ private fun color(hex: String?, fallback: Color): Color {
     val body = screen.children.firstOrNull { it.tag == "body" }
     if (!scrollable) context.Render(screen)
     else if (screen.plainContainer && body != null && body.plainContainer && body.children.any { it.plainList }) {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            body.children.forEachIndexed { index, child ->
-                if (child.plainList) {
-                    itemsIndexed(child.listRows(), key = { i, row -> "$index:${row.rowKey(i)}" }) { _, row ->
-                        context.Render(row)
-                    }
-                } else item { context.Render(child) }
+        if (context.visible(screen) && context.visible(body)) {
+            val children = body.children.withIndex().filter { (_, child) -> !child.plainList || context.visible(child) }
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                for ((index, child) in children) {
+                    if (child.plainList) {
+                        itemsIndexed(child.listRows(), key = { i, row -> "$index:${row.rowKey(i)}" }) { _, row ->
+                            context.Render(row)
+                        }
+                    } else item { context.Render(child) }
+                }
             }
         }
     } else Column(Modifier.verticalScroll(rememberScrollState())) { context.Render(screen) }

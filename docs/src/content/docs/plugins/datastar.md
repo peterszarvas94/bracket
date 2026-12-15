@@ -4,9 +4,11 @@ sidebar:
   order: 3
 ---
 
-Datastar is an **optional runtime plugin**. Use it for reactive values, JSON submissions or [live updates](/plugins/live-updates). For ordinary HTTP forms, use the [runtime alone](/docs/navigation-and-forms).
+Datastar is an **optional runtime plugin**. Use it for reactive values, JSON submissions or [live updates](/plugins/live-updates). For ordinary HTTP forms, use the [runtime alone](/docs/navigation-and-forms). See [Live books](/plugins/live-books) for a complete example.
 
 The Swift and Kotlin plugins implement a subset of the Datastar protocol. They read HXML and never run JavaScript. A web app can independently use stock Datastar JS with HTML.
+
+Give each runtime its own registry and Datastar instance. Register custom elements on that registry and pass the same registry and plugin to `Runtime`; the runtime installs the plugin there. Sharing a plugin across runtimes shares and clears its signal store.
 
 ## SwiftUI
 
@@ -61,13 +63,13 @@ Save sends `{"draft":{"edition":2,"published":true,"title":"Dune"}}`. A Go handl
 | Attribute | Behavior |
 | --- | --- |
 | `ds:signals` | Initialize the document’s signals or merge a JSON object from the root of a form response. |
-| `ds:bind` | Bind a text field, picker or switch to a string. The field’s `value` initializes it on document load and explicit form responses. |
+| `ds:bind` | Bind a text field, picker or switch to a string. A missing signal starts empty (off for a switch). On load and explicit form responses, an explicit `value` (including `value=""`) writes it; a missing `value` preserves it. |
 | `ds:text` | Display a value, falling back to the original text if missing. |
 | `ds:show`, `ds:disabled` | Read a Boolean. Missing values are false. A false `ds:show` keeps an element hidden even after a local `show` action. |
 | `ds:send` | Select space-separated paths for a JSON POST or PUT. |
 | `ds:stream` | Open an event stream from the URL on `doc`. |
 
-Use direct paths like `$draft.title`. Custom views can read or write `plugin["$draft.title"]` (escape `$` in Kotlin). Swift Observation and Compose state track changes. Local screens share values until a new document loads or `runtime.close()` runs. Ordinary named fields need no plugin.
+Use direct paths like `$draft.title`. A malformed path is ignored for `ds:text`, `ds:show`, `ds:disabled` and `ds:bind`: text keeps its original, Booleans are false, and the field falls back to its local draft. An invalid `ds:send` path fails the submission instead. Custom views can read or write `plugin["$draft.title"]` (escape `$` in Kotlin). Swift Observation and Compose state track changes. Within one runtime, local screens share values until a new document loads or `runtime.close()` runs. Ordinary named fields need no plugin.
 
 ## Update a draft
 
@@ -83,4 +85,4 @@ When a POST or PUT replaces a form, the server can return updated signals with t
 </form>
 ```
 
-The plugin replaces `order`, removes `books.b`, then applies the field’s `value` to `books.a.title`. Other signals survive. An invalid signal object on a new document or form response leaves the current screen and draft intact.
+The plugin replaces `order`, removes `books.b`, then applies the field’s value to `books.a.title`. Other signals survive. Only an explicit form response clears that form’s draft; sibling forms keep theirs, and background patches never clear drafts. An invalid signal object on a new document or form response leaves the current screen and draft intact.

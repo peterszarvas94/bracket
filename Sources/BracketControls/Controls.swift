@@ -6,10 +6,13 @@ public let controlsNamespace = "urn:bracket:controls"
 public extension Registry {
     func installControls() {
         element(controlsNamespace, "menu") { node, context in
-            AnyView(Menu(node["label"]) {
-                ForEach(node.children.indices, id: \.self) { index in
+            let options = node.children.indices.filter { context.visible(node.children[$0]) }
+            return AnyView(Menu(node["label"]) {
+                ForEach(options, id: \.self) { index in
                     let link = node.children[index]
-                    Button(link.text) { context.send(link) }
+                    let props = context.registry.properties(link)
+                    Button(props.text) { context.send(link) }
+                        .disabled(props.disabled)
                 }
             })
         }

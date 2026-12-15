@@ -4,7 +4,7 @@ sidebar:
   order: 6
 ---
 
-Built-in and app-defined plugins use the same extension points. Register each name once before rendering. XML elements and attributes match by namespace URI and local name, regardless of prefix.
+Built-in and app-defined plugins use the same extension points. Register each name once before rendering. Give each runtime or host its own registry; a runtime installs its plugin into that registry. Do not share a plugin instance between runtimes. XML elements and attributes match by namespace URI and local name, regardless of prefix.
 
 ## Add a native element
 
@@ -35,7 +35,7 @@ val registry = Registry().apply {
 }
 ```
 
-Pass the registry to `HXMLView` or `Runtime`. The children inherit the current form, styles and action dispatcher. See the [Swift](/source/examples/plain/Club.swift) and [Kotlin](/source/android/plain/src/main/java/demo/club/Club.kt) hosts.
+Pass the registry to `HXMLView` or `Runtime`. The children inherit the current form, styles and action dispatcher. The [Kyoto example](/examples/kyoto) registers `trip:guide` this way: its tabs, sidebar, sheets and controls are app-owned native code, while built-in HXML elements remain the renderer’s. See Book club’s [Swift](/source/examples/plain/Club.swift) and [Kotlin](/source/android/plain/src/main/java/demo/club/Club.kt) hosts for a simpler custom element.
 
 ## Connect a native field
 
@@ -76,7 +76,7 @@ registry.field("urn:example:shelf", "notes") { _, text, edit ->
 
 For events, pass a closure to your control. It can call app code directly or dispatch an HXML action with `context.send(action)` in Swift or `send(action)` in Compose. The Swift context is the third closure argument; Compose supplies it as the receiver.
 
-An optional [Datastar](/plugins/datastar) `ds:bind` supplies the binding instead of the local draft. `name` still controls plain form submission, while `ds:send` selects signals for JSON. A field without a name or binding only displays its initial value.
+An optional [Datastar](/plugins/datastar) `ds:bind` supplies the binding instead of the local draft; missing signals start empty (off for a switch), and malformed paths fall back to the local draft. `name` still controls plain form submission, while `ds:send` selects signals for JSON. A field without a name or binding only displays its initial value.
 
 ## Bind a component attribute
 

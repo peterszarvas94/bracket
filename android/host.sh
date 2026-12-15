@@ -16,6 +16,8 @@ case "${1:-}" in
     plain)
         name=club
         cp -R android/plain/src "$host/"
+        mkdir -p "$host/src/main/java/demo/fields"
+        cp examples/fields/DateField.kt "$host/src/main/java/demo/fields/"
         ;;
     live)
         name=live

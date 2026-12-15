@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreFoundation
 import Bracket
 import BracketRuntime
 
@@ -9,6 +10,19 @@ private func path(_ reference: String) -> [String]? {
     guard reference.range(of: #"^\$[A-Za-z_]\w*(\.[A-Za-z_]\w*)*$"#, options: .regularExpression) != nil
         else { return nil }
     return reference.dropFirst().split(separator: ".").map(String.init)
+}
+
+private func boolean(_ value: Any?) -> Bool? {
+    guard let value else { return nil }
+    if type(of: value) == Bool.self { return value as? Bool }
+    guard let number = value as? NSNumber,
+          CFGetTypeID(number as CFTypeRef) == CFBooleanGetTypeID() else { return nil }
+    return number.boolValue
+}
+
+private func display(_ value: Any) -> String {
+    if let value = boolean(value) { return value ? "true" : "false" }
+    return String(describing: value)
 }
 
 private func merge(_ delta: Object, into old: Object, missing: Bool) -> Object {
@@ -68,16 +82,17 @@ private func merge(_ delta: Object, into old: Object, missing: Bool) -> Object {
     public func install(in registry: Registry) {
         let state = self
         registry.attribute(datastarNamespace, "text") { ref, props in
-            if let value = state[ref] { props.text = String(describing: value) }
+            if let value = state[ref] { props.text = display(value) }
         }
-        registry.attribute(datastarNamespace, "show") { ref, props in props.visible = state[ref] as? Bool ?? false }
-        registry.attribute(datastarNamespace, "disabled") { ref, props in props.disabled = state[ref] as? Bool ?? false }
+        registry.attribute(datastarNamespace, "show") { ref, props in props.visible = boolean(state[ref]) ?? false }
+        registry.attribute(datastarNamespace, "disabled") { ref, props in props.disabled = boolean(state[ref]) ?? false }
         registry.attribute(datastarNamespace, "bind") { ref, props in
+            guard path(ref) != nil else { return }
             props.input = Binding(get: { state[ref] as? String ?? "" }, set: { state[ref] = $0 })
         }
     }
 
-    private func apply(_ root: Element, reset: Bool) throws {
+    private func apply(_ root: Element, reset: Bool, formID: String? = nil) throws {
         let seed = root[datastarNamespace, "signals"]
         var delta: Object = [:]
         if !seed.isEmpty {
@@ -87,7 +102,7 @@ private func merge(_ delta: Object, into old: Object, missing: Bool) -> Object {
         }
         if reset { clear() }
         patch(delta)
-        bind(root)
+        bind(root, formID: formID, isTarget: true)
     }
 
     public func begin(_ document: Element) throws -> String? {
@@ -97,13 +112,26 @@ private func merge(_ delta: Object, into old: Object, missing: Bool) -> Object {
 
     // Explicit form responses own their fields. Background patches never reset drafts.
     public func submitted(_ fragment: Element) throws {
-        try apply(fragment, reset: false)
+        try submitted(fragment, formID: nil)
     }
 
-    private func bind(_ fragment: Element) {
+    public func submitted(_ fragment: Element, formID: String?) throws {
+        try apply(fragment, reset: false, formID: formID)
+    }
+
+    private func bind(_ fragment: Element, formID: String?, isTarget: Bool = false) {
+        if !isTarget, fragment.tag == "form", let formID, !formID.isEmpty, fragment["id"] != formID {
+            return
+        }
         let ref = fragment[datastarNamespace, "bind"]
-        if !ref.isEmpty { self[ref] = fragment["value"] }
-        for child in fragment.children { bind(child) }
+        if path(ref) != nil {
+            if let value = fragment.attributes["value"] {
+                self[ref] = value
+            } else if self[ref] == nil {
+                self[ref] = fragment.tag == "switch" ? "off" : ""
+            }
+        }
+        for child in fragment.children { bind(child, formID: formID) }
     }
 
     public func receive(event: String, data: [String]) throws -> Element? {
@@ -117,7 +145,9 @@ private func merge(_ delta: Object, into old: Object, missing: Bool) -> Object {
             case ("datastar-patch-elements", "elements"), ("datastar-patch-signals", "signals"):
                 lines.append(value)
             case ("datastar-patch-elements", "mode") where value == "outer": break
-            case ("datastar-patch-signals", "onlyIfMissing"): missing = value == "true"
+            case ("datastar-patch-signals", "onlyIfMissing"):
+                guard value == "true" || value == "false" else { throw URLError(.cannotParseResponse) }
+                missing = value == "true"
             default: throw URLError(.cannotParseResponse)
             }
         }

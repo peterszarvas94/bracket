@@ -10,10 +10,25 @@ import java.net.URLEncoder
 internal const val DOCUMENT = "application/vnd.hyperview+xml"
 private const val FRAGMENT = "application/vnd.hyperview_fragment+xml"
 
+internal fun validOrigin(url: URL): Boolean {
+    val scheme = url.protocol?.lowercase() ?: return false
+    if (scheme != "http" && scheme != "https") return false
+    if (url.host.isNullOrEmpty() || url.userInfo != null) return false
+    if (url.port != -1 && url.port !in 1..65535) return false
+    return runCatching { url.toURI().host }.getOrNull() != null
+}
+
+private fun originKey(url: URL): Triple<String, String, Int>? {
+    if (!validOrigin(url)) return null
+    val scheme = url.protocol.lowercase()
+    val port = if (url.port == -1) url.defaultPort else url.port
+    return Triple(scheme, url.host.lowercase(), port)
+}
+
 internal fun URL.resolve(path: String): URL {
+    val allowed = originKey(this) ?: throw IllegalArgumentException("Invalid origin")
     val url = URL(this, path)
-    require(protocol in listOf("http", "https") && url.protocol == protocol && url.host == host &&
-        url.port == port && url.userInfo == null && url.toURI().host != null)
+    require(originKey(url) == allowed)
     return url
 }
 

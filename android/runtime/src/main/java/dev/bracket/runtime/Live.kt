@@ -14,9 +14,8 @@ internal fun CoroutineScope.listen(http: Http, page: URL, href: String?, reconne
     return launch {
         while (isActive) {
             try {
-                http.subscribe(url) { event, data ->
+                http.subscribe(url, onOpen = { reconnecting(false) }) { event, data ->
                     ensureActive()
-                    reconnecting(false)
                     try {
                         receive(event, data)
                     } catch (e: Exception) {
@@ -32,7 +31,8 @@ internal fun CoroutineScope.listen(http: Http, page: URL, href: String?, reconne
     }
 }
 
-private suspend fun Http.subscribe(url: URL, receive: (String, List<String>) -> Unit) = withContext(Dispatchers.IO) {
+private suspend fun Http.subscribe(url: URL, onOpen: () -> Unit,
+                                   receive: (String, List<String>) -> Unit) = withContext(Dispatchers.IO) {
     val connection = connect(url, "text/event-stream, $DOCUMENT")
     connection.readTimeout = 35_000
     val closer = launch(start = CoroutineStart.UNDISPATCHED) {
@@ -40,6 +40,7 @@ private suspend fun Http.subscribe(url: URL, receive: (String, List<String>) -> 
     }
     try {
         checkResponse(connection, "text/event-stream")
+        withContext(Dispatchers.Main) { onOpen() }
         connection.inputStream.bufferedReader().use { input ->
             val data = mutableListOf<String>()
             var event = ""
