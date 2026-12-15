@@ -87,6 +87,22 @@ Entering **Dune** and tapping **Preview** posts `title=Dune`. Return a standalon
 
 Use `verb="put"` to update an existing resource. To show a new page after saving, return `303 See Other` with a same-origin `Location`. Bracket requests that document with a GET.
 
+When the form is inside a presented screen, add `dismiss="true"` to the
+`action="replace" verb="post"` action to apply that redirect in the presenter
+instead of leaving the destination behind the sheet:
+
+```xml
+<text action="replace" verb="post" href="/preview"
+      target="pick" dismiss="true">Save</text>
+```
+
+On a `303`, Bracket dismisses the presented runtime and navigates its presenter
+to the redirect. If that destination is already visible, it refreshes it; if it
+matches the previous navigation entry, Bracket returns to that entry. Without a
+presenter, the redirect behaves normally. Other responses, including fragment
+updates and validation errors, do not dismiss the screen. The POST is never
+replayed.
+
 ## Handle the form in Go
 
 Register this handler on a Go `http.ServeMux`. It reads the same form data from a browser or a native app. `WebPreview` and `NativePreview` are separate [templ views](/reference/go-and-templ) of the same title.
