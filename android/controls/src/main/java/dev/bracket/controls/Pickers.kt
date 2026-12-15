@@ -35,11 +35,13 @@ internal fun Registry.installPickers() {
         val parsedEnd = parts.getOrNull(1)?.let(::parseDate)
         val start = parsedStart ?: parsedEnd
         val end = parsedEnd ?: parsedStart
-        DateControl(attribute(node, "label") + " · Start", start, enabled, onChange = {
+        val startLabel = attribute(node, "start-label").ifEmpty { attribute(node, "label") + " · Start" }
+        val endLabel = attribute(node, "end-label").ifEmpty { "End" }
+        DateControl(startLabel, start, enabled, onChange = {
             val newEnd = end?.coerceAtLeast(it)
             edit("${it.format(dateFormatter)}/${newEnd?.format(dateFormatter) ?: it.format(dateFormatter)}")
         })
-        DateControl("End", end, enabled, onChange = {
+        DateControl(endLabel, end, enabled, onChange = {
             val newStart = start?.coerceAtMost(it)
             edit("${newStart?.format(dateFormatter) ?: it.format(dateFormatter)}/${it.format(dateFormatter)}")
         })

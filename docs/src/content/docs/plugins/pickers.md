@@ -13,12 +13,13 @@ Install [Controls](/plugins/controls) to use native date, time, date-range and c
   <ui:date name="visit-date" label="Visit date" value="2026-12-20"/>
   <ui:time name="arrival" label="Arrival" value="14:30"/>
   <ui:date-range name="reading-window" label="Reading window"
+                 start-label="Opens" end-label="Closes"
                  value="2026-12-20/2026-12-27"/>
   <ui:color name="bookmark" label="Bookmark color" value="#356859"/>
 </form>
 ```
 
-Declare `xmlns:ui="urn:bracket:controls"` on the document root. All four fields support `name`, `label`, `value` and `disabled="true"`.
+Declare `xmlns:ui="urn:bracket:controls"` on the document root. All four fields support `name`, `label`, `value` and `disabled="true"`. Date ranges also accept optional `start-label` and `end-label` attributes to set the full labels for each date. Without them, the labels remain “{label} · Start” and “End”.
 
 | Field | Submitted string | Empty or invalid input |
 | --- | --- | --- |
