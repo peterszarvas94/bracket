@@ -259,6 +259,10 @@ Reference: https://hyperview.org/docs/reference_index
 
 Use `RemoteScreen` for the default UI, or `RuntimeNotice(runtime)` in a
 custom shell. `runtime.issue` exposes a `RuntimeIssue` without parsing text.
+Both views accept `labels` (`RuntimeLabels`). Supply localized `retry` and
+`dismiss` strings and a `message` closure mapping each `RuntimeIssue` to a
+string. Keep these translations in the host so they work offline, even on
+the first request. The defaults are English.
 
 - **Failed GET** (`.navigation` in Swift, `Navigation` in Kotlin). A failed
   push or replacement keeps the current screen, drafts and base URL.

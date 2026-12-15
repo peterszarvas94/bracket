@@ -339,26 +339,44 @@ private extension Element {
     }
 }
 
+/// Host-provided copy is available even when the first document can't load.
+public struct RuntimeLabels {
+    let retry: String
+    let dismiss: String
+    let message: (RuntimeIssue) -> String
+
+    public init(retry: String = "Retry", dismiss: String = "Dismiss",
+                message: @escaping (RuntimeIssue) -> String = { $0.message }) {
+        self.retry = retry
+        self.dismiss = dismiss
+        self.message = message
+    }
+}
+
 public struct RuntimeNotice: View {
     @ObservedObject private var runtime: Runtime
-    public init(_ runtime: Runtime) { self.runtime = runtime }
+    private let labels: RuntimeLabels
+    public init(_ runtime: Runtime, labels: RuntimeLabels = RuntimeLabels()) {
+        self.runtime = runtime
+        self.labels = labels
+    }
     public var body: some View {
         if let issue = runtime.issue {
             if case .navigation = issue, runtime.document == nil {
                 ContentUnavailableView {
-                    Label(issue.message, systemImage: "exclamationmark.triangle")
+                    Label(labels.message(issue), systemImage: "exclamationmark.triangle")
                 } description: {
                     EmptyView()
                 } actions: {
-                    Button("Retry") { runtime.retryNavigation() }
+                    Button(labels.retry) { runtime.retryNavigation() }
                         .disabled(runtime.saving)
                 }
             } else {
                 HStack {
-                    Text(issue.message)
+                    Text(labels.message(issue))
                     switch issue {
-                    case .navigation: Button("Retry") { runtime.retryNavigation() }.disabled(runtime.saving)
-                    case .updateRejected, .updateUnconfirmed: Button("Dismiss") { runtime.dismissUpdateNotice() }
+                    case .navigation: Button(labels.retry) { runtime.retryNavigation() }.disabled(runtime.saving)
+                    case .updateRejected, .updateUnconfirmed: Button(labels.dismiss) { runtime.dismissUpdateNotice() }
                     case .reconnecting: ProgressView()
                     }
                 }
@@ -370,7 +388,11 @@ public struct RuntimeNotice: View {
 
 public struct RemoteScreen: View {
     @ObservedObject private var runtime: Runtime
-    public init(_ runtime: Runtime) { self.runtime = runtime }
+    private let labels: RuntimeLabels
+    public init(_ runtime: Runtime, labels: RuntimeLabels = RuntimeLabels()) {
+        self.runtime = runtime
+        self.labels = labels
+    }
     public var body: some View {
         NavigationStack(path: runtime.navigationPath) {
             page(runtime.root)
@@ -382,7 +404,7 @@ public struct RemoteScreen: View {
     private func page(_ visit: Visit) -> some View {
         VStack {
             if runtime.loading || runtime.saving { ProgressView() }
-            RuntimeNotice(runtime)
+            RuntimeNotice(runtime, labels: labels)
             if let screen = runtime.screen(for: visit) {
                 HXMLView(screen, registry: runtime.registry, drafts: runtime.drafts,
                          scrollable: true, follow: runtime.follow)
