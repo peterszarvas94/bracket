@@ -304,13 +304,20 @@ open class Runtime(
     }
 }
 
-@Composable fun RuntimeNotice(runtime: Runtime) {
+/** Host-provided copy is available even when the first document can't load. */
+class RuntimeLabels(
+    val retry: String = "Retry",
+    val dismiss: String = "Dismiss",
+    val message: (RuntimeIssue) -> String = { it.message },
+)
+
+@Composable fun RuntimeNotice(runtime: Runtime, labels: RuntimeLabels = RuntimeLabels()) {
     val issue = runtime.issue ?: return
     if (issue == RuntimeIssue.Navigation && runtime.root == null) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
-            Text(issue.message, style = MaterialTheme.typography.titleMedium)
-            Button(onClick = runtime::retryNavigation, enabled = !runtime.saving) { Text("Retry") }
+            Text(labels.message(issue), style = MaterialTheme.typography.titleMedium)
+            Button(onClick = runtime::retryNavigation, enabled = !runtime.saving) { Text(labels.retry) }
         }
         return
     }
@@ -319,15 +326,15 @@ open class Runtime(
         val colors = ButtonDefaults.textButtonColors(
             contentColor = foreground, disabledContentColor = foreground.copy(alpha = 0.6f))
         when (issue) {
-            RuntimeIssue.Navigation -> TextButton(onClick = runtime::retryNavigation, enabled = !runtime.saving, colors = colors) { Text("Retry") }
+            RuntimeIssue.Navigation -> TextButton(onClick = runtime::retryNavigation, enabled = !runtime.saving, colors = colors) { Text(labels.retry) }
             RuntimeIssue.UpdateRejected, RuntimeIssue.UpdateUnconfirmed ->
-                TextButton(onClick = runtime::dismissUpdateNotice, colors = colors) { Text("Dismiss") }
+                TextButton(onClick = runtime::dismissUpdateNotice, colors = colors) { Text(labels.dismiss) }
             RuntimeIssue.Reconnecting -> Unit
         }
-    }) { Text(issue.message) }
+    }) { Text(labels.message(issue)) }
 }
 
-@Composable fun RemoteScreen(runtime: Runtime, modifier: Modifier = Modifier) {
+@Composable fun RemoteScreen(runtime: Runtime, modifier: Modifier = Modifier, labels: RuntimeLabels = RuntimeLabels()) {
     val nav = rememberNavController()
     DisposableEffect(nav, runtime) { onDispose(runtime.attach(nav)) }
     NavHost(navController = nav, startDestination = runtime.startRoute, modifier = modifier) {
@@ -335,7 +342,7 @@ open class Runtime(
             val args = entry.arguments
             if (args?.getString("doc") == runtime.documentId) Column {
                 if (runtime.loading || runtime.saving) LinearProgressIndicator()
-                RuntimeNotice(runtime)
+                RuntimeNotice(runtime, labels)
                 runtime.screenFor(args.getString("screen"))?.let {
                     RuntimeContent(it, runtime, scrollable = true)
                 }
