@@ -47,6 +47,10 @@ fun NativeScreen(
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
 
+    LaunchedEffect(drawer != null) {
+        if (drawer == null && drawerState.isOpen) drawerState.close()
+    }
+
     fun dispatch(item: Element, isTab: Boolean = false) {
         if (runtime.loading || runtime.saving || runtime.registry.properties(item).disabled) return
         if (isTab && item["name"] == current) return
@@ -58,8 +62,11 @@ fun NativeScreen(
         drawerState = drawerState,
         gesturesEnabled = drawer != null && !runtime.loading && !runtime.saving,
         drawerContent = {
-            if (drawer != null) {
-                ModalDrawerSheet(drawerState = drawerState) {
+            ModalDrawerSheet(
+                drawerState = drawerState,
+                modifier = Modifier.fillMaxWidth(0.82f)
+            ) {
+                if (drawer != null) {
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp)) {
                         Text(header?.get("title").orEmpty(), style = MaterialTheme.typography.titleLarge)
                         header?.get("subtitle")?.takeIf { it.isNotBlank() }?.let {

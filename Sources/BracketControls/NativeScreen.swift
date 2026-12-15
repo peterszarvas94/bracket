@@ -9,6 +9,8 @@ public struct NativeScreen: View {
     private let rootAction: () -> Void
     @State private var drawerPresented = false
     @State private var savedTabs: [Element] = []
+    @State private var savedSelectedTab = ""
+    @State private var awaitingReturnedScreen = false
 
     public init(runtime: Runtime, labels: RuntimeLabels = RuntimeLabels(),
                 rootAction: @escaping () -> Void = {}) {
@@ -24,8 +26,14 @@ public struct NativeScreen: View {
     }
     private var displayedTabs: [Element] { screen == nil ? savedTabs : tabs }
     private var tabNames: [String] { tabs.map { $0["name"] } }
-    private var current: String {
+    private var selectedFromDocument: String {
         header?.child(qualified(controlsNamespace, "bottom-bar"))?["selected"] ?? ""
+    }
+    private var current: String {
+        let selection = screen == nil ? savedSelectedTab : selectedFromDocument
+        return displayedTabs.first(where: { $0["name"] == selection })?["name"]
+            ?? displayedTabs.first?["name"]
+            ?? ""
     }
     private var drawer: Element? { header?.child(qualified(controlsNamespace, "drawer")) }
     private var menu: Element? { header?.child(qualified(controlsNamespace, "menu")) }
@@ -36,6 +44,31 @@ public struct NativeScreen: View {
         if isTab && item["name"] == current { return }
         if item["action"] == "root" { rootAction() }
         else { runtime.follow(item) }
+    }
+
+    private func rememberTabs() {
+        savedTabs = tabs
+        savedSelectedTab = tabs.first(where: { $0["name"] == selectedFromDocument })?["name"]
+            ?? tabs.first?["name"]
+            ?? ""
+    }
+
+    private func updateSavedTabsForScreen() {
+        guard screen != nil else {
+            // Keep the tab host alive while a remote Back waits for its GET.
+            awaitingReturnedScreen = !savedTabs.isEmpty
+            return
+        }
+        if tabs.isEmpty {
+            if awaitingReturnedScreen {
+                // A tabless Back destination must not inherit the previous screen's tabs.
+                savedTabs = []
+                savedSelectedTab = ""
+            }
+        } else {
+            rememberTabs()
+        }
+        awaitingReturnedScreen = false
     }
 
     @ViewBuilder private func remotePage() -> some View {
@@ -159,8 +192,15 @@ public struct NativeScreen: View {
                 }
             }
         }
-        .onChange(of: tabNames) { _, names in
-            if !names.isEmpty { savedTabs = tabs }
+        .onChange(of: screen?.id, initial: true) { _, _ in
+            updateSavedTabsForScreen()
+        }
+        .onChange(of: tabNames) { _, _ in
+            updateSavedTabsForScreen()
+        }
+        .onChange(of: current) { _, _ in
+            guard screen != nil, !tabs.isEmpty else { return }
+            rememberTabs()
         }
     }
 
