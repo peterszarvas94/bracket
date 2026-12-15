@@ -4,7 +4,11 @@ sidebar:
   order: 2
 ---
 
-The [homepage](/) plays recordings of the same offline city guide in SwiftUI and Compose. Both apps read one [Kyoto document](/source/examples/kyoto/kyoto.hxml). Each host registers `trip:guide` as a [custom element](/plugins/custom-plugins) and supplies its own navigation and controls.
+import NativeDemo from '../../../components/NativeDemo.astro'
+
+SwiftUI and Compose render the same offline city guide from one [Kyoto document](/source/examples/kyoto/kyoto.hxml). Each host registers `trip:guide` as a [custom element](/plugins/custom-plugins) and supplies its own navigation and controls.
+
+<NativeDemo demo="kyoto" />
 
 Open the **Places** sidebar and choose **Philosopher’s Path**. Tap the heart to add it to **Saved**. Open **Day plan** to see the stops in time order, or sort by name from the **Explore** menu.
 
