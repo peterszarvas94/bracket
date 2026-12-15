@@ -1,0 +1,30 @@
+<doc xmlns="https://hyperview.org/hyperview" xmlns:ui="urn:bracket:controls">
+<screen id="pickers">
+  <styles>
+    <style id="body" gap="16"/>
+    <style id="title" fontRole="largeTitle" fontWeight="bold"/>
+    <style id="note" color="secondary"/>
+    <style id="form" gap="12" backgroundColor="surfaceVariant" padding="16" cornerRadius="16"/>
+    <style id="label" color="accent" fontRole="headline"/>
+  </styles>
+  <body style="body">
+    <view style="body">
+      <text style="title">Pickers</text>
+      <text style="note">Set the details for your next bookstore visit.</text>
+      <form id="visit" style="form">
+        <text style="label">Book club visit</text>
+        <ui:date name="visit-date" label="Visit date" value="2026-12-20"/>
+        <ui:time name="visit-time" label="Arrival" value="14:30"/>
+        <ui:date-range name="reading-window" label="Reading window" value="2026-12-20/2026-12-27"/>
+        <ui:color name="bookmark-color" label="Bookmark color" value="#356859"/>
+        <divider/>
+        <text style="label">Form values</text>
+        <text bind="visit-date"/>
+        <text bind="visit-time"/>
+        <text bind="reading-window"/>
+        <text bind="bookmark-color"/>
+      </form>
+    </view>
+  </body>
+</screen>
+</doc>

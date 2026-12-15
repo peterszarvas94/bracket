@@ -7,7 +7,7 @@ tableOfContents: false
 
 import Matrix from '../../../Matrix.astro'
 
-Check HXML support, [target one platform](/reference#platform-specific-hxml) or compare SwiftUI, Compose and web APIs. [How to read the matrix](#scope)
+Check HXML support, [try the controls](/examples/catalog) or compare SwiftUI, Compose and web APIs. [How to read the matrix](#scope)
 
 <Matrix />
 
@@ -15,8 +15,8 @@ Check HXML support, [target one platform](/reference#platform-specific-hxml) or 
 
 **Bracket support** shows who provides each feature. A dash means no implementation on that platform. For example, the same horizontal choice group can render as segments on iOS and radio buttons on Android.
 
-- [Core](/reference) works offline. **Runtime** adds navigation and HTTP. [Controls](/plugins/controls) is a built-in plugin for menus and sheets.
-- **Example** is a custom element or field in a demo. **Host** is app-owned UI. **Internal** is UI the runtime displays itself.
+- [Core](/reference) works offline. **Runtime** adds navigation and HTTP.
+- [Controls](/plugins/controls) uses `installControls()`. [Device](/plugins/controls#device-controls) uses the separate `installDeviceControls()` registration. You can [target one platform](/reference#platform-specific-hxml).
 
 Open **HXML** for markup to use inside a screen’s `body`, or a full `screen` when the example needs styles.
 

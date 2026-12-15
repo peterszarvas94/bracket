@@ -4,15 +4,29 @@ import Bracket
 public let controlsNamespace = "urn:bracket:controls"
 
 public extension Registry {
+    /// Device interactions are a separate opt-in for trusted documents.
+    func installDeviceControls(allowedImageHosts: Set<String> = []) {
+        installLinks()
+        installInteractions()
+        installMedia(allowedImageHosts: allowedImageHosts)
+        installSelection()
+    }
+
     func installControls() {
+        installLayouts()
+        installInputs()
+        installPickers()
+        installPresentations()
+        installScrolling()
+        installDataViews()
+        installNavigation()
+        installFeedback()
         element(controlsNamespace, "menu") { node, context in
             let options = node.children.indices.filter { context.visible(node.children[$0]) }
             return AnyView(Menu(node["label"]) {
                 ForEach(options, id: \.self) { index in
                     let link = node.children[index]
-                    let props = context.registry.properties(link)
-                    Button(props.text) { context.send(link) }
-                        .disabled(props.disabled)
+                    MenuAction(node: link, context: context)
                 }
             })
         }

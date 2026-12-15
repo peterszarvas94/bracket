@@ -1,0 +1,81 @@
+<doc xmlns="https://hyperview.org/hyperview" xmlns:ui="urn:bracket:controls">
+<screen id="scrolling">
+  <styles>
+    <style id="body" gap="16"/>
+    <style id="heading" fontRole="title" fontWeight="bold" color="primary"/>
+    <style id="muted" color="secondary"/>
+    <style id="card" padding="16" cornerRadius="14" backgroundColor="surfaceVariant"/>
+    <style id="row" flexDirection="row" gap="12" alignItems="center"/>
+    <style id="book" padding="14" cornerRadius="10" backgroundColor="surface"/>
+  </styles>
+  <body style="body">
+    <text style="heading">Scrolling</text>
+
+    <view style="card">
+      <text style="heading">Staff picks</text>
+      <ui:carousel>
+        <view style="book"><text style="heading">The Paper Garden</text><text>Stories for slow afternoons</text></view>
+        <view style="book"><text style="heading">Northbound</text><text>A journey through winter</text></view>
+        <view style="book"><text style="heading">Small Hours</text><text>Notes from the night desk</text></view>
+      </ui:carousel>
+    </view>
+
+    <view style="card">
+      <text style="heading">Browse shelves</text>
+      <ui:accordion>
+        <view label="New arrivals"><text>Freshly shelved this week.</text></view>
+        <view label="Local authors"><text>Stories rooted close to home.</text></view>
+        <view label="Under $15"><text>Good reads, gentle prices.</text></view>
+      </ui:accordion>
+      <ui:disclosure label="Opening hours">
+        <text>Every day, 9 am–7 pm.</text>
+      </ui:disclosure>
+    </view>
+
+    <view style="card">
+      <text style="heading">Shelf preview</text>
+      <ui:scroll axis="horizontal">
+        <view style="row">
+          <view style="book"><text>The Long Weekend</text></view>
+          <view style="book"><text>Blue Orchard</text></view>
+          <view style="book"><text>Ways of Seeing</text></view>
+        </view>
+      </ui:scroll>
+    </view>
+
+    <view style="card">
+      <text style="heading">Shelf index</text>
+      <ui:scroll axis="vertical" max-height="60" scroll-to="shelf-three" scroll-label="Find shelf three">
+        <view id="shelf-one"><text>One · New fiction</text></view>
+        <view id="shelf-two"><text>Two · Essays</text></view>
+        <view id="shelf-three"><text>Three · Poetry</text></view>
+        <view id="shelf-four"><text>Four · Travel</text></view>
+        <view id="shelf-five"><text>Five · Biography</text></view>
+        <view id="shelf-six"><text>Six · Photography</text></view>
+      </ui:scroll>
+    </view>
+
+    <view style="card">
+      <text style="heading">This week's letter</text>
+      <ui:pager height="200">
+        <view><text style="heading">01 · New voices</text><text>Meet three debut novelists we can't stop recommending.</text></view>
+        <view><text style="heading">02 · The reading nook</text><text>Our favorite corner for a rainy afternoon.</text></view>
+        <view><text style="heading">03 · Sunday storytime</text><text>Join us at eleven for picture books and tea.</text></view>
+      </ui:pager>
+    </view>
+
+      <ui:refresh max-height="160">
+        <view style="card">
+          <text style="heading">Today's note</text>
+          <text>Pull down to check for the latest shop news.</text>
+          <text id="refresh-note" hide="true">The booksellers added a new note.</text>
+        </view>
+        <behavior action="toggle" target="refresh-note"/>
+      </ui:refresh>
+
+    <ui:collapsing-toolbar title="From the booksellers" platform="android">
+      <view style="card"><text>“A bookshop is a small promise that another world is waiting.”</text></view>
+    </ui:collapsing-toolbar>
+  </body>
+</screen>
+</doc>

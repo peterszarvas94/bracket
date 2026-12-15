@@ -42,8 +42,8 @@ installs its plugin there.
   direct children are ignored, including the deprecated `section` wrapper.
 - Give each `item` a stable `key`, unique across the list, including groups.
   Without a key, rows use `id`, then position. A key does not replace an
-  action target ID or a field name. Titles scroll with the rows. Sticky
-  titles, independent scrolling and pagination are unsupported.
+  action target ID or a field name. Titles scroll with the rows. The optional
+  Controls plugin provides `ui:sticky-list`, `ui:scroll` and `ui:pages`.
 - `RemoteScreen` uses one native scrolling list for plain lists directly
   under an unstyled `body`. Headers and footers scroll with the rows.
   Nested and styled groups keep their layout. For standalone `HXMLView`,
@@ -65,7 +65,9 @@ installs its plugin there.
   section titles. Both lists collect fields in display order through `items`.
   Custom inputs registered with `Registry.field` contribute one string under
   their `name`. Submission skips unnamed fields, nested forms and ordinary
-  custom elements, including their children.
+  custom elements, including their children. `Registry.container` opts a
+  custom layout into field collection, like `view`.
+  `disabled="true"` disables editing and actions but keeps submitted values.
   `hide="true"` hides a field or option without removing its value.
   When a response replaces a form or its enclosing region, the submitted form
   takes its new values from the response. Sibling forms keep their local drafts.
@@ -246,7 +248,8 @@ in memory. The app owns persistence, expiry and environment isolation.
 After sign-in, create a runtime for the first authenticated page. Use the
 same cookie store for login, document requests and form submissions.
 
-Remote image URLs, web views, custom JavaScript, arbitrary style properties and other
+Remote images require the optional `ui:remote-image` control and an explicit
+host allowlist. Web views, custom JavaScript, arbitrary style properties and other
 Hyperview actions are outside this subset. Unknown elements are skipped with
 their children. Unsupported attributes have no default behavior.
 

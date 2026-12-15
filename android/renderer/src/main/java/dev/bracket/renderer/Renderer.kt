@@ -48,6 +48,7 @@ typealias FieldRenderer = @Composable RenderContext.(Element, String, (String) -
 
 class Registry {
     internal val elements = mutableMapOf<String, Renderer>()
+    private val containers = mutableSetOf<String>()
     internal val fields = mutableMapOf<String, FieldRenderer>()
     private val attributes = mutableMapOf<String, (String, Properties) -> Unit>()
     internal val behaviors = mutableMapOf<String, (Element) -> Unit>()
@@ -55,6 +56,12 @@ class Registry {
     fun element(namespace: String, name: String, render: Renderer) {
         val key = qualified(namespace, name)
         require(key !in fields && elements.putIfAbsent(key, render) == null) { "Duplicate element $name" }
+    }
+
+    /** Like element, but the children participate in the enclosing form. */
+    fun container(namespace: String, name: String, render: Renderer) {
+        element(namespace, name, render)
+        containers.add(qualified(namespace, name))
     }
 
     /** Adapt a native control to a named draft value or a plugin-provided binding. */
@@ -71,7 +78,7 @@ class Registry {
         fun collect(node: Element) {
             when (node.tag) {
                 "list", "section-list" -> node.listRows().forEach(::collect)
-                "view", "section-title", "item", "header" -> node.children.forEach(::collect)
+                "view", "section-title", "item", "header", in containers -> node.children.forEach(::collect)
                 else -> if (node["name"].isNotEmpty() &&
                     (isField(node.tag) || node.tag == "select-single" || node.tag == "select-multiple")) visit(node)
             }
@@ -89,6 +96,7 @@ class Registry {
 
     fun properties(node: Element) = Properties(node.text).also { props ->
         for ((key, value) in node.attributes) attributes[key]?.invoke(value, props)
+        if (node["disabled"] == "true") props.disabled = true
     }
 }
 

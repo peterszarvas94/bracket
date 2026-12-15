@@ -1,0 +1,56 @@
+<doc xmlns="https://hyperview.org/hyperview" xmlns:ui="urn:bracket:controls">
+  <screen id="layouts">
+    <styles>
+      <style id="title" fontRole="largeTitle" fontWeight="bold" color="primary"/>
+      <style id="section" fontRole="headline" fontWeight="semibold" color="accent"/>
+      <style id="page" gap="14"/>
+      <style id="card" padding="12" backgroundColor="surfaceVariant" cornerRadius="12"/>
+    </styles>
+    <body style="page">
+      <text style="title">Layouts</text>
+      <text style="section">Staff picks</text>
+      <ui:grid columns="2" gap="10">
+        <text style="card">The Dispossessed · Ursula K. Le Guin</text>
+        <text style="card">Kindred · Octavia E. Butler</text>
+        <text style="card">Piranesi · Susanna Clarke</text>
+        <text style="card">Beloved · Toni Morrison</text>
+      </ui:grid>
+      <text style="section">On the counter</text>
+      <ui:overlay alignment="bottom-trailing">
+        <view style="card"><text>Today’s recommendation</text><spacer min="26"/></view>
+        <ui:badge>Staff pick</ui:badge>
+      </ui:overlay>
+      <text style="section">Browse shelves</text>
+      <ui:wrap gap="8">
+        <text style="card">Fiction</text><text style="card">History</text>
+        <text style="card">Poetry</text><text style="card">New arrivals</text>
+        <text style="card">Staff favorites</text>
+      </ui:wrap>
+      <ui:split>
+        <view style="card"><text style="section">Mystery</text><text>New clues on every page.</text></view>
+        <view style="card"><text style="section">Travel</text><text>Go somewhere without leaving.</text></view>
+      </ui:split>
+      <text style="section">Drag the divider</text>
+      <ui:resizable>
+        <view style="card"><text style="section">Next</text><text>Beloved</text></view>
+        <view style="card"><text style="section">Reading</text><text>Kindred</text></view>
+      </ui:resizable>
+      <ui:fieldset label="This month">
+        <text>Read Kindred before our Thursday gathering.</text>
+      </ui:fieldset>
+      <text platform="ios" style="section">Liquid Glass</text>
+      <ui:glass platform="ios"><text>Settle in with something extraordinary.</text></ui:glass>
+      <text platform="android" style="section">Dynamic color</text>
+      <ui:dynamic-color platform="android"><text style="card section">Your device’s palette</text></ui:dynamic-color>
+      <text style="section">Reading queue</text>
+      <ui:safe-area max-height="152">
+        <text>Kindred</text>
+        <text>Beloved</text>
+        <text>Piranesi</text>
+        <text>The Dispossessed</text>
+        <text>The Left Hand of Darkness</text>
+        <text style="card" inset="true">5 books in your queue</text>
+      </ui:safe-area>
+    </body>
+  </screen>
+</doc>

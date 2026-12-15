@@ -1,0 +1,32 @@
+<doc xmlns="https://hyperview.org/hyperview" xmlns:ui="urn:bracket:controls">
+  <screen id="interactions">
+    <styles>
+      <style id="body" gap="14"/>
+      <style id="title" fontRole="largeTitle" fontWeight="bold"/>
+      <style id="section" fontRole="headline" color="accent"/>
+      <style id="card" padding="14" backgroundColor="surfaceVariant" cornerRadius="12"/>
+    </styles>
+    <body style="body">
+      <text style="title">Interactions</text>
+      <text style="section">Gestures</text>
+      <ui:gesture trigger="tap"><behavior action="toggle" target="tip"/><text style="card">Tap to reveal a shelf note</text></ui:gesture>
+      <ui:gesture trigger="double-tap"><behavior action="show" target="double"/><text style="card">Double-tap to save this title</text></ui:gesture>
+      <ui:gesture trigger="long-press"><behavior action="show" target="long"/><text style="card">Long-press for a little more</text></ui:gesture>
+      <ui:gesture trigger="swipe"><behavior action="show" target="swipe"/><text style="card">Swipe to turn a page</text></ui:gesture>
+      <text id="tip" hide="true">A good book always leaves a bookmark.</text><text id="double" hide="true">Saved to your reading list.</text>
+      <text id="long" hide="true">Published in 1969.</text><text id="swipe" hide="true">Next page, please.</text>
+      <text style="section">Device actions</text>
+      <ui:haptic label="Feel a page-turn"><behavior action="show" target="haptic-note"/></ui:haptic><text id="haptic-note" hide="true">A tiny tactile bookmark.</text>
+      <ui:copy label="Copy ISBN" value="978-0-441-47812-5"/>
+      <ui:shortcut label="Find a book" key="f" modifiers="command"><behavior action="show" target="shortcut-note"/></ui:shortcut>
+      <text id="shortcut-note" hide="true">Shortcut activated.</text>
+      <ui:focus name="note" label="Write a note" placeholder="Your reading note"/>
+      <ui:announce label="Announce" message="Your next book is ready"/>
+      <ui:drag-drop platform="ios" value="The Dispossessed"><text style="card">Drag The Dispossessed here</text></ui:drag-drop>
+      <ui:orientation preferred="portrait"><text>Portrait reading mode</text></ui:orientation>
+      <ui:orientation preferred="landscape"><text>Landscape reading mode</text></ui:orientation>
+      <ui:motion platform="ios"><text action="toggle" target="excerpt">Excerpt</text><text id="excerpt" hide="true">There was a wall.</text></ui:motion>
+      <ui:accessibility-focus platform="ios" label="Focus featured book"><text style="card">The Dispossessed</text></ui:accessibility-focus>
+    </body>
+  </screen>
+</doc>
