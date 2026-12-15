@@ -4,7 +4,7 @@ import { Code, LinkButton, LinkCard } from '@astrojs/starlight/components'
 import kyoto from '../../../examples/kyoto/kyoto.hxml?raw'
 
 const platforms = [['ios', 'SwiftUI'], ['android', 'Jetpack Compose']]
-const description = 'Bracket renders HXML in SwiftUI and Jetpack Compose. Bundle a screen with your app or serve it over HTTP.'
+const description = 'Bracket renders HXML in SwiftUI and Jetpack Compose. Use built-in views or add your own, like Kyoto’s native tabs and menus.'
 ---
 
 <StarlightPage hasSidebar frontmatter={{
@@ -29,7 +29,7 @@ const description = 'Bracket renders HXML in SwiftUI and Jetpack Compose. Bundle
         </div>
       </div>
       <div class="devices" data-pagefind-ignore>
-        <p id="tour-description" hidden>Open the Places sidebar, save Philosopher’s Path with the heart, then remove it from Saved. Open Fushimi Inari from Day plan and return to Explore to see the sort menu.</p>
+        <p id="tour-description" hidden>Both apps render the same Kyoto document with app-owned SwiftUI and Compose tabs, sidebar or drawer, sheets and controls. Open the Places sidebar, save Philosopher’s Path with the heart, then remove it from Saved. Open Fushimi Inari from Day plan and return to Explore to see the sort menu.</p>
         {platforms.map(([os, label]) => (
           <figure>
             <video src={`/site/kyoto/${os}.mp4`} poster={`/site/kyoto/${os}.webp`}
@@ -65,7 +65,7 @@ const description = 'Bracket renders HXML in SwiftUI and Jetpack Compose. Bundle
       <LinkCard title="Add HTTP" href="/docs/navigation-and-forms" description="Load screens, submit forms and replace part of a document with the runtime." />
       <LinkCard title="Explore plugins" href="/plugins" description="Enable built-in plugins or register your own HXML elements, attributes and actions." />
     </section>
-    <p class="links"><a href="https://hyperview.org/docs/reference_index">Hyperview XML</a> · <a href="https://github.com/peterszarvas94/bracket">Source on GitHub</a></p>
+    <p class="links"><a href="/examples/">Reading list</a> · <a href="/examples/kyoto">Kyoto</a> · <a href="/examples/book-club">Book club</a> · <a href="/plugins/live-books">Live books</a> · <a href="https://hyperview.org/docs/reference_index">Hyperview XML</a> · <a href="https://github.com/peterszarvas94/bracket">Source on GitHub</a></p>
   </div>
   <script is:inline type="module" src="/site/site.js"></script>
 </StarlightPage>

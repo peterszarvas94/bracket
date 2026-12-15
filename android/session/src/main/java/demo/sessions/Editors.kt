@@ -16,7 +16,12 @@ fun Registry.installEditors(signals: Datastar) {
     element(FIELDS, "integer") { node ->
         // Start empty and store a number so ds:send preserves the JSON type.
         val path = node["signal"]
-        OutlinedTextField((signals[path] as? Long)?.toString().orEmpty(), { text ->
+        val current = when (val value = signals[path]) {
+            is Int -> value.toString()
+            is Long -> value.toString()
+            else -> ""
+        }
+        OutlinedTextField(current, { text ->
             if (text.isEmpty()) signals[path] = null
             else if (text.all { it in '0'..'9' }) text.toLongOrNull()?.let { signals[path] = it }
         }, Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,

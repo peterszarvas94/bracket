@@ -8,6 +8,9 @@ This reference covers the renderer and HTTP runtime. See
 Use UTF-8 XML with the default namespace `https://hyperview.org/hyperview`.
 Use one root per response and declare namespaces on standalone fragments.
 No DTDs. The parser limits nesting to 128 elements.
+Each host or runtime has its own registry and plugin instance. Register custom
+elements, fields, attributes and behaviors before rendering; the runtime
+installs its plugin there.
 
 | HXML | SwiftUI | Compose | Package |
 | --- | --- | --- | --- |
@@ -30,8 +33,8 @@ No DTDs. The parser limits nesting to 128 elements.
 | `push`, `back`, `navigate`, `replace` | Yes | Yes | Runtime |
 
 - `HXMLView` accepts a document, screen or subtree. A document starts at its
-  first screen. The host supplies scrolling and safe-area layout. Use plain text
-  inside `text` and unique IDs for targets.
+  first screen. The host supplies scrolling, safe-area layout, navigation and
+  other native chrome. Use plain text inside `text` and unique IDs for targets.
 - Use `item` rows in `list`. In `section-list`, interleave `section-title` and
   `item` directly. Put heading text directly inside a title as a `text` child.
   Both lists also accept one level of `items` as a nonvisual group. Other
@@ -69,6 +72,9 @@ No DTDs. The parser limits nesting to 128 elements.
   their `name`. Submission skips unnamed fields, nested forms and ordinary
   custom elements, including their children.
   `hide="true"` hides a field or option without removing its value.
+  When a response replaces a form or its enclosing region, the submitted form
+  takes its new values from the response. Sibling forms keep their local drafts.
+  Background patches do not clear them.
 - Within a form, `bind="title"` reads the field named `title` on `text`
   or edits it on an unnamed string control. Sources are `text-field`,
   `picker-field`, `switch` and `Registry.field`. They can appear after
@@ -111,6 +117,10 @@ No DTDs. The parser limits nesting to 128 elements.
   document. Returning to a remote entry starts a GET after the pop.
   Scroll behavior is platform-specific. `close()` clears navigation state.
   Custom hosts can use `runtime.canGoBack` and `runtime.back()`.
+  On Android, only `RemoteScreen` attaches Navigation Compose. A custom host
+  rendering `RuntimeContent` directly keeps one local `#id` screen, and Back
+  returns to the root. Remote pushes replace the document without history.
+  Use `RemoteScreen` when the full native stack is needed.
 - `action="replace"` with `verb="post"` or `verb="put"` submits URL-encoded fields
   (`application/x-www-form-urlencoded`, not multipart)
   and replaces `target` with a fragment of the same ID. A direct
@@ -123,6 +133,12 @@ No DTDs. The parser limits nesting to 128 elements.
   entry; otherwise replace the current one. Use HTTPS beyond local development.
 
 ### App-owned HTTP sessions
+
+Create `Runtime` with a trusted absolute `http://` or `https://` origin that
+has a host, a valid port if present, and no user or password. An invalid origin
+is a programmer error: Swift traps via `precondition`, and Android throws from
+the constructor. Same-origin checks lowercase the scheme and host and use port
+80 or 443 when omitted.
 
 On iOS, pass `configuration:` to `Runtime` with the host's `httpCookieStorage`.
 The runtime owns a separate `URLSession` using that store. On Android,

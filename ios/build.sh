@@ -12,7 +12,7 @@ swift=(xcrun --sdk iphonesimulator swiftc -parse-as-library -swift-version 5
 modules=(Bracket)
 sources=(ios/Bandcash.swift ios/BandcashTheme.swift ios/ExpenseForm.swift ios/Expenses.swift)
 if [[ ${EXAMPLE:-} == plain ]]; then
-    sources=(examples/plain/Club.swift)
+    sources=(examples/plain/Club.swift examples/fields/DateField.swift)
     modules+=(BracketRuntime BracketControls)
     plutil -replace CFBundleDisplayName -string "Book club" "$app/Info.plist"
     plutil -replace CFBundleIdentifier -string demo.club "$app/Info.plist"

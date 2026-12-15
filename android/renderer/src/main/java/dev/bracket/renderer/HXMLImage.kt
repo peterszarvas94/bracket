@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.Base64
 
@@ -34,9 +35,16 @@ private fun decodeImage(assets: AssetManager, source: String): ImageBitmap? {
             else -> return null
         }
         bytes = try {
-            assets.open(path).use {
-                if (it.available() > MAX_BYTES) return null
-                it.readBytes()
+            assets.open(path).use { input ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    if (output.size() + count > MAX_BYTES) return null
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
             }
         } catch (_: IOException) { return null }
     } else {
@@ -79,7 +87,7 @@ private fun decodeImage(assets: AssetManager, source: String): ImageBitmap? {
             bitmap?.let {
                 val target = if (press == null) Modifier else Modifier.clickable(
                     enabled = enabled && node["disabled"] != "true", role = Role.Button, onClick = press)
-                Image(it, if (press == null) null else node["id"].ifEmpty { "image" },
+                Image(it, if (press == null) null else node["id"].ifEmpty { "Image" },
                     target.fillMaxSize(), contentScale = scale)
             }
         }

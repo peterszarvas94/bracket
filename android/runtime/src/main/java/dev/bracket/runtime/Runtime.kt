@@ -27,6 +27,7 @@ interface RuntimePlugin {
     fun receive(event: String, data: List<String>): Element? = null
     fun body(action: Element): String? = null
     fun submitted(fragment: Element) {}
+    fun submitted(fragment: Element, formID: String?) = submitted(fragment)
     fun clear() {}
 }
 
@@ -210,7 +211,13 @@ open class Runtime(
         }
     }
 
-    private fun applyFragment(fragment: Element, submitted: Boolean = false) {
+    private fun Element.find(id: String): Element? {
+        if (this["id"] == id) return this
+        for (child in children) child.find(id)?.let { return it }
+        return null
+    }
+
+    private fun applyFragment(fragment: Element, submitted: Boolean = false, form: Element? = null) {
         val target = fragment["id"]
         val next = document?.replace(target, fragment)
         if (next === document) {
@@ -218,8 +225,11 @@ open class Runtime(
             return
         }
         if (submitted) {
-            plugin?.submitted(fragment)
+            val formID = form?.get("id")?.takeIf { it.isNotEmpty() }
+            plugin?.submitted(fragment, formID)
             drafts.clear(target)
+            if (formID != null && formID != target &&
+                document?.find(target)?.find(formID)?.tag == "form") drafts.clear(formID)
         }
         drafts.resetVisibility(fragment)
         document = next
@@ -261,17 +271,19 @@ open class Runtime(
         dismissUpdateNotice()
         saving = true
         val sender = nav?.currentBackStackEntry
+        val screen = localScreen
         viewModelScope.launch {
+            fun stale() = sender !== nav?.currentBackStackEntry || screen != localScreen
             try {
                 val fields = form?.let { drafts.fields(it, registry) }.orEmpty()
                 val replacement = http.fetch(path.resolve(link["href"]), link["verb"].uppercase(), fields, plugin?.body(link))
-                if (sender !== nav?.currentBackStackEntry) return@launch
+                if (stale()) return@launch
                 val target = link["target"]
                 require(target.isNotEmpty() && replacement["id"] == target)
-                applyFragment(replacement, submitted = true)
+                applyFragment(replacement, submitted = true, form = form)
             } catch (e: Exception) {
                 ensureActive()
-                if (sender !== nav?.currentBackStackEntry) return@launch
+                if (stale()) return@launch
                 val response = (e as? HttpFailure)?.response
                 when {
                     response?.status == 422 -> updateIssue = RuntimeIssue.UpdateRejected

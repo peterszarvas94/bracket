@@ -20,6 +20,7 @@ public enum RuntimeIssue {
     func receive(event: String, data: [String]) throws -> Element?
     func body(for action: Element) throws -> Data?
     func submitted(_ fragment: Element) throws
+    func submitted(_ fragment: Element, formID: String?) throws
     func clear()
 }
 
@@ -29,6 +30,7 @@ public extension RuntimePlugin {
     func receive(event: String, data: [String]) throws -> Element? { nil }
     func body(for action: Element) throws -> Data? { nil }
     func submitted(_ fragment: Element) throws {}
+    func submitted(_ fragment: Element, formID: String?) throws { try submitted(fragment) }
     func clear() {}
 }
 
@@ -72,6 +74,7 @@ private struct Visit: Hashable {
     private var move = Move.replace
     private var destination: URL
     @Published var stream: URL?
+    @Published private var liveID = UUID()
     let plugin: RuntimePlugin?
     let session: URLSession
     let headers: (URL, String) -> [String: String]
@@ -82,6 +85,7 @@ private struct Visit: Hashable {
                 configuration: URLSessionConfiguration = .default,
                 headers: @escaping (URL, String) -> [String: String] = { _, _ in [:] },
                 onResponse: @escaping (HTTPURLResponse, URL?) -> Void = { _, _ in }) {
+        precondition(validOrigin(origin))
         session = URLSession(configuration: configuration, delegate: NoRedirect(), delegateQueue: nil)
         self.headers = headers
         self.onResponse = onResponse
@@ -210,7 +214,8 @@ private struct Visit: Hashable {
             }
         case "replace":
             let fields = form.map { drafts.fields(in: $0, registry: registry) } ?? []
-            Task { if await submit(action, items: fields) { back() } }
+            let formID = form.flatMap { $0["id"].isEmpty ? nil : $0["id"] }
+            Task { if await submit(action, items: fields, formID: formID) { back() } }
         default: print("Unsupported HXML action: \(action["action"])")
         }
     }
@@ -244,6 +249,7 @@ private struct Visit: Hashable {
                     stream = try? resolve(path, relativeTo: target)
                     if stream == nil { print("Ignoring invalid stream URL") }
                 }
+                liveID = UUID()
             } catch {
                 guard !Task.isCancelled, current == revision else { return }
                 navigationFailed = true
@@ -252,17 +258,22 @@ private struct Visit: Hashable {
         }
     }
 
-    var liveDocument: UUID? { stream == nil ? nil : visit.documentID }
+    // A successful GET replaces the subscription identity, even within one visit.
+    var liveDocument: UUID? { stream == nil ? nil : liveID }
 
     // Both paths validate first. Only the form's response owns its edits.
-    @discardableResult func apply(_ fragment: Element, submitted: Bool = false) throws -> Bool {
+    @discardableResult func apply(_ fragment: Element, submitted: Bool = false, formID: String? = nil) throws -> Bool {
         guard var next = document, next.replace(fragment) else {
             NSLog("Bracket: Missing patch target %@", fragment.id)
             return false
         }
         if submitted {
-            try plugin?.submitted(fragment)
+            try plugin?.submitted(fragment, formID: formID)
             drafts.clear(fragment["id"])
+            if let formID, !formID.isEmpty, formID != fragment["id"],
+               document?.first(id: fragment["id"])?.first(id: formID)?.tag == "form" {
+                drafts.clear(formID)
+            }
         }
         drafts.resetVisibility(in: fragment)
         document = next
@@ -276,7 +287,7 @@ private struct Visit: Hashable {
         await submit(action, items: values.map { URLQueryItem(name: $0.key, value: $0.value) })
     }
 
-    private func submit(_ action: Element, items: [URLQueryItem]) async -> Bool {
+    private func submit(_ action: Element, items: [URLQueryItem], formID: String? = nil) async -> Bool {
         guard !closed, action["action"] == "replace", ["post", "put"].contains(action["verb"]),
               !saving, !loading else { return false }
         updateIssue = nil
@@ -290,7 +301,7 @@ private struct Visit: Hashable {
             guard fragment["id"] == action["target"], !fragment["id"].isEmpty else {
                 throw URLError(.cannotParseResponse)
             }
-            return try apply(fragment, submitted: true)
+            return try apply(fragment, submitted: true, formID: formID)
         } catch HTTPFailure.rejected {
             guard !closed, sender == visit else { return false }
             updateIssue = .updateRejected
@@ -315,6 +326,16 @@ private struct Visit: Hashable {
             if !closed && sender == visit { updateIssue = .updateUnconfirmed }
             return false
         }
+    }
+}
+
+private extension Element {
+    func first(id: String) -> Element? {
+        if self["id"] == id { return self }
+        for child in children {
+            if let match = child.first(id: id) { return match }
+        }
+        return nil
     }
 }
 

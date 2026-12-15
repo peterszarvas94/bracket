@@ -128,6 +128,11 @@ public final class Registry {
     fileprivate func selection(_ form: Element?, _ field: Element) -> Binding<[String]> {
         let key = form?["id"] ?? ""
         let name = field["name"]
+        guard !name.isEmpty else {
+            let selected = field.children.filter { $0.tag == "option" && $0["selected"] == "true" }
+                .map { $0["value"] }
+            return .constant(field.tag == "select-single" ? Array(selected.prefix(1)) : selected)
+        }
         return Binding(get: {
             let edits = self.edits[key]?[name]
             let selected = field.children.filter { option in
@@ -206,6 +211,11 @@ public struct RenderContext {
         formFields[name]
     }
 
+    /// Hidden markup and ds:show both control visibility.
+    public func visible(_ node: Element) -> Bool {
+        registry.properties(node).visible && !drafts.isHidden(node)
+    }
+
     public func attribute(_ node: Element, _ name: String) -> String {
         binding(node["urn:bracket:bind", name])?.wrappedValue ?? node[name]
     }
@@ -263,15 +273,18 @@ public struct HXMLView: View {
             Node(node: node, context: context)
         } else if let body = node.child("body"), node.plainContainer, body.plainContainer,
                   body.children.contains(where: \.plainList) {
-            List {
-                ForEach(body.children.indices, id: \.self) { i in
-                    let child = body.children[i]
-                    if child.plainList { context.children(child) }
-                    else { Node(node: child, context: context) }
+            if context.visible(node) && context.visible(body) {
+                List {
+                    ForEach(body.children.indices, id: \.self) { i in
+                        let child = body.children[i]
+                        if child.plainList {
+                            if context.visible(child) { context.children(child) }
+                        } else { Node(node: child, context: context) }
+                    }
                 }
+                .listStyle(.plain)
+                .buttonStyle(.borderless)
             }
-            .listStyle(.plain)
-            .buttonStyle(.borderless)
         } else {
             ScrollView { Node(node: node, context: context) }
         }
@@ -356,7 +369,11 @@ private struct Node: View {
                                 if !cancel { context.send(option) }
                             }
                         }
-                    } message: { Text(action[alertNamespace, "message"]) }
+                    } message: {
+                        if !action[alertNamespace, "message"].isEmpty {
+                            Text(action[alertNamespace, "message"])
+                        }
+                    }
                 } else { label(props, rule) }
             case "behavior", "styles", "style": EmptyView()
             default: Color.clear.frame(height: 0).onAppear { print("Unsupported HXML element: \(node.tag)") }
@@ -377,7 +394,6 @@ private struct Node: View {
 
     @ViewBuilder private func choices(_ rule: [String: String]) -> some View {
         let selection = context.drafts.selection(context.form, node)
-        let selected = selection.wrappedValue
         let multiple = node.tag == "select-multiple"
         let options = node.children.filter {
             $0.tag == "option" && context.registry.properties($0).visible && !context.drafts.isHidden($0)
@@ -401,6 +417,7 @@ private struct Node: View {
                 ForEach(options) { option in
                     let value = option["value"]
                     Toggle(isOn: Binding(get: { selection.wrappedValue.contains(value) }, set: { on in
+                        let selected = selection.wrappedValue
                         if on { selection.wrappedValue = multiple ? selected + [value] : [value] }
                         else if multiple || node["allow-deselect"] == "true" {
                             selection.wrappedValue = selected.filter { $0 != value }
@@ -419,7 +436,7 @@ private struct Node: View {
         if node.tag == "image" {
             HXMLImage(source: node["source"], style: rule)
                 .id(node["source"])
-                .accessibilityLabel(node.id)
+                .accessibilityLabel(node["id"].isEmpty ? "Image" : node["id"])
                 .accessibilityHidden(node.press == nil)
         } else if node.tag == "text" {
             let size = Double(rule["fontSize"] ?? "")

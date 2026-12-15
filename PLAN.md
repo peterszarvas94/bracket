@@ -37,6 +37,13 @@ The iOS edge gesture still needs a physical-device check.
 The server decides what changed and who can see it. The optional stream
 can reconnect without replaying writes.
 
+Bandcash root and session experiments stay development-only. The
+[root demo](ui/native.templ) runs an in-memory dashboard with app-owned native
+controls; the [session host](examples/session/Sessions.swift) and
+[Android session](android/session/src/main/java/demo/sessions/Sessions.kt)
+sign in to a separate Bandcash development server to test cookies, permissions,
+typed writes and file transfer.
+
 ## Source
 
 | | SwiftUI | Compose |
