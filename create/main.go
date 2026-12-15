@@ -16,7 +16,7 @@ func main() {
 		log.Fatal("usage: go run ./create my-app")
 	}
 	name := os.Args[1]
-	files, err := starter.Files(name)
+	files, err := starter.Files(os.DirFS("."), name)
 	if err != nil {
 		log.Fatal(err)
 	}

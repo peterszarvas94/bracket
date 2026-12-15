@@ -1,9 +1,9 @@
 # Live books · Datastar plugin
 
 The browser uses stock Datastar JS. Both native hosts install the optional
-[Datastar plugin](../../site/plugins.md#datastar) and run no JavaScript.
+[Datastar plugin](../../docs/src/content/docs/plugins/datastar.md) and run no JavaScript.
 Run `go run ./examples/live` from the checkout root. Open
-http://localhost:8791/books/a and follow the [host setup](../../site/plugins.md#live-books).
+http://localhost:8791/books/a and follow the [host setup](../../docs/src/content/docs/plugins/live-books.md).
 The Android emulator uses `10.0.2.2` instead of `localhost`.
 The hosts request HXML at the same path. All three subscribe to `/live`.
 These controls affect everyone connected to this example.

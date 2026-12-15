@@ -1,0 +1,223 @@
+---
+import { families } from './components'
+
+const platforms = ['SwiftUI', 'Compose', 'Web']
+const statuses = ['Core', 'Runtime', 'Controls', 'Partial', 'Host', 'Example', 'Gap']
+---
+
+<component-matrix class="docs-wide not-content">
+  <search aria-label="Filter components" data-pagefind-ignore>
+    <form id="filters" method="get" action="/reference/components" hidden>
+      <label for="q">Search
+        <input id="q" name="q" type="search" placeholder="Component or API" spellcheck="false" autocapitalize="off" />
+      </label>
+      <label for="family">Category
+        <select id="family" name="family">
+          <option value="">All categories</option>
+          {Object.keys(families).map(name => <option>{name}</option>)}
+        </select>
+      </label>
+      <label for="platforms">Built into
+        <select id="platforms" name="platforms">
+          <option value="">Any combination</option>
+          <option value="3">All three</option>
+          <option value="2">Exactly two</option>
+          <option value="1">Only one</option>
+          <option value="0">None</option>
+          <optgroup label="Exact match">
+            <option value="sc">SwiftUI + Compose</option>
+            <option value="sw">SwiftUI + Web</option>
+            <option value="cw">Compose + Web</option>
+            <option value="s">SwiftUI only</option>
+            <option value="c">Compose only</option>
+            <option value="w">Web only</option>
+          </optgroup>
+        </select>
+      </label>
+      <label for="support">Bracket
+        <select id="support" name="support">
+          <option value="">All statuses</option>
+          <option value="available">All supported</option>
+          {statuses.map(status => <option>{status}</option>)}
+        </select>
+      </label>
+      <div><output aria-live="polite"></output><button type="button">Reset</button></div>
+    </form>
+  </search>
+  <div id="matrix">
+    {Object.entries(families).map(([family, rows]) => (
+      <table>
+        <caption><h2 id={family.toLowerCase().replaceAll(' ', '-')}>{family}</h2></caption>
+        <thead><tr>
+          <th scope="col">Component</th>
+          {platforms.map(platform => <th scope="col">{platform}</th>)}
+          <th scope="col">Bracket</th>
+        </tr></thead>
+        <tbody>
+          {rows.map(([name, ios, android, web, support, detail]) => {
+            const cells = [ios, android, web]
+            const builtIn = cells.map((cell, i) => cell.startsWith('+') ? '' : 'scw'[i]).join('')
+            return (
+              <tr data-support={support} data-platforms={builtIn}>
+                <th scope="row">{name}</th>
+                {cells.map((cell, i) => (
+                  <td data-label={platforms[i]}>
+                    <span>{cell.startsWith('+') && <small>Build</small>} {cell.replace(/^\+/, '')}</span>
+                  </td>
+                ))}
+                <td data-label="Bracket"><span><strong>{support}</strong> {detail}</span></td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    ))}
+  </div>
+</component-matrix>
+
+<script>
+  class ComponentMatrix extends HTMLElement {
+    connectedCallback() {
+      const form = this.querySelector('form')!
+      const tables = this.querySelectorAll('table')
+      const fields = form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[name]')
+      const url = new URL(location.href)
+      for (const field of fields) {
+        field.value = url.searchParams.get(field.name) ?? ''
+        if (field instanceof HTMLSelectElement && field.selectedIndex < 0) field.selectedIndex = 0
+      }
+
+      function filter() {
+        const params = new FormData(form)
+        const query = String(params.get('q')).trim().toLowerCase()
+        const family = params.get('family')
+        const platforms = params.get('platforms')
+        const support = params.get('support')
+        let visible = 0, total = 0
+        for (const table of tables) {
+          const before = visible
+          for (const row of table.tBodies[0].rows) {
+            const { platforms: match = '', support: status = '' } = row.dataset
+            const available = ['Core', 'Controls', 'Runtime'].includes(status)
+            row.hidden = Boolean(
+              (family && family !== table.caption!.textContent) ||
+              (platforms && platforms !== match && Number(platforms) !== match.length) ||
+              (support && support !== status && !(support === 'available' && available)) ||
+              !row.textContent.toLowerCase().includes(query)
+            )
+            total++
+            if (!row.hidden) visible++
+          }
+          table.hidden = visible === before
+        }
+        form.querySelector('output')!.value = visible ? `${visible} of ${total}` : 'No matches'
+        const current = new URL(location.href)
+        for (const field of fields) {
+          if (field.value) current.searchParams.set(field.name, field.value)
+          else current.searchParams.delete(field.name)
+        }
+        history.replaceState(history.state, '', current)
+      }
+      form.addEventListener('input', filter)
+      form.addEventListener('submit', event => event.preventDefault())
+      form.querySelector('button')!.addEventListener('click', () => {
+        form.reset()
+        filter()
+      })
+      form.hidden = false
+      filter()
+    }
+  }
+  customElements.define('component-matrix', ComponentMatrix)
+</script>
+
+<style>
+  component-matrix { display: block; container-type: inline-size; margin-block: 1.5rem }
+  [hidden] { display: none !important }
+  form {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .75rem;
+    font-size: .875rem;
+  }
+  @container (width < 56rem) {
+    form { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  }
+  @container (width < 29rem) {
+    form { grid-template-columns: minmax(0, 1fr) 9rem }
+    label[for="q"], label[for="family"] { grid-column: 1 / -1 }
+  }
+  @container (width < 21.5rem) {
+    form { grid-template-columns: minmax(0, 1fr) }
+  }
+  label { font-weight: 600; min-width: 0 }
+  input, select {
+    display: block;
+    width: 100%;
+    min-height: 3rem;
+    margin-top: .25rem;
+    padding: .5rem;
+    border-radius: .5rem;
+    border: 1px solid var(--docs-muted);
+    color: inherit;
+    background: var(--docs-surface);
+    font: 400 1rem var(--sl-font);
+  }
+  form div {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--docs-muted);
+  }
+  button {
+    background: none;
+    border: none;
+    color: var(--sl-color-accent);
+    font: inherit;
+    font-weight: 600;
+    padding: .5rem;
+    cursor: pointer;
+  }
+  button:hover { text-decoration: underline }
+  table {
+    width: 100%;
+    table-layout: fixed;
+    border-spacing: 0;
+    font-size: .875rem;
+    text-align: start;
+    overflow-wrap: anywhere;
+    margin-bottom: 2rem;
+  }
+  caption { text-align: start; margin-block: .75rem }
+  h2 { font-size: 1.25rem }
+  thead { position: sticky; inset-block-start: var(--sl-nav-height); background: var(--docs-surface) }
+  th, td {
+    text-align: start;
+    vertical-align: top;
+    padding: .65rem .5rem;
+    line-height: 1.45;
+    border-bottom: 1px solid var(--docs-border);
+  }
+  strong, small { font-size: .75rem; font-weight: 650; color: var(--docs-muted) }
+  small { padding: .1rem .3rem; border-radius: .25rem; background: var(--docs-border) }
+  strong { display: block }
+  :is([data-support="Core"], [data-support="Runtime"], [data-support="Controls"]) strong {
+    color: var(--sl-color-accent);
+  }
+  @container (width < 44rem) {
+    table, caption, tbody, tr, th { display: block }
+    thead { display: none }
+    tr {
+      border: 1px solid var(--docs-border);
+      border-radius: .75rem;
+      background: var(--docs-surface);
+      margin-bottom: .75rem;
+      padding: .75rem;
+    }
+    tbody th { font-size: 1rem; padding: 0 0 .45rem; margin-bottom: .35rem }
+    td { display: grid; grid-template-columns: 5rem 1fr; border: 0; padding: .3rem 0 }
+    td::before { content: attr(data-label); color: var(--docs-muted); font-weight: 600 }
+    strong { display: inline }
+  }
+</style>

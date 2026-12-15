@@ -1,0 +1,20 @@
+{
+  "name": "bracket-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "check": "astro check",
+    "build": "astro build"
+  },
+  "dependencies": {
+    "@astrojs/markdown-satteri": "0.4.10",
+    "@astrojs/starlight": "0.43.3",
+    "@peterszarvas94/docs": "file:vendor/peterszarvas94-docs-0.1.0.tgz",
+    "astro": "7.5.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "typescript": "^6.0.3"
+  }
+}

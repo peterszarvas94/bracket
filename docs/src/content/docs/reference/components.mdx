@@ -1,0 +1,23 @@
+---
+title: Component matrix
+sidebar:
+  order: 4
+tableOfContents: false
+---
+
+import Matrix from '../../../Matrix.astro'
+
+Compare SwiftUI on iOS, Jetpack Compose on Android and the web. **Build** means combining primitives instead of using a dedicated API.
+
+Bracket shows what both native clients support. The web uses a separate HTML template. [How to read the matrix](#scope)
+
+<Matrix />
+
+<h2 id="scope">How to read the matrix</h2>
+
+Built-in means a dedicated first-party control, style or API for the task, including Material 3, AndroidX, HTML, CSS and browser APIs. It does not guarantee identical appearance or availability on every OS or browser version. For example, iOS has a switch, but a square checkbox needs a custom label.
+
+- [Core](/reference) works offline. **Runtime** adds navigation and HTTP. [Controls](/plugins/controls) is a built-in plugin for menus and sheets.
+- **Partial** covers part of the interaction. **Host** means the app supplies it. **Example** means a demo implements it locally. **Gap** means no shared Bracket API.
+
+Platform references: [SwiftUI](https://developer.apple.com/documentation/swiftui/views-and-controls), [Compose](https://developer.android.com/develop/ui/compose/components), [HTML](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements) and [accessible patterns](https://www.w3.org/WAI/ARIA/apg/patterns/).

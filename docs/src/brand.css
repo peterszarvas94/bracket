@@ -1,0 +1,7 @@
+:root {
+  --docs-accent: #406800;
+  --docs-accent-dark: #c1fa68;
+}
+
+.table-scroll { overflow-x: auto }
+.table-scroll table { display: table; min-width: 34rem }

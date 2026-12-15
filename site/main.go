@@ -1,80 +1,34 @@
-// Run from the repository root with `make docs`.
 package main
 
 import (
 	"archive/tar"
 	"compress/gzip"
-	"html/template"
+	"flag"
+	"io"
 	"log"
 	"net/http"
 	"os"
+	"path"
 	"strings"
+	"time"
 
+	"github.com/peterszarvas94/bracket/site/internal/inputs"
 	"github.com/peterszarvas94/bracket/starter"
-	"github.com/yuin/goldmark"
-	"github.com/yuin/goldmark/extension"
 )
 
-type page struct {
-	Section, Title, Path string
-	Content              template.HTML
-}
-
-type view struct {
-	page
-	Pages      []page
-	Prev, Next *page
-	Example    string
-	Matrix     []family
-}
-
-func read(path string) string {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		log.Fatal(err)
-	}
-	return string(data)
-}
-
-// Each level-two heading gets its own URL. Reference pages come directly
-// from the compatibility matrix maintained with the native libraries.
-func chapters(section, base, path string) []page {
-	md := goldmark.New(goldmark.WithExtensions(extension.Table, extension.Linkify))
-	var pages []page
-	for i, chapter := range strings.Split("\n"+read(path), "\n## ")[1:] {
-		title, body, _ := strings.Cut(chapter, "\n")
-		url := base
-		if i > 0 {
-			url += "/" + strings.ToLower(strings.ReplaceAll(title, " ", "-"))
-		}
-		var html strings.Builder
-		if err := md.Convert([]byte(body), &html); err != nil {
-			log.Fatal(err)
-		}
-		// Only repository-owned Markdown is rendered; raw HTML is disabled.
-		content := strings.NewReplacer(
-			`<h3>`, `<h2>`, `</h3>`, `</h2>`,
-			`<table>`, `<div class="table-wrap" tabindex="0" role="region" aria-label="Compatibility"><table>`,
-			`</table>`, `</table></div>`,
-			`<pre>`, `<div class="code-block"><pre tabindex="0" role="region" aria-label="Code example">`,
-			`</pre>`, `</pre></div>`,
-			`href="examples/`, `href="/source/examples/`,
-			`href="android/`, `href="/source/android/`,
-		).Replace(html.String())
-		pages = append(pages, page{section, title, url, template.HTML(content)})
-	}
-	return pages
-}
+// Development reads the checkout. Embedded builds replace both roots.
+var (
+	public                     = os.DirFS(".")
+	starterRoot                = os.DirFS(".")
+	sourcePrefix, sourceSuffix string
+	pages                      http.Handler
+)
 
 func main() {
-	layout := template.Must(template.ParseFiles("site/layout.html", "site/components.html"))
-	pages := chapters("Guide", "/docs", "site/guide.md")
-	pages = append(pages, chapters("Reference", "/reference", "COMPATIBILITY.md")...)
-	pages = append(pages, page{Section: "Reference", Title: "Component matrix", Path: "/reference/components"})
-	pages = append(pages, chapters("Examples", "/examples", "site/examples.md")...)
-	plugins := chapters("Plugins", "/plugins", "site/plugins.md")
-	pages = append(pages, plugins...)
+	addr := flag.String("addr", ":8788", "HTTP listen address")
+	flag.Parse()
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	mux.HandleFunc("GET /new/{name}", downloadStarter)
 	for old, current := range map[string]string{
 		"/reference/extensions": "/plugins/custom-plugins",
@@ -82,55 +36,72 @@ func main() {
 		"/docs/live-updates":    "/plugins/live-updates",
 		"/examples/live-books":  "/plugins/live-books",
 	} {
-		mux.Handle("GET "+old, http.RedirectHandler(current, http.StatusMovedPermanently))
+		redirect := func(w http.ResponseWriter, r *http.Request) {
+			target := current
+			if r.URL.RawQuery != "" {
+				target += "?" + r.URL.RawQuery
+			}
+			http.Redirect(w, r, target, http.StatusMovedPermanently)
+		}
+		mux.HandleFunc("GET "+old, redirect)
+		mux.HandleFunc("GET "+old+"/{$}", redirect)
 	}
-	render := func(path string, data view) {
-		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			if err := layout.Execute(w, data); err != nil {
-				log.Print(err)
+	for _, name := range inputs.Assets {
+		mux.HandleFunc("GET /"+name, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Cache-Control", "no-cache")
+			if !serveFile(w, r, name) {
+				http.NotFound(w, r)
 			}
 		})
 	}
-	render("/{$}", view{Example: read("examples/kyoto/kyoto.hxml")})
-	for i, p := range pages {
-		data := view{page: p, Pages: pages}
-		if p.Path == "/reference/components" {
-			data.Matrix = components
-		}
-		// The core walkthrough and optional plugins have separate reading paths.
-		if i > 0 && p.Path != "/plugins" {
-			data.Prev = &pages[i-1]
-		}
-		if i+1 < len(pages) && pages[i+1].Path != "/plugins" {
-			data.Next = &pages[i+1]
-		}
-		render(p.Path, data)
-	}
-	mux.Handle("GET /site/kyoto/{image}", http.StripPrefix("/site/kyoto/", http.FileServer(http.Dir("site/kyoto"))))
-	for _, path := range []string{"assets/bracket.svg", "site/shared/site.css", "site/bracket.css", "site/site.js"} {
-		mux.Handle("GET /"+path, http.FileServer(http.Dir(".")))
-	}
-	for _, path := range []string{
-		"examples/offline/reading.hxml", "examples/offline/Reading.swift", "android/offline/src/main/java/demo/reading/Reading.kt",
-		"examples/kyoto/kyoto.hxml", "examples/kyoto/Kyoto.swift", "android/kyoto/src/main/java/demo/kyoto/Kyoto.kt",
-		"examples/plain/main.go", "examples/plain/shelf.templ", "examples/plain/Club.swift", "android/plain/src/main/java/demo/club/Club.kt",
-		"examples/fields/DateField.swift", "examples/fields/DateField.kt",
-		"examples/host/build.gradle.kts", "examples/live/README.md", "examples/live/main.go",
-		"examples/live/live.templ", "examples/live/Live.swift", "examples/live/Live.kt",
-		"Package.swift",
-	} {
-		mux.HandleFunc("GET /source/"+path, func(w http.ResponseWriter, r *http.Request) {
+	for _, name := range inputs.Sources {
+		mux.HandleFunc("GET /source/"+name, func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-			http.ServeFile(w, r, path)
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			w.Header().Set("Cache-Control", "no-cache")
+			if !serveFile(w, r, sourcePrefix+name+sourceSuffix) {
+				http.NotFound(w, r)
+			}
 		})
 	}
-	log.Fatal(http.ListenAndServe(":8788", mux))
+	if pages != nil {
+		mux.Handle("GET /", pages)
+	}
+	server := http.Server{Addr: *addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	log.Printf("Listening on %s", *addr)
+	log.Fatal(server.ListenAndServe())
+}
+
+func serveFile(w http.ResponseWriter, r *http.Request, name string) bool {
+	file, err := public.Open(name)
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+	content, ok := file.(io.ReadSeeker)
+	if !ok {
+		return false
+	}
+	if strings.HasPrefix(name, "_astro/") {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	}
+	switch path.Ext(name) {
+	case ".pf_fragment", ".pf_index", ".pf_meta", ".pagefind":
+		w.Header().Set("Content-Type", "application/octet-stream")
+	case ".wasm":
+		w.Header().Set("Content-Type", "application/wasm")
+	case ".webp":
+		w.Header().Set("Content-Type", "image/webp")
+	case ".mp4":
+		w.Header().Set("Content-Type", "video/mp4")
+	}
+	http.ServeContent(w, r, name, time.Time{}, content)
+	return true
 }
 
 func downloadStarter(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
-	files, err := starter.Files(name)
+	files, err := starter.Files(starterRoot, name)
 	if err == starter.ErrName {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
