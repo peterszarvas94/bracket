@@ -2,6 +2,21 @@
 
 Bracket turns Hyperview XML (HXML) into SwiftUI views on iOS and Compose controls on Android. A document can live in your app bundle, on a server, or both.
 
+### Quick setup
+
+Create both apps in one folder. Replace `my-app` with your project name.
+
+```sh
+curl -fsSL https://bracket.peterszarvas.hu/new/my-app | tar -xzk
+```
+
+- **iOS:** Open `my-app/ios/App.xcodeproj` in Xcode and press **Run**.
+- **Android:** Open `my-app/android` in Android Studio and press **Run**.
+
+Type your name to see it appear below the field. Edit `my-app/screens/hello.hxml` and rebuild to change both apps.
+
+You can also [download the starter](/new/my-app) or run `go run ./create my-app` from a Bracket checkout.
+
 ### Write a screen
 
 Save this UTF-8 document as `hello.hxml`. The namespace identifies the elements as Hyperview. The first screen opens by default.

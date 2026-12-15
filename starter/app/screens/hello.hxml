@@ -1,0 +1,14 @@
+<doc xmlns="https://hyperview.org/hyperview">
+  <screen>
+    <styles>
+      <style id="title" fontRole="largeTitle" fontWeight="bold"/>
+    </styles>
+    <body>
+      <text style="title">APP_NAME</text>
+      <form id="welcome">
+        <text-field name="name" placeholder="Your name"/>
+        <text bind="name"/>
+      </form>
+    </body>
+  </screen>
+</doc>
