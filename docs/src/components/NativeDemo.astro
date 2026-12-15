@@ -1,0 +1,153 @@
+---
+type Demo = 'reading' | 'kyoto' | 'book-club'
+
+interface Props {
+  demo: Demo
+}
+
+const { demo } = Astro.props
+
+const demos = {
+  reading: {
+    title: 'Reading list',
+    description:
+      'Both apps show the same Reading list. Tapping two covers reveals the years 1969 and 1961. Writing prompt shows a question. The reader picks Finished and turns on Share at book club.',
+    duration: 10.6,
+    chapters: [
+      { label: 'Books', time: 4.2 },
+      { label: 'Prompt', time: 6 },
+      { label: 'Status', time: 7.5 },
+    ],
+  },
+  kyoto: {
+    title: 'Kyoto',
+    description:
+      'Both apps render the same Kyoto document with app-owned SwiftUI and Compose tabs, sidebar or drawer, sheets and controls. Open the Places sidebar, save Philosopher’s Path with the heart, then remove it from Saved. Open Fushimi Inari from Day plan and return to Explore to see the sort menu.',
+    duration: 16.5,
+    chapters: [
+      { label: 'Explore', time: 0 },
+      { label: 'Menu', time: 14.7 },
+      { label: 'Details', time: 4.5 },
+    ],
+  },
+  'book-club': {
+    title: 'Book club',
+    description:
+      'Both apps show the same Book club with the HTTP runtime and Controls plugin. The reader switches from Kindred to Solaris, suggests Dune on audio, selects both topics and Bring a copy, then confirms Preview to see the server summary.',
+    duration: 16.8,
+    chapters: [
+      { label: 'Shelf', time: 4.4 },
+      { label: 'Suggest', time: 8.4 },
+      { label: 'Preview', time: 15.4 },
+    ],
+  },
+} as const
+
+const config = demos[demo]
+const platforms = [['ios', 'SwiftUI'], ['android', 'Jetpack Compose']] as const
+const descriptionId = `${demo}-description`
+---
+
+<div class="native-demo not-content" data-native-demo={demo} data-pagefind-ignore>
+  <p id={descriptionId} hidden>{config.description}</p>
+  {platforms.map(([os, label]) => (
+    <figure>
+      <video
+        src={`/site/${demo}/${os}.mp4`}
+        poster={`/site/${demo}/${os}.webp`}
+        width="540"
+        height="1174"
+        controls
+        loop
+        muted
+        playsinline
+        preload="none"
+        aria-label={`${config.title} in ${label}`}
+        aria-describedby={descriptionId}
+      ></video>
+      <figcaption>{label}</figcaption>
+    </figure>
+  ))}
+  <div class="preview" data-preview role="group" aria-label={`${config.title} preview`} hidden>
+    <div class="screens">
+      {config.chapters.map((chapter) => (
+        <button type="button" value={chapter.time}>{chapter.label}</button>
+      ))}
+    </div>
+    <div class="playback">
+      <button type="button" aria-label="Play demo">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path class="play" d="M4 2v12l10-6z"/>
+          <path class="pause" d="M3 2h4v12H3zm6 0h4v12H9z"/>
+        </svg>
+      </button>
+      <input type="range" min="0" max={config.duration} step="0.05" value="0" aria-label="Demo position" disabled />
+      <span aria-hidden="true">0:00</span>
+    </div>
+  </div>
+</div>
+<script is:inline type="module" src="/site/site.js"></script>
+
+<style>
+  .native-demo {
+    --gap: clamp(.75rem, 2vw, 1.5rem);
+    display: grid;
+    grid-template-columns: repeat(2, min(15rem, (100% - var(--gap)) / 2));
+    justify-content: center;
+    gap: 1rem var(--gap);
+    inline-size: 100%;
+    max-inline-size: 34rem;
+    margin-inline: auto;
+  }
+  .native-demo video {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    aspect-ratio: 540 / 1174;
+    object-fit: cover;
+    border: 4px solid #292932;
+    border-radius: 12% / 5.5%;
+    box-shadow: 0 14px 28px -14px #0005;
+  }
+  figcaption { margin-top: .75rem; color: var(--docs-muted); font-size: .875rem; text-align: center; font-weight: 600 }
+  .preview { grid-column: 1 / -1; justify-self: center; width: min(100%, 19rem) }
+  .screens, .playback {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    padding: .25rem;
+    font-size: .875rem;
+  }
+  .playback {
+    border: 1px solid var(--docs-border);
+    border-radius: 2rem;
+    background: var(--docs-surface);
+    font: .8rem var(--sl-font-mono);
+    color: var(--docs-muted);
+    padding-inline-end: 1rem;
+  }
+  button {
+    display: grid;
+    place-items: center;
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+    border: 0;
+    border-radius: 2rem;
+    background: transparent;
+    color: var(--sl-color-text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .screens button { flex: 1 }
+  button:hover, button[aria-current="true"], .playback button {
+    color: var(--sl-color-accent);
+    background: var(--sl-color-accent-low);
+  }
+  button:not(.playing) .pause, button.playing .play { display: none }
+  input { flex: 1; min-width: 0; height: 2rem; accent-color: var(--sl-color-accent); cursor: pointer }
+  @media (max-width: 60rem) {
+    .native-demo { row-gap: .5rem }
+  }
+</style>

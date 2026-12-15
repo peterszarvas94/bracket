@@ -5,7 +5,11 @@ sidebar:
 next: false
 ---
 
+import NativeDemo from '../../../components/NativeDemo.astro'
+
 Book club uses the HTTP runtime for navigation and plain form submissions. The [Controls plugin](/plugins/controls) adds the menu and sheet. The app registers its own `books:featured` element through the same [registry](/plugins/custom-plugins).
+
+<NativeDemo demo="book-club" />
 
 Start the Go server on port 8790:
 
