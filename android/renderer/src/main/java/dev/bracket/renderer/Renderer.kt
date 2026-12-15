@@ -105,6 +105,19 @@ class Drafts {
     private val hidden = mutableStateMapOf<String, Boolean>()
     fun clear(id: String) { edits.keys.removeAll { it.first == id } }
 
+    fun hasChanges(form: Element, registry: Registry): Boolean {
+        fun fields(node: Element): List<Element> =
+            (if (node["name"].isNotEmpty()) listOf(node) else emptyList()) + node.children.flatMap(::fields)
+        return fields(form).any { field ->
+            val original = if (field.tag == "select-single" || field.tag == "select-multiple") {
+                field.children.filter { it.tag == "option" && it["selected"] == "true" }.map { it["value"] }
+            } else listOf(field["value"])
+            val current = registry.properties(field).input
+            val edited = edits[form["id"] to field["name"]]
+            (current != null && original != listOf(current)) || (edited != null && edited != original)
+        }
+    }
+
     internal fun isHidden(node: Element) = hidden[node["id"]] ?: (node["hide"] == "true")
 
     fun resetVisibility(node: Element) {

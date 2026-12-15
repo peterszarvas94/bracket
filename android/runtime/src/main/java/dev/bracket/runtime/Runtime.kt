@@ -65,6 +65,7 @@ open class Runtime(
     private var restoring = false
     var presented by mutableStateOf<Runtime?>(null)
         private set
+    var discardConfirmation by mutableStateOf<Element?>(null)
     private var presenter: Runtime? = null
     val isPresented get() = presenter != null
     private var move: Move = Move.Refresh
@@ -129,7 +130,7 @@ open class Runtime(
 
     fun back() {
         if (!canGoBack) {
-            presenter?.dismissPresented()
+            presenter?.requestDismissPresented()
             return
         }
         nav?.popBackStack() ?: run { localScreen = null; canGoBack = false }
@@ -139,6 +140,30 @@ open class Runtime(
         presented?.close()
         presented = null
     }
+
+    fun requestDismissPresented() {
+        val child = presented ?: return
+        val form = child.discardForm
+        if (form != null && child.drafts.hasChanges(form, child.registry)) child.discardConfirmation = form
+        else dismissPresented()
+    }
+
+    val discardForm: Element?
+        get() {
+            fun find(node: Element): Element? {
+                if (node.tag == "form" && node["discard-title"].isNotEmpty()) return node
+                node.children.forEach { child -> find(child)?.let { return it } }
+                return null
+            }
+            return screen?.let(::find)
+        }
+
+    fun confirmDiscard() {
+        discardConfirmation = null
+        presenter?.dismissPresented()
+    }
+
+    fun cancelDiscard() { discardConfirmation = null }
 
     private fun receivePresentedRedirect(target: URL) {
         if (presented == null) return
