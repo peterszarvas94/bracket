@@ -216,6 +216,33 @@ Entering **Dune** and tapping **Preview** posts `title=Dune`. Return a standalon
 
 Use `verb="put"` to update an existing resource. To show a new page after saving, return `303 See Other` with a same-origin `Location`. Bracket requests that document with a GET.
 
+### Handle the form in Go
+
+Register this handler on a Go `http.ServeMux`. It reads the same form data from a browser or a native app. `WebPreview` and `NativePreview` are separate [templ views](/reference/go-and-templ) of the same title.
+
+```go
+mux.HandleFunc("POST /preview", func(w http.ResponseWriter, r *http.Request) {
+    if err := r.ParseForm(); err != nil {
+        http.Error(w, "Invalid form", http.StatusBadRequest)
+        return
+    }
+    title := strings.TrimSpace(r.PostForm.Get("title"))
+    if title == "" {
+        http.Error(w, "Enter a title", http.StatusUnprocessableEntity)
+        return
+    }
+    views := brackethttp.Views{
+        HTML: WebPreview(title),
+        HXML: NativePreview(title),
+    }
+    views.Respond(w, r, true)
+})
+```
+
+`true` requests a fragment. For the native response, `NativePreview` renders the `pick` form above. A `422` keeps the draft and shows **Not saved**. To show a specific message beside the field, render it in the form and return `200` instead.
+
+See the [Book club handler](examples/plain/main.go) and [form template](examples/plain/shelf.templ) for a working native example.
+
 ### Return to a list
 
 Use `navigate` for filters and page links. Use `push` for a book. Put the full query in each page link so Back can fetch the same results.
