@@ -37,14 +37,14 @@ internal fun Registry.installPickers() {
     field(CONTROLS, "date") { node, value, edit ->
         val optional = node["optional"] == "true"
         val initial = parseDate(node["default-value"]) ?: LocalDate.now()
-        DateControl(attribute(node, "label"), parseDate(value), enabled, optional || node["presentation"] == "row",
+        DateControl(attribute(node, "label"), parseDate(value), enabled,
             if (optional) optionalToggle(value, initial.format(dateFormatter), edit) else null,
             onChange = { edit(it.format(dateFormatter)) })
     }
     field(CONTROLS, "time") { node, value, edit ->
         val optional = node["optional"] == "true"
         val initial = parseTime(node["default-value"]) ?: LocalTime.now()
-        TimeControl(attribute(node, "label"), parseTime(value), enabled, optional || node["presentation"] == "row",
+        TimeControl(attribute(node, "label"), parseTime(value), enabled,
             if (optional) optionalToggle(value, initial.format(timeFormatter), edit) else null,
             onChange = { edit(it.format(timeFormatter)) })
     }
@@ -56,14 +56,17 @@ internal fun Registry.installPickers() {
         val end = parsedEnd ?: parsedStart
         val startLabel = attribute(node, "start-label").ifEmpty { attribute(node, "label") + " · Start" }
         val endLabel = attribute(node, "end-label").ifEmpty { "End" }
-        DateControl(startLabel, start, enabled, onChange = {
-            val newEnd = end?.coerceAtLeast(it)
-            edit("${it.format(dateFormatter)}/${newEnd?.format(dateFormatter) ?: it.format(dateFormatter)}")
-        })
-        DateControl(endLabel, end, enabled, onChange = {
-            val newStart = start?.coerceAtMost(it)
-            edit("${newStart?.format(dateFormatter) ?: it.format(dateFormatter)}/${it.format(dateFormatter)}")
-        })
+        Column {
+            DateControl(startLabel, start, enabled) {
+                val newEnd = end?.coerceAtLeast(it) ?: it
+                edit("${it.format(dateFormatter)}/${newEnd.format(dateFormatter)}")
+            }
+            HorizontalDivider()
+            DateControl(endLabel, end, enabled) {
+                val newStart = start?.coerceAtMost(it) ?: it
+                edit("${newStart.format(dateFormatter)}/${it.format(dateFormatter)}")
+            }
+        }
     }
     field(CONTROLS, "color") { node, value, edit ->
         ColorControl(attribute(node, "label"), value, enabled, edit)
@@ -107,7 +110,7 @@ private fun parseTime(value: String): LocalTime? =
     }
 }
 
-@Composable private fun DateControl(label: String, date: LocalDate?, enabled: Boolean, row: Boolean = false,
+@Composable private fun DateControl(label: String, date: LocalDate?, enabled: Boolean,
                                     toggle: ((Boolean) -> Unit)? = null, onChange: (LocalDate) -> Unit) {
     val context = LocalContext.current
     val latest by rememberUpdatedState(onChange)
@@ -123,13 +126,11 @@ private fun parseTime(value: String): LocalTime? =
         }
     }
     DisposableEffect(picker) { onDispose { picker.dismiss() } }
-    if (row) {
-        PickerRow(label, date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
-            Icons.Outlined.CalendarToday, enabled, toggle, picker::show)
-    } else OutlinedButton(onClick = picker::show, enabled = enabled) { Text("$label: ${date ?: "Select date"}") }
+    PickerRow(label, date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
+        Icons.Outlined.CalendarToday, enabled, toggle, picker::show)
 }
 
-@Composable private fun TimeControl(label: String, time: LocalTime?, enabled: Boolean, row: Boolean,
+@Composable private fun TimeControl(label: String, time: LocalTime?, enabled: Boolean,
                                     toggle: ((Boolean) -> Unit)?, onChange: (LocalTime) -> Unit) {
     val context = LocalContext.current
     val latest by rememberUpdatedState(onChange)
@@ -137,10 +138,8 @@ private fun parseTime(value: String): LocalTime? =
     val use24h = DateFormat.is24HourFormat(context)
     val picker = remember(current, use24h) { TimePickerDialog(context, { _, h, m -> latest(LocalTime.of(h, m)) }, current.hour, current.minute, use24h) }
     DisposableEffect(picker) { onDispose { picker.dismiss() } }
-    if (row) {
-        val display = time?.format(DateTimeFormatter.ofPattern(if (use24h) "HH:mm" else "h:mm a"))
-        PickerRow(label, display, Icons.Outlined.Schedule, enabled, toggle, picker::show)
-    } else OutlinedButton(onClick = picker::show, enabled = enabled) { Text("$label: ${time?.format(timeFormatter) ?: "Select time"}") }
+    val display = time?.format(DateTimeFormatter.ofPattern(if (use24h) "HH:mm" else "h:mm a"))
+    PickerRow(label, display, Icons.Outlined.Schedule, enabled, toggle, picker::show)
 }
 
 private data class Rgb(val red: Int, val green: Int, val blue: Int) {
