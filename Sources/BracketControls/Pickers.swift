@@ -10,17 +10,13 @@ private let pickerMaximum = Calendar(identifier: .gregorian).date(from: DateComp
 extension Registry {
     func installPickers() {
         field(controlsNamespace, "date") { node, input, context in
-            DatePicker(context.attribute(node, "label"),
-                       selection: Binding(get: { parseDate(input.wrappedValue) ?? .now }, set: { input.wrappedValue = pickerDateFormat.format($0) }),
-                       in: pickerMinimum...pickerMaximum, displayedComponents: .date)
-                .environment(\.timeZone, pickerTimeZone)
+            CalendarField(label: context.attribute(node, "label"), value: input, time: false,
+                          optional: node["optional"] == "true", initial: node["default-value"])
                 .disabled(context.registry.properties(node).disabled)
         }
         field(controlsNamespace, "time") { node, input, context in
-            DatePicker(context.attribute(node, "label"),
-                       selection: Binding(get: { parseTime(input.wrappedValue) ?? .now }, set: { input.wrappedValue = timeString($0) }),
-                       displayedComponents: .hourAndMinute)
-                .environment(\.timeZone, pickerTimeZone)
+            CalendarField(label: context.attribute(node, "label"), value: input, time: true,
+                          optional: node["optional"] == "true", initial: node["default-value"])
                 .disabled(context.registry.properties(node).disabled)
         }
         field(controlsNamespace, "date-range") { node, input, context in
@@ -37,6 +33,57 @@ extension Registry {
                         supportsOpacity: false)
                 .disabled(context.registry.properties(node).disabled)
         }
+    }
+}
+
+private struct CalendarField: View {
+    let label: String
+    @Binding var value: String
+    let time: Bool
+    let optional: Bool
+    let initial: String
+    @State private var previous = ""
+
+    private func parse(_ raw: String) -> Date? {
+        time ? parseTime(raw) : parseDate(raw)
+    }
+
+    private func format(_ date: Date) -> String {
+        time ? timeString(date) : pickerDateFormat.format(date)
+    }
+
+    // Represent local wall-clock components in the picker's fixed time zone.
+    private var fallback: Date {
+        if let date = parse(initial) { return date }
+        let now = Date.now
+        return now.addingTimeInterval(TimeInterval(TimeZone.current.secondsFromGMT(for: now)))
+    }
+
+    private var selection: Binding<Date> {
+        Binding(get: { parse(value) ?? fallback }, set: { value = format($0) })
+    }
+
+    @ViewBuilder private var picker: some View {
+        if time {
+            DatePicker(label, selection: selection, displayedComponents: .hourAndMinute)
+        } else {
+            DatePicker(label, selection: selection, in: pickerMinimum...pickerMaximum, displayedComponents: .date)
+        }
+    }
+
+    var body: some View {
+        HStack {
+            if optional {
+                Toggle(label, isOn: Binding(get: { !value.isEmpty }, set: { on in
+                    if on { value = format(parse(previous) ?? fallback) }
+                    else { previous = value; value = "" }
+                }))
+                if !value.isEmpty { picker.labelsHidden() }
+            } else {
+                picker
+            }
+        }
+        .environment(\.timeZone, pickerTimeZone)
     }
 }
 

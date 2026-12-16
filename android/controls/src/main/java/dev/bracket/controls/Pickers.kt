@@ -2,32 +2,45 @@ package dev.bracket.controls
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
+import android.text.format.DateFormat
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.bracket.renderer.Registry
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Calendar
+import java.util.Locale
 import java.util.TimeZone
 
 private val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
-private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
 private val minimumDate = LocalDate.of(1, 1, 1)
 private val maximumDate = LocalDate.of(9999, 12, 31)
 
 internal fun Registry.installPickers() {
     field(CONTROLS, "date") { node, value, edit ->
-        DateControl(attribute(node, "label"), parseDate(value), enabled, onChange = { edit(it.format(dateFormatter)) })
+        val optional = node["optional"] == "true"
+        val initial = parseDate(node["default-value"]) ?: LocalDate.now()
+        DateControl(attribute(node, "label"), parseDate(value), enabled, optional || node["presentation"] == "row",
+            if (optional) optionalToggle(value, initial.format(dateFormatter), edit) else null,
+            onChange = { edit(it.format(dateFormatter)) })
     }
     field(CONTROLS, "time") { node, value, edit ->
-        val time = runCatching { LocalTime.parse(value, timeFormatter) }.getOrNull()
-        TimeControl(attribute(node, "label"), time, enabled, onChange = { edit(it.format(timeFormatter)) })
+        val optional = node["optional"] == "true"
+        val initial = parseTime(node["default-value"]) ?: LocalTime.now()
+        TimeControl(attribute(node, "label"), parseTime(value), enabled, optional || node["presentation"] == "row",
+            if (optional) optionalToggle(value, initial.format(timeFormatter), edit) else null,
+            onChange = { edit(it.format(timeFormatter)) })
     }
     field(CONTROLS, "date-range") { node, value, edit ->
         val parts = value.split("/", limit = 2)
@@ -54,7 +67,38 @@ internal fun Registry.installPickers() {
 private fun parseDate(value: String): LocalDate? =
     runCatching { LocalDate.parse(value, dateFormatter).takeIf { it in minimumDate..maximumDate } }.getOrNull()
 
-@Composable private fun DateControl(label: String, date: LocalDate?, enabled: Boolean, onChange: (LocalDate) -> Unit) {
+private fun parseTime(value: String): LocalTime? =
+    runCatching { LocalTime.parse(value, timeFormatter).takeIf { it.format(timeFormatter) == value } }.getOrNull()
+
+@Composable private fun optionalToggle(value: String, initial: String, edit: (String) -> Unit): (Boolean) -> Unit {
+    var previous by remember { mutableStateOf("") }
+    return { on ->
+        if (on) edit(previous.ifEmpty { initial })
+        else {
+            previous = value
+            edit("")
+        }
+    }
+}
+
+@Composable private fun PickerRow(label: String, display: String?, enabled: Boolean, toggle: ((Boolean) -> Unit)?, show: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        if (toggle != null) {
+            Switch(checked = display != null, onCheckedChange = toggle, enabled = enabled,
+                modifier = Modifier.semantics { contentDescription = label })
+        }
+        if (toggle == null || display != null) {
+            FilledTonalButton(onClick = show, enabled = enabled, modifier = Modifier.semantics { contentDescription = label }) {
+                Text(display ?: "—")
+            }
+        }
+    }
+}
+
+@Composable private fun DateControl(label: String, date: LocalDate?, enabled: Boolean, row: Boolean = false,
+                                    toggle: ((Boolean) -> Unit)? = null, onChange: (LocalDate) -> Unit) {
     val context = LocalContext.current
     val latest by rememberUpdatedState(onChange)
     val current = date ?: LocalDate.now()
@@ -69,16 +113,23 @@ private fun parseDate(value: String): LocalDate? =
         }
     }
     DisposableEffect(picker) { onDispose { picker.dismiss() } }
-    OutlinedButton(onClick = picker::show, enabled = enabled) { Text("$label: ${date ?: "Select date"}") }
+    if (row) {
+        PickerRow(label, date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)), enabled, toggle, picker::show)
+    } else OutlinedButton(onClick = picker::show, enabled = enabled) { Text("$label: ${date ?: "Select date"}") }
 }
 
-@Composable private fun TimeControl(label: String, time: LocalTime?, enabled: Boolean, onChange: (LocalTime) -> Unit) {
+@Composable private fun TimeControl(label: String, time: LocalTime?, enabled: Boolean, row: Boolean,
+                                    toggle: ((Boolean) -> Unit)?, onChange: (LocalTime) -> Unit) {
     val context = LocalContext.current
     val latest by rememberUpdatedState(onChange)
     val current = time ?: LocalTime.NOON
-    val picker = remember(current) { TimePickerDialog(context, { _, h, m -> latest(LocalTime.of(h, m)) }, current.hour, current.minute, true) }
+    val use24h = DateFormat.is24HourFormat(context)
+    val picker = remember(current, use24h) { TimePickerDialog(context, { _, h, m -> latest(LocalTime.of(h, m)) }, current.hour, current.minute, use24h) }
     DisposableEffect(picker) { onDispose { picker.dismiss() } }
-    OutlinedButton(onClick = picker::show, enabled = enabled) { Text("$label: ${time?.format(timeFormatter) ?: "Select time"}") }
+    if (row) {
+        val display = time?.format(DateTimeFormatter.ofPattern(if (use24h) "HH:mm" else "h:mm a"))
+        PickerRow(label, display, enabled, toggle, picker::show)
+    } else OutlinedButton(onClick = picker::show, enabled = enabled) { Text("$label: ${time?.format(timeFormatter) ?: "Select time"}") }
 }
 
 private data class Rgb(val red: Int, val green: Int, val blue: Int) {

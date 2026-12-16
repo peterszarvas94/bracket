@@ -350,10 +350,21 @@ class RenderContext internal constructor(
                 "divider" -> HorizontalDivider(modifier = modifier, color = LocalContentColor.current.copy(alpha = 0.25f))
                 "image" -> HXMLImage(node, style, modifier, enabled, if (action == null) null else ::press)
                 "text-field" -> Input(node, value, edit, modifier.fillMaxWidth(), enabled, style["fieldStyle"] == "filled")
-                "switch" -> Switch(value == "on", { edit(if (it) "on" else "off") },
-                    modifier.semantics { contentDescription = node["name"] }, enabled = enabled)
+                "switch" -> {
+                    val checked = value == "on"
+                    val change: (Boolean) -> Unit = { edit(if (it) "on" else "off") }
+                    if (node["label"].isEmpty()) {
+                        Switch(checked, change, modifier.semantics { contentDescription = node["name"] }, enabled = enabled)
+                    } else {
+                        Row(modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, enabled, Role.Switch, change),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(node["label"], Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                            Switch(checked, null, enabled = enabled)
+                        }
+                    }
+                }
                 "select-single", "select-multiple" -> context.Choices(node, modifier, style["flexDirection"] == "row")
-                "picker-field" -> Picker(node, value, edit, modifier, enabled, style["fieldStyle"] == "filled")
+                "picker-field" -> Picker(node, value, edit, modifier, enabled, style["fieldStyle"])
                 "text" -> {
                     val lines = style["numberOfLines"]?.toIntOrNull()?.takeIf { it > 0 }
                     val prominent = action != null && style["buttonStyle"] == "prominent"
@@ -507,11 +518,20 @@ private fun dimension(value: String?): Dp? = value?.toFloatOrNull()?.takeIf { it
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun Picker(node: Element, value: String, edit: (String) -> Unit, modifier: Modifier, enabled: Boolean, filled: Boolean) {
+@Composable private fun Picker(node: Element, value: String, edit: (String) -> Unit, modifier: Modifier, enabled: Boolean, style: String?) {
     var open by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(open, { open = it }, modifier) {
-        Input(node, node.children.find { it["value"] == value }?.get("label") ?: value, {},
-            Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled).fillMaxWidth(), enabled, filled) {
+        val selected = node.children.find { it["value"] == value }?.get("label") ?: value
+        val anchor = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled).fillMaxWidth()
+        if (style == "row") {
+            Row(anchor.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(node["placeholder"], Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Text(selected, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.End)
+                ExposedDropdownMenuDefaults.TrailingIcon(open)
+            }
+        } else Input(node, selected, {}, anchor, enabled, style == "filled") {
             ExposedDropdownMenuDefaults.TrailingIcon(open)
         }
         ExposedDropdownMenu(open, { open = false }) {
