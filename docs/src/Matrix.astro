@@ -3,11 +3,12 @@ import { catalog, examples, statuses } from './catalog'
 
 const platforms = ['SwiftUI', 'Compose', 'Web']
 const devices = ['iOS', 'Android']
+const base = import.meta.env.BASE_URL.replace(/\/$/, '')
 ---
 
 <component-matrix class="docs-wide not-content">
   <search aria-label="Filter components" data-pagefind-ignore>
-    <form id="filters" method="get" action="/reference/components" hidden>
+    <form id="filters" method="get" action={`${base}/reference/components`} hidden>
       <fieldset aria-label="View">
         <label><input type="radio" name="view" value="" checked />Bracket support</label>
         <label><input type="radio" name="view" value="apis" />Platform APIs</label>
@@ -84,8 +85,8 @@ const devices = ['iOS', 'Android']
                       <summary aria-label={`HXML for ${component}`}>HXML</summary>
                       <pre><code>{hxml}</code></pre>
                     </details>}
-                    {demo && <a href={demo[1]}>{demo[0]}</a>}
-                    {href && <a href={href} aria-label={`Docs for ${component}`}>Docs</a>}
+                    {demo && <a href={base + demo[1]}>{demo[0]}</a>}
+                    {href && <a href={base + href} aria-label={`Docs for ${component}`}>Docs</a>}
                   </div>}
                 </td>
                 {apis.map((cell, i) => (
@@ -191,12 +192,11 @@ const devices = ['iOS', 'Android']
     width: fit-content;
     max-width: 100%;
     border: 1px solid var(--docs-border);
-    border-radius: .75rem;
     padding: .2rem;
     margin: 0 0 .4rem;
     background: var(--docs-surface);
   }
-  fieldset label { cursor: pointer; border-radius: .55rem; padding: .6rem .9rem; text-align: center }
+  fieldset label { cursor: pointer; padding: .6rem .9rem; text-align: center }
   fieldset label:has(:checked) { background: var(--sl-color-accent); color: var(--sl-color-black) }
   fieldset label:has(:focus-visible) { outline: 2px solid currentColor; outline-offset: -4px }
   input[type="radio"] { position: absolute; width: 1px; height: 1px; opacity: 0 }
@@ -207,7 +207,7 @@ const devices = ['iOS', 'Android']
     min-height: 2.75rem;
     margin-top: .25rem;
     padding: .5rem;
-    border-radius: .5rem;
+    border-radius: 0;
     border: 1px solid var(--docs-muted);
     color: inherit;
     background: var(--docs-surface);
@@ -252,19 +252,18 @@ const devices = ['iOS', 'Android']
   [data-view="native"] thead .native { width: 15% }
   [data-view="native"] thead .description { width: 46% }
   strong, small { font-size: .8125rem; font-weight: 650; color: var(--docs-muted) }
-  small { padding: .1rem .3rem; border-radius: .25rem; background: var(--docs-border) }
+  small { padding: .1rem .3rem; background: var(--docs-border) }
   strong[data-status]:not([data-status="None"]) { color: var(--sl-color-accent) }
   .links { display: flex; flex-wrap: wrap; column-gap: 1rem; font-size: .8125rem; font-weight: 600 }
   .links a, summary { color: var(--sl-color-accent); padding-block: .25rem; cursor: pointer }
   summary:hover { text-decoration: underline }
   details[open] { width: 100% }
-  pre { margin: .25rem 0; background: var(--docs-surface); padding: .75rem; border-radius: .5rem; white-space: pre-wrap; font-weight: 400 }
+  pre { margin: .25rem 0; background: var(--docs-surface); padding: .75rem; white-space: pre-wrap; font-weight: 400 }
   @container (width < 44rem) {
     table, caption, tbody, tr, th { display: block }
     thead { display: none }
     tr {
       border: 1px solid var(--docs-border);
-      border-radius: .75rem;
       background: var(--docs-surface);
       margin-bottom: .75rem;
       padding: .75rem;

@@ -7,6 +7,8 @@ COPY docs/ ./
 COPY COMPATIBILITY.md ../
 COPY assets/bracket.svg ../assets/
 COPY examples/kyoto/kyoto.hxml ../examples/kyoto/
+ARG BASE_PATH
+ARG DOCS_SITE
 RUN npm run build
 
 FROM golang:1.26-alpine AS build
@@ -21,7 +23,8 @@ COPY ThirdParty/ ./ThirdParty/
 COPY examples/ ./examples/
 COPY android/ ./android/
 COPY --from=web /src/docs/dist/ ./docs/dist/
-RUN go run ./site/stage && CGO_ENABLED=0 go build -tags embedded -trimpath -o /docs ./site
+ARG BASE_PATH
+RUN go run ./site/stage && CGO_ENABLED=0 go build -tags embedded -trimpath -ldflags "-X main.basePath=${BASE_PATH}" -o /docs ./site
 
 # Coolify runs its HTTP health check with /bin/sh and wget.
 FROM alpine:3.23

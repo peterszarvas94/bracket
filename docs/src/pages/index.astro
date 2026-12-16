@@ -5,7 +5,8 @@ import NativeDemo from '../components/NativeDemo.astro'
 import kyoto from '../../../examples/kyoto/kyoto.hxml?raw'
 
 const platforms = [['ios', 'SwiftUI'], ['android', 'Jetpack Compose']]
-const description = 'Bracket renders HXML in SwiftUI and Jetpack Compose. Use built-in views or add your own, like Kyoto’s native tabs and menus.'
+const base = import.meta.env.BASE_URL.replace(/\/$/, '')
+const description = 'Write a screen in Hyperview XML. Bracket renders it with SwiftUI on iOS and Jetpack Compose on Android.'
 ---
 
 <StarlightPage hasSidebar frontmatter={{
@@ -16,46 +17,44 @@ const description = 'Bracket renders HXML in SwiftUI and Jetpack Compose. Use bu
   next: false,
   head: platforms.map(([os]) => ({
     tag: 'link' as const,
-    attrs: { rel: 'preload', as: 'image', href: `/site/kyoto/${os}.webp`, fetchpriority: 'high' },
+    attrs: { rel: 'preload', as: 'image', href: `${base}/site/kyoto/${os}.webp`, fetchpriority: 'high' },
   })),
 }}>
   <div class="not-content home" id="main">
     <div class="showcase">
       <div class="intro">
-        <h1 id="_top">One document.<br /><span>Two native screens.</span></h1>
+        <h1 id="_top">One document.<br />Two native screens.</h1>
         <p>{description}</p>
         <div class="actions">
-          <LinkButton href="/docs">Get started</LinkButton>
-          <LinkButton href="/examples/kyoto" variant="secondary">Run the example</LinkButton>
+          <LinkButton href={`${base}/docs`} icon="right-arrow">Get started</LinkButton>
+          <LinkButton href={`${base}/examples/kyoto`} variant="minimal">Run the example</LinkButton>
         </div>
       </div>
       <div class="devices" data-pagefind-ignore>
         <NativeDemo demo="kyoto" />
       </div>
       <div class="source" data-pagefind-ignore>
-        <Code title="kyoto.hxml" lang="xml" code={kyoto} />
+        <h2 class="docs-label">kyoto.hxml</h2>
+        <Code lang="xml" code={kyoto} />
       </div>
     </div>
     <section class="features" aria-label="Explore Bracket">
-      <LinkCard title="Render offline" href="/docs" description="Parse a bundled XML file into native views. The renderer works without a WebView or a server." />
-      <LinkCard title="Add HTTP" href="/docs/navigation-and-forms" description="Load screens, submit forms and replace part of a document with the runtime." />
-      <LinkCard title="Explore plugins" href="/plugins" description="Enable built-in plugins or register your own HXML elements, attributes and actions." />
+      <LinkCard title="Render offline" href={`${base}/docs`} description="Bundle HXML with your app. No server or WebView required." />
+      <LinkCard title="Add HTTP" href={`${base}/docs/navigation-and-forms`} description="Load screens, submit forms and update part of a screen." />
+      <LinkCard title="Explore plugins" href={`${base}/plugins`} description="Add controls or register your own elements and actions." />
     </section>
-    <p class="links"><a href="/examples/">Reading list</a> · <a href="/examples/kyoto">Kyoto</a> · <a href="/examples/book-club">Book club</a> · <a href="/plugins/live-books">Live books</a> · <a href="https://hyperview.org/docs/reference_index">Hyperview XML</a> · <a href="https://github.com/peterszarvas94/bracket">Source on GitHub</a></p>
+    <p class="links"><a href={`${base}/reference/components`}>Component matrix</a> · <a href="https://hyperview.org/docs/reference_index">Hyperview XML</a> · <a href={`${base}/site/OpenMono-LICENSE.txt`}>OpenMono license</a></p>
   </div>
 </StarlightPage>
 
 <style>
   /* Keep Starlight's mobile menu, using the full width for the desktop showcase. */
-  :global(html[data-has-sidebar]:has(.home)) { --sl-content-width: 68rem; --sl-content-inline-start: 0rem }
+  :global(html[data-has-sidebar]:has(.home)) { --sl-content-width: 72rem; --sl-content-inline-start: 0rem }
   :global(.content-panel:has(+ .content-panel .home)) { display: none }
   :global(.content-panel:has(.home)) { border: none }
   :global(.sl-container:has(.home)) { margin-inline: auto }
-  @media (min-width: 60rem) {
+  @media (min-width: 50rem) {
     :global(html:has(.home) nav.sidebar) { display: none }
-  }
-  @media (50rem <= width < 60rem) {
-    :global(html[data-has-sidebar]:has(.home)) { --sl-content-inline-start: var(--sl-sidebar-width) }
   }
   .showcase {
     display: grid;
@@ -65,23 +64,21 @@ const description = 'Bracket renders HXML in SwiftUI and Jetpack Compose. Use bu
     padding-block-start: 1.5rem;
   }
   .intro { grid-area: intro; align-self: end }
-  h1 { font-size: clamp(2rem, 4vw, 3.125rem); line-height: 1.08; letter-spacing: -.045em }
-  h1 span { color: var(--sl-color-accent) }
-  .intro p { color: var(--docs-muted); font-size: 1.125rem; margin-block: 1.25rem 1.5rem; text-wrap: pretty }
-  .actions { display: flex; flex-wrap: wrap; gap: .75rem }
-  .actions :global(a) { font-size: .9375rem; font-weight: 600; min-height: 2.75rem; margin: 0; padding: .65rem 1rem }
-  .actions :global(.primary) { background: #c1fa68; color: #171721; border-color: #94ce3e }
+  h1 { font-size: clamp(2.5rem, 1rem + 3.4vw, 3.875rem); line-height: 1.02; letter-spacing: -.06em }
+  .intro p { color: var(--docs-muted); font-size: 1.125rem; letter-spacing: -.015em; margin-block: 1.25rem 1.5rem; text-wrap: pretty }
+  .actions { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem }
+  .actions :global(a) { margin: 0 }
   .devices { grid-area: devices; align-self: center; min-width: 0 }
   .source { grid-area: source; min-width: 0 }
+  .source h2 { color: var(--sl-color-accent); margin-bottom: 1rem }
   .source :global(pre) { max-height: 17rem; overflow: auto }
-  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 3rem }
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem 2.5rem; margin-top: 3rem }
   .links { text-align: center; margin-top: 2rem; font-size: .875rem }
   @media (max-width: 60rem) {
     .showcase, .features { grid-template-columns: minmax(0, 1fr) }
     .showcase { grid-template-areas: "intro" "devices" "source"; padding-top: 0; gap: 1.25rem }
-    .intro { text-align: center }
-    h1 { font-size: clamp(1.75rem, 9vw, 2.75rem) }
-    .intro p { font-size: 1rem; max-width: 32rem; margin: 1rem auto }
-    .actions { justify-content: center }
+    .home { max-width: 40rem; margin-inline: auto }
+    h1 { font-size: clamp(2rem, 1rem + 6vw, 3.5rem) }
+    .intro p { margin-block: 1rem }
   }
 </style>

@@ -3,6 +3,7 @@
 PORT ?= 4331
 API_PORT ?= 4332
 PREVIEW_PORT ?= 4333
+export BASE_PATH
 
 publish-android:
 	mise x java@21 gradle@8.13.0 android-sdk@22.0 -- gradle -p android publishAllPublicationsToBracketRepository
@@ -12,7 +13,7 @@ docs/node_modules/.installed: docs/package.json docs/package-lock.json $(wildcar
 	touch $@
 
 docs: docs/node_modules/.installed
-	go build -o .bin/api ./site
+	go build -ldflags "-X main.basePath=$(BASE_PATH)" -o .bin/api ./site
 	@set -e; \
 	.bin/api -addr :$(API_PORT) & api=$$!; \
 	trap 'kill $$api 2>/dev/null || true' EXIT; \
@@ -21,7 +22,7 @@ docs: docs/node_modules/.installed
 docs-build: docs/node_modules/.installed
 	npm --prefix docs run build -- --ignore-lock
 	go run ./site/stage
-	CGO_ENABLED=0 go build -tags embedded -trimpath -o .bin/docs ./site
+	CGO_ENABLED=0 go build -tags embedded -trimpath -ldflags "-X main.basePath=$(BASE_PATH)" -o .bin/docs ./site
 
 docs-preview: docs-build
 	.bin/docs -addr :$(PREVIEW_PORT)

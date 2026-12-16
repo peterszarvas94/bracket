@@ -5,3 +5,10 @@
 
 .table-scroll { overflow-x: auto }
 .table-scroll table { display: table; min-width: 34rem }
+
+/* Keep all four section links visible before the mobile menu takes over. */
+@media (50rem <= width < 60rem) {
+  header.header div.header { grid-template-columns: 1fr auto auto; gap: 1rem }
+  site-search button[data-open-modal] { padding-inline: .75rem; min-height: 2.5rem }
+  site-search button[data-open-modal] :is(span, kbd) { display: none }
+}
