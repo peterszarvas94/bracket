@@ -74,6 +74,11 @@ export const coverage: Record<string, Coverage> = {
     hxml: '<form id="edit"><text-field name="title"/></form>' },
   'Text field': { ...core, detail: 'Single-line input.', hxml: '<text-field name="title" placeholder="Title"/>' },
   'Multiline text': { ...core, detail: 'Accepts line breaks.', example: 'reading', hxml: '<text-field name="note" multiline="true"/>' },
+  'Rich text editor': {
+    ios: 'Rich text', android: 'Rich text', href: '/plugins/rich-text', example: 'catalog',
+    detail: 'Edit or display short HTML notes. Experimental.',
+    hxml: '<form xmlns:rich="urn:bracket:rich-text" xmlns:bind="urn:bracket:bind" id="book">\n  <rich:editor name="notes" label="Notes"/>\n  <rich:text bind:value="notes"/>\n</form>',
+  },
   Password: { ...core, detail: 'Masks a single line of text.', hxml: '<text-field name="password" secure="true"/>' },
   'Email field': { ...core, limited: true, detail: 'Email keyboard only. Validate in the app.',
     hxml: '<text-field name="email" keyboard-type="email-address"/>' },

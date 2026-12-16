@@ -12,4 +12,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "Bracket"
-include(":renderer", ":runtime", ":controls", ":datastar", ":offline", ":kyoto", ":plain", ":catalog", ":session")
+include(":renderer", ":runtime", ":controls", ":datastar", ":richtext", ":offline", ":kyoto", ":plain", ":catalog", ":session")

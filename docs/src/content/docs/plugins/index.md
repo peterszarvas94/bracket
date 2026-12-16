@@ -5,12 +5,13 @@ sidebar:
 prev: false
 ---
 
-Bracket ships two optional plugins. Enable either, both or neither. The renderer handles bundled screens and local edits on its own. The HTTP runtime adds navigation, form submissions and fragment replacement without plugins.
+Enable only the plugins you need. The renderer handles bundled screens and local edits on its own. The HTTP runtime adds navigation, form submissions and fragment replacement without plugins.
 
 | Plugin | Adds | Requires |
 | --- | --- | --- |
 | [Controls](/plugins/controls) | Layouts, forms, navigation, media and device actions | Renderer |
 | [Datastar](/plugins/datastar) | Signals, JSON submissions and live updates | HTTP runtime |
+| [Rich text](/plugins/rich-text) | Formatted notes and a native editor (experimental) | Renderer |
 
 ## How HXML extensions work
 

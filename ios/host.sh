@@ -6,7 +6,7 @@ case "${1:-}" in
     offline) name=Reading; products="Bracket" ;;
     kyoto) name=Kyoto; products="Bracket" ;;
     plain) name=Club; products="Bracket BracketRuntime BracketControls" ;;
-    catalog) name=Catalog; products="Bracket BracketRuntime BracketControls" ;;
+    catalog) name=Catalog; products="Bracket BracketRuntime BracketControls BracketRichText" ;;
     live) name=Live; products="BracketRuntime BracketDatastar" ;;
     session) name=Sessions; products="Bracket BracketRuntime BracketDatastar" ;;
     *) echo "Usage: bash ios/host.sh offline|kyoto|plain|catalog|live|session" >&2; exit 2 ;;

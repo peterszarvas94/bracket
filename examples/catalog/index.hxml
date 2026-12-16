@@ -13,6 +13,7 @@
       <ui:grid columns="2" gap="12" style="panel">
         <text style="link" action="push" href="/layouts">Layouts</text>
         <text style="link" action="push" href="/inputs">Inputs</text>
+        <text style="link" action="push" href="/rich-text">Rich text</text>
         <text style="link" action="push" href="/pickers">Pickers</text>
         <text style="link" action="push" href="/presentations">Presentations</text>
         <text style="link" action="push" href="/scrolling">Scrolling</text>

@@ -20,7 +20,7 @@ func main() {
 	mux := http.NewServeMux()
 	var uploads sync.Mutex
 	lastUploadedName := ""
-	for _, name := range []string{"", "layouts", "inputs", "pickers", "presentations", "scrolling", "sign-in",
+	for _, name := range []string{"", "layouts", "inputs", "rich-text", "pickers", "presentations", "scrolling", "sign-in",
 		"data-views", "navigation", "feedback", "media", "selection", "interactions"} {
 		path := "/" + name
 		if name == "" {
@@ -81,6 +81,16 @@ func main() {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Header().Set("Content-Disposition", `attachment; filename="bracket-example.txt"`)
 		_, _ = io.WriteString(w, "Shared from the Bracket native controls catalog.\n")
+	})
+	mux.HandleFunc("POST /rich-text/preview", func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, "Invalid form", http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", brackethttp.Fragment+"; charset=utf-8")
+		fmt.Fprintf(w, `<rich:text xmlns:rich="urn:bracket:rich-text" id="preview" value="%s"/>`,
+			html.EscapeString(r.PostForm.Get("notes")))
 	})
 	mux.HandleFunc("POST /preview", func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 4096)

@@ -18,5 +18,6 @@ kotlin { compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget
 dependencies {
     implementation(project(":runtime"))
     implementation(project(":controls"))
+    implementation(project(":richtext"))
     implementation("androidx.activity:activity-compose:1.11.0")
 }

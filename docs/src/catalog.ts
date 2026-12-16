@@ -12,7 +12,7 @@ export const examples = {
   'book-club': ['Book club', '/examples/book-club'],
 } as const
 
-export const statuses = ['Core', 'Runtime', 'Controls', 'Device', 'None'] as const
+export const statuses = ['Core', 'Runtime', 'Controls', 'Device', 'Rich text', 'None'] as const
 type Support = typeof statuses[number]
 export type Coverage = {
   ios: Support

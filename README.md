@@ -112,12 +112,13 @@ then use that version in the app or set `BRACKET_VERSION` for `android/host.sh`.
 
 ## Built-in plugins
 
-These ship with Bracket as separate, opt-in libraries. Add either or both.
+These ship with Bracket as separate, opt-in libraries. Add the ones you need.
 
 | Plugin | Swift product | Android module | Enable |
 | --- | --- | --- | --- |
 | [Controls](docs/src/content/docs/plugins/controls.md) | `BracketControls` | `:controls` | `installControls()` adds layouts, fields, presentations, scrolling, data views, navigation and feedback. Opt into media, gestures and device actions with `installDeviceControls()`. |
 | [Datastar](docs/src/content/docs/plugins/datastar.md) | `BracketDatastar` | `:datastar` | Pass `Datastar()` to the runtime for signals, JSON submissions and live updates. |
+| [Rich text](docs/src/content/docs/plugins/rich-text.md) | `BracketRichText` | `:richtext` | `installRichText()` adds an HTML field and reader (experimental, Xcode 16+ on iOS). |
 
 HXML namespaces identify extensions. The app registers their behavior.
 Use `Registry.element` for a native view or `Registry.field` for a control
