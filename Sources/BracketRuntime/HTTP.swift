@@ -2,7 +2,7 @@ import Foundation
 import Bracket
 
 let hxml = "application/vnd.hyperview+xml"
-private let fragmentType = "application/vnd.hyperview_fragment+xml"
+let fragmentType = "application/vnd.hyperview_fragment+xml"
 private let formAllowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")
 
 private func originComponents(_ url: URL) -> URLComponents? {
