@@ -4,6 +4,8 @@ import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,6 +16,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -349,7 +353,7 @@ class RenderContext internal constructor(
             when (node.tag) {
                 "divider" -> HorizontalDivider(modifier = modifier, color = LocalContentColor.current.copy(alpha = 0.25f))
                 "image" -> HXMLImage(node, style, modifier, enabled, if (action == null) null else ::press)
-                "text-field" -> Input(node, value, edit, modifier.fillMaxWidth(), enabled, style["fieldStyle"] == "filled")
+                "text-field" -> Input(node, value, edit, modifier.fillMaxWidth(), enabled, style["fieldStyle"] == "filled", radius)
                 "switch" -> {
                     val checked = value == "on"
                     val change: (Boolean) -> Unit = { edit(if (it) "on" else "off") }
@@ -364,7 +368,7 @@ class RenderContext internal constructor(
                     }
                 }
                 "select-single", "select-multiple" -> context.Choices(node, modifier, style["flexDirection"] == "row")
-                "picker-field" -> Picker(node, value, edit, modifier, enabled, style["fieldStyle"])
+                "picker-field" -> Picker(node, value, edit, modifier, enabled, style["fieldStyle"], radius)
                 "text" -> {
                     val lines = style["numberOfLines"]?.toIntOrNull()?.takeIf { it > 0 }
                     val prominent = action != null && style["buttonStyle"] == "prominent"
@@ -492,7 +496,7 @@ private fun dimension(value: String?): Dp? = value?.toFloatOrNull()?.takeIf { it
 }
 
 @Composable private fun Input(node: Element, value: String, edit: (String) -> Unit, modifier: Modifier,
-                              enabled: Boolean, filled: Boolean, trailingIcon: (@Composable () -> Unit)? = null) {
+                              enabled: Boolean, filled: Boolean, radius: Dp, trailingIcon: (@Composable () -> Unit)? = null) {
     val picker = node.tag == "picker-field"
     val secure = !picker && node["secure"] == "true"
     val multiline = !picker && !secure && node["multiline"] == "true"
@@ -507,7 +511,16 @@ private fun dimension(value: String?): Dp? = value?.toFloatOrNull()?.takeIf { it
         else -> KeyboardType.Text
     })
     if (filled) {
-        TextField(value, edit, modifier, enabled = enabled, readOnly = picker, label = label,
+        val interactions = remember { MutableInteractionSource() }
+        val focused by interactions.collectIsFocusedAsState()
+        val rounded = radius > 0.dp
+        val shape = if (rounded) RoundedCornerShape(radius) else TextFieldDefaults.shape
+        val outline = if (rounded && focused) modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape) else modifier
+        TextField(value, edit, outline, enabled = enabled, readOnly = picker, label = label,
+            interactionSource = interactions, shape = shape,
+            colors = if (rounded) TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent)
+            else TextFieldDefaults.colors(),
             trailingIcon = trailingIcon, singleLine = !multiline && !picker, minLines = if (multiline) 3 else 1,
             visualTransformation = mask, keyboardOptions = keyboard)
     } else {
@@ -518,7 +531,7 @@ private fun dimension(value: String?): Dp? = value?.toFloatOrNull()?.takeIf { it
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun Picker(node: Element, value: String, edit: (String) -> Unit, modifier: Modifier, enabled: Boolean, style: String?) {
+@Composable private fun Picker(node: Element, value: String, edit: (String) -> Unit, modifier: Modifier, enabled: Boolean, style: String?, radius: Dp) {
     var open by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(open, { open = it }, modifier) {
         val selected = node.children.find { it["value"] == value }?.get("label") ?: value
@@ -528,10 +541,12 @@ private fun dimension(value: String?): Dp? = value?.toFloatOrNull()?.takeIf { it
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(node["placeholder"], Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 Text(selected, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.End)
-                ExposedDropdownMenuDefaults.TrailingIcon(open)
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        } else Input(node, selected, {}, anchor, enabled, style == "filled") {
+        } else Input(node, selected, {}, anchor, enabled, style == "filled", radius) {
             ExposedDropdownMenuDefaults.TrailingIcon(open)
         }
         ExposedDropdownMenu(open, { open = false }) {
