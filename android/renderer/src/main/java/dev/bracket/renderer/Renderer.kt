@@ -366,8 +366,10 @@ class RenderContext internal constructor(
                 "picker-field" -> Picker(node, value, edit, modifier, enabled)
                 "text" -> {
                     val lines = style["numberOfLines"]?.toIntOrNull()?.takeIf { it > 0 }
+                    val prominent = action != null && style["buttonStyle"] == "prominent"
                     val label: @Composable () -> Unit = {
-                        Text(alias?.value ?: props.text, color = color(style["color"], Color.Unspecified),
+                        Text(alias?.value ?: props.text,
+                            color = if (prominent && !enabled) Color.Unspecified else color(style["color"], Color.Unspecified),
                             style = when (style["fontRole"]) {
                                 "largeTitle" -> MaterialTheme.typography.displaySmall
                                 "title" -> MaterialTheme.typography.headlineMedium
@@ -399,7 +401,10 @@ class RenderContext internal constructor(
                     }
                     if (action != null) {
                         val size = if (style["width"] == "100%") modifier.fillMaxWidth() else modifier
-                        Button(onClick = ::press, modifier = size, enabled = enabled) { label() }
+                        val colors = if (prominent && "tintColor" in style) {
+                            ButtonDefaults.buttonColors(containerColor = color(style["tintColor"], MaterialTheme.colorScheme.primary))
+                        } else ButtonDefaults.buttonColors()
+                        Button(onClick = ::press, modifier = size, enabled = enabled, colors = colors) { label() }
                     } else Box(modifier) { label() }
                 }
                 "section-list" -> Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
