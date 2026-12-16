@@ -378,6 +378,9 @@ private extension View {
     }
 }
 
+// Keep secondary text legible on grouped backgrounds as well as plain pages.
+private let secondaryText = Color.primary.opacity(0.7)
+
 private struct FilledField<Content: View>: View {
     let label: String
     let raised: Bool
@@ -386,7 +389,7 @@ private struct FilledField<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             if raised && !label.isEmpty {
-                Text(label).font(.footnote.weight(.medium)).foregroundStyle(.primary.opacity(0.7))
+                Text(label).font(.footnote.weight(.medium)).foregroundStyle(secondaryText)
                     .accessibilityHidden(true)
             }
             content()
@@ -410,7 +413,7 @@ private struct FilledInput: View {
     var body: some View {
         let raised = focused || !value.isEmpty || (!secure && multiline)
         FilledField(label: label, raised: raised) {
-            let prompt = Text(raised ? "" : label).foregroundColor(.primary.opacity(0.7))
+            let prompt = Text(raised ? "" : label).foregroundColor(secondaryText)
             Group {
                 if secure {
                     SecureField(label, text: $value, prompt: prompt)
@@ -448,7 +451,7 @@ private struct Node: View {
     private func color(_ value: String?) -> Color? {
         switch value {
         case "primary": return .primary
-        case "secondary": return .secondary
+        case "secondary": return secondaryText
         case "accent": return .accentColor
         case "surface": return Color(uiColor: .systemBackground)
         case "surfaceVariant": return Color(uiColor: .secondarySystemBackground)
@@ -530,6 +533,7 @@ private struct Node: View {
                         if rule["fieldStyle"] == "row" {
                             LabeledContent(label) {
                                 HStack(spacing: 6) { Text(value).multilineTextAlignment(.trailing); chevron }
+                                    .foregroundStyle(secondaryText)
                             }
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .contentShape(Rectangle())
