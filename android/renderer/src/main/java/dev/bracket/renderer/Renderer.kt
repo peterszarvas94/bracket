@@ -110,6 +110,7 @@ class Drafts {
     fun clear(id: String) { edits.keys.removeAll { it.first == id } }
 
     fun hasChanges(form: Element, registry: Registry): Boolean {
+        if (form["dirty"] == "true") return true
         fun fields(node: Element): List<Element> =
             (if (node["name"].isNotEmpty()) listOf(node) else emptyList()) + node.children.flatMap(::fields)
         return fields(form).any { field ->
@@ -222,6 +223,23 @@ class RenderContext internal constructor(
         return drafts.binding(form, field, registry.properties(field))
     }
 
+    // A read-only integer total. Only named controls are submitted.
+    private fun total(node: Element): String? {
+        if (node.tag != "text") return null
+        val terms = node.attributes["sum"] ?: return null
+        var result = node["initial"].toLongOrNull() ?: 0L
+        for (term in terms.split(' ')) {
+            val value = binding(term.removePrefix("-"))?.value?.toLongOrNull() ?: 0L
+            result = try {
+                if (term.startsWith("-")) Math.subtractExact(result, value) else Math.addExact(result, value)
+            } catch (_: ArithmeticException) { return "—" }
+        }
+        if (node["positive-only"] == "true" && result <= 0L) return ""
+        val digits = result.toString().removePrefix("-").reversed().chunked(3)
+            .asReversed().joinToString(node["grouping"]) { it.reversed() }
+        return node["prefix"] + (if (result < 0) "-" else "") + digits + node["suffix"]
+    }
+
     fun attribute(node: Element, name: String): String =
         binding(node["urn:bracket:bind", name])?.value ?: node[name]
 
@@ -295,6 +313,8 @@ class RenderContext internal constructor(
         if (node.tag in listOf("styles", "style", "behavior")) return
         val props = registry.properties(node)
         if (!visible(node, props)) return
+        val total = total(node)
+        if (total == "") return
         val enabled = this.enabled && !props.disabled
         val context = if (enabled == this.enabled) this else RenderContext(registry, drafts, form, root, styles, follow, enabled, formFields, uploadFile, shareFile)
         val style = styleFor(node)
@@ -387,7 +407,7 @@ class RenderContext internal constructor(
                     val lines = style["numberOfLines"]?.toIntOrNull()?.takeIf { it > 0 }
                     val prominent = action != null && style["buttonStyle"] == "prominent"
                     val label: @Composable () -> Unit = {
-                        Text(alias?.value ?: props.text,
+                        Text(total ?: alias?.value ?: props.text,
                             color = if (prominent && !enabled) Color.Unspecified else color(style["color"], Color.Unspecified),
                             style = when (style["fontRole"]) {
                                 "largeTitle" -> MaterialTheme.typography.displaySmall

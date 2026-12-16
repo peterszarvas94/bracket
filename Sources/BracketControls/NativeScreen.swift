@@ -109,7 +109,10 @@ public struct NativeScreen: View {
     private func toolbar(_ actions: Element?, drawer: Element?) -> some View {
         HStack {
             ForEach(Array((actions?.children ?? []).enumerated()), id: \.offset) { _, item in
-                if item.tag == "item" {
+                if item.tag == "item" && item["icon"].isEmpty && !item["form"].isEmpty {
+                    Button(item["label"]) { dispatch(item) }
+                        .disabled(runtime.registry.properties(item).disabled)
+                } else if item.tag == "item" {
                     Button(item["label"], systemImage: Self.symbol(item["icon"])) { dispatch(item) }
                         .labelStyle(.iconOnly)
                         .disabled(runtime.registry.properties(item).disabled)
