@@ -1,10 +1,24 @@
 import { defineConfig } from 'astro/config'
+import { copyFileSync } from 'node:fs'
 import { satteri } from '@astrojs/markdown-satteri'
 import starlight from '@astrojs/starlight'
 import docs from '@peterszarvas94/docs'
+import { base, docsLinks } from '@peterszarvas94/docs/paths'
 import compatibility from './compatibility.mjs'
 
 const api = `http://127.0.0.1:${process.env.API_PORT || 4332}`
+const site = process.env.DOCS_SITE || (base ? 'https://hypernova.studio' : 'https://bracket.peterszarvas.hu')
+copyFileSync('node_modules/@peterszarvas94/docs/src/fonts/OFL.txt', 'public/site/OpenMono-LICENSE.txt')
+
+// Keep the copied starter command on the same origin as the download link.
+const starter = {
+  name: 'starter-command',
+  code(node) {
+    if (node.lang === 'sh') {
+      return { ...node, value: node.value.replace('https://bracket.peterszarvas.hu/new/', `${site}${base}/new/`) }
+    }
+  },
+}
 
 // Keep wide Markdown tables keyboard-scrollable on narrow screens.
 const scrollableTables = {
@@ -23,8 +37,9 @@ const scrollableTables = {
 }
 
 export default defineConfig({
-  site: 'https://bracket.peterszarvas.hu',
-  markdown: { processor: satteri({ hastPlugins: [scrollableTables] }) },
+  site,
+  base: base || '/',
+  markdown: { processor: satteri({ mdastPlugins: [docsLinks, starter], hastPlugins: [scrollableTables] }) },
   devToolbar: { enabled: false },
   integrations: [
     compatibility,
@@ -36,6 +51,7 @@ export default defineConfig({
       plugins: [docs()],
       customCss: ['./src/brand.css'],
       components: {
+        SiteTitle: '@peterszarvas94/docs/StudioTitle.astro',
         PageFrame: './src/AnchoredFrame.astro',
         PageTitle: './src/PageTitle.astro',
       },

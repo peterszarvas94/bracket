@@ -162,6 +162,9 @@ Add a Markdown file with a title and optional `sidebar.order` under
 reference pages. The matrix pairs platform APIs in `docs/src/platforms.ts`
 with Bracket support and examples in `docs/src/coverage.ts`.
 The private Starlight project pins the shared Docs preset in `docs/vendor/`.
+For a subpath, run `make docs-preview BASE_PATH=/bracket` or pass
+`--build-arg BASE_PATH=/bracket` to Docker. Set `DOCS_SITE` to override the
+public origin used for canonical links and the starter command.
 Update its tarball and `docs/package-lock.json` together.
 
 Run `npm --prefix docs run check` to check the site. `make docs-preview`

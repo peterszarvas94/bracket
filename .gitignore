@@ -10,6 +10,7 @@ local.properties
 /docs/node_modules/
 /docs/.astro/
 /docs/dist/
+/docs/public/site/OpenMono-LICENSE.txt
 /docs/src/content/docs/reference/index.md
 /docs/src/content/docs/reference/recovery.md
 /docs/src/content/docs/reference/go-and-templ.md

@@ -22,11 +22,13 @@ var (
 	starterRoot                = os.DirFS(".")
 	sourcePrefix, sourceSuffix string
 	pages                      http.Handler
+	basePath                   string
 )
 
 func main() {
 	addr := flag.String("addr", ":8788", "HTTP listen address")
 	flag.Parse()
+	basePath = strings.TrimRight(basePath, "/")
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	mux.HandleFunc("GET /new/{name}", downloadStarter)
@@ -37,7 +39,7 @@ func main() {
 		"/examples/live-books":  "/plugins/live-books",
 	} {
 		redirect := func(w http.ResponseWriter, r *http.Request) {
-			target := current
+			target := basePath + current
 			if r.URL.RawQuery != "" {
 				target += "?" + r.URL.RawQuery
 			}
@@ -67,7 +69,19 @@ func main() {
 	if pages != nil {
 		mux.Handle("GET /", pages)
 	}
-	server := http.Server{Addr: *addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	// Accept the public path in previews and the stripped path from Traefik.
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if basePath == "/bracket" && r.Host == "bracket.peterszarvas.hu" {
+			http.Redirect(w, r, "https://hypernova.studio"+basePath+r.URL.RequestURI(), http.StatusPermanentRedirect)
+			return
+		}
+		if basePath != "" && (r.URL.Path == basePath || strings.HasPrefix(r.URL.Path, basePath+"/")) {
+			r.URL.Path = "/" + strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, basePath), "/")
+			r.URL.RawPath = ""
+		}
+		mux.ServeHTTP(w, r)
+	})
+	server := http.Server{Addr: *addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second}
 	log.Printf("Listening on %s", *addr)
 	log.Fatal(server.ListenAndServe())
 }
