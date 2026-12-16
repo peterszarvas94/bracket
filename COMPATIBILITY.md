@@ -191,6 +191,9 @@ installs its plugin there.
   `fontWeight` (`medium`, `semibold`, `bold`) or `fontFamily` (`serif`, `monospace`).
   `textAlign` aligns lines within the text (`start`, `center`, `end`).
   `numberOfLines` limits the text to a positive number of lines.
+- On `text` with a press action, `buttonStyle="prominent"` uses a large
+  bordered prominent SwiftUI button or the default filled Material button.
+  `width="100%"` expands the button to the available width.
 
 See the [Book club form](examples/plain/shelf.templ) for a styled preview card.
 

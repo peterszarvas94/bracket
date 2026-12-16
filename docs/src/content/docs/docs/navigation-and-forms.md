@@ -19,6 +19,19 @@ Give the element an `id` and use it as the action’s `target`. These actions ne
 
 **Writing prompt** shows or hides the question. Use `show` and `hide` for separate buttons. **Clear note** edits the field without submitting the form.
 
+## Highlight the primary action
+
+Give actionable `text` a `buttonStyle="prominent"` style to use a prominent SwiftUI button or the standard filled Material button. Add `width="100%"` to fill the available width. The platform supplies the shape, colors and press feedback.
+
+```xml
+<styles>
+  <style id="primary" buttonStyle="prominent" width="100%"/>
+</styles>
+<body>
+  <text style="primary" action="push" href="/books/new">Add book</text>
+</body>
+```
+
 ## Share a value
 
 ```xml

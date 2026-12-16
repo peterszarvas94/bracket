@@ -397,8 +397,10 @@ class RenderContext internal constructor(
                                 else -> null
                             })
                     }
-                    if (action != null) Button(onClick = ::press, modifier = modifier, enabled = enabled) { label() }
-                    else Box(modifier) { label() }
+                    if (action != null) {
+                        val size = if (style["width"] == "100%") modifier.fillMaxWidth() else modifier
+                        Button(onClick = ::press, modifier = size, enabled = enabled) { label() }
+                    } else Box(modifier) { label() }
                 }
                 "section-list" -> Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     context.Children(node)
