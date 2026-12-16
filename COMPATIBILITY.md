@@ -90,6 +90,8 @@ installs its plugin there.
 - Set `fieldStyle="filled"` on a style for `text-field` or `picker-field` to
   use a filled control with `placeholder` as its label. Multiline text fields
   start at three lines. Secure fields stay single-line.
+- A `picker-field` with `fieldStyle="row"` shows a label and trailing selection.
+  Add `label` to a `switch` to display a full-width labeled toggle.
 - A switch sends `on` or `off` (default). Use direct `option` children with
   distinct `value` attributes and a `text` label. `selected="true"` sets the
   initial selection. To clear a single choice by tapping it again, set

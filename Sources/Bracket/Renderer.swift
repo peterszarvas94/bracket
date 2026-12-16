@@ -422,6 +422,7 @@ private struct FilledInput: View {
             }
             .textFieldStyle(.plain)
             .focused($focused)
+            .accessibilityLabel(label)
         }
         .onTapGesture { focused = true }
     }
@@ -510,26 +511,35 @@ private struct Node: View {
                     .keyboardType(keyboard)
                 }
             case "switch":
-                Toggle(node["name"], isOn: Binding(get: { input.wrappedValue == "on" },
-                    set: { input.wrappedValue = $0 ? "on" : "off" }))
-                    .labelsHidden()
+                let state = Binding(get: { input.wrappedValue == "on" }, set: { input.wrappedValue = $0 ? "on" : "off" })
+                if node["label"].isEmpty { Toggle(node["name"], isOn: state).labelsHidden() }
+                else { Toggle(node["label"], isOn: state) }
             case "select-single", "select-multiple":
                 choices(rule)
             case "picker-field":
                 let picker = Picker(node["placeholder"], selection: input) {
                     ForEach(node.children) { option in Text(option["label"]).tag(option["value"]) }
                 }
-                if rule["fieldStyle"] == "filled" {
+                if rule["fieldStyle"] == "filled" || rule["fieldStyle"] == "row" {
                     let label = node["placeholder"]
                     let value = node.children.first { $0["value"] == input.wrappedValue }?["label"] ?? input.wrappedValue
                     Menu {
                         picker.pickerStyle(.inline)
                     } label: {
-                        FilledField(label: label, raised: !value.isEmpty) {
-                            HStack {
-                                Text(value.isEmpty ? label : value).multilineTextAlignment(.leading)
-                                Spacer()
-                                Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold))
+                        let chevron = Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold))
+                        if rule["fieldStyle"] == "row" {
+                            LabeledContent(label) {
+                                HStack(spacing: 6) { Text(value).multilineTextAlignment(.trailing); chevron }
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .contentShape(Rectangle())
+                        } else {
+                            FilledField(label: label, raised: !value.isEmpty) {
+                                HStack {
+                                    Text(value.isEmpty ? label : value).multilineTextAlignment(.leading)
+                                    Spacer()
+                                    chevron
+                                }
                             }
                         }
                     }
