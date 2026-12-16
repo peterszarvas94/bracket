@@ -93,6 +93,7 @@ public final class Registry {
 
     /// Whether a form has edits that differ from its current document values.
     public func hasChanges(in form: Element, registry: Registry) -> Bool {
+        if form["dirty"] == "true" { return true }
         let values = edits[form["id"]] ?? [:]
         func fields(_ node: Element) -> [Element] {
             (!node["name"].isEmpty ? [node] : []) + node.children.flatMap(fields)
@@ -244,6 +245,29 @@ public struct RenderContext {
     /// The named control remains the only owner of the value.
     public func binding(_ name: String) -> Binding<String>? {
         formFields[name]
+    }
+
+    // A read-only integer total. Only named controls are submitted.
+    fileprivate func total(_ node: Element) -> String? {
+        guard node.tag == "text", let terms = node.attributes["sum"] else { return nil }
+        var result = Int64(node["initial"]) ?? 0
+        for term in terms.split(separator: " ") {
+            let subtract = term.first == "-"
+            let name = String(subtract ? term.dropFirst() : term)
+            let value = Int64(binding(name)?.wrappedValue ?? "") ?? 0
+            let (next, overflow) = subtract ? result.subtractingReportingOverflow(value)
+                                           : result.addingReportingOverflow(value)
+            if overflow { return "—" }
+            result = next
+        }
+        if node["positive-only"] == "true" && result <= 0 { return "" }
+        let digits = String(result.magnitude)
+        var text = result < 0 ? "-" : ""
+        for (i, digit) in digits.enumerated() {
+            if i > 0 && (digits.count - i) % 3 == 0 { text += node["grouping"] }
+            text.append(digit)
+        }
+        return node["prefix"] + text + node["suffix"]
     }
 
     /// Hidden markup and ds:show both control visibility.
@@ -478,7 +502,7 @@ private struct Node: View {
         let rule = style
         let padding = dimension(rule["padding"]) ?? 0
         let radius = dimension(rule["cornerRadius"]) ?? 0
-        if props.visible && !context.drafts.isHidden(node) {
+        if props.visible && !context.drafts.isHidden(node) && context.total(node) != "" {
             content(props, rule, fieldContext(rule))
                 .disabled(props.disabled)
                 .padding(.horizontal, dimension(rule["paddingHorizontal"]) ?? padding)
@@ -690,7 +714,7 @@ private struct Node: View {
             case "monospace": .monospaced
             default: nil
             }
-            Text(context.binding(node["bind"])?.wrappedValue ?? props.text)
+            Text(context.total(node) ?? context.binding(node["bind"])?.wrappedValue ?? props.text)
                 .font(role ?? size.map { .system(size: CGFloat($0)) } ?? .body)
                 .fontWeight(weight)
                 .foregroundColor(color(rule["color"]))

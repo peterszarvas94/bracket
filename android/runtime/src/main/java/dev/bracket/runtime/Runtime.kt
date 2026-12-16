@@ -449,6 +449,10 @@ open class Runtime(
     // Only a local push shares the current document's drafts and stream.
     fun follow(link: Element, form: Element? = null) {
         if (!viewModelScope.isActive || saving || loading) return
+        if (form == null && link["form"].isNotEmpty() && link["action"] == "replace") {
+            val target = screen?.find(link["form"])?.takeIf { it.tag == "form" } ?: return
+            return follow(link, target)
+        }
         when (link["action"]) {
             "back" -> return back()
             "present", "reset", "tab" -> {

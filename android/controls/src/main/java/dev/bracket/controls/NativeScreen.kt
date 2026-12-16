@@ -188,7 +188,11 @@ fun NativeScreen(
                         actions = {
                             header?.child(qualified(CONTROLS, "actions"))?.children?.forEach { item ->
                                 val enabled = !runtime.loading && !runtime.saving && !runtime.registry.properties(item).disabled
-                                if (item.tag == "item") {
+                                if (item.tag == "item" && item["icon"].isEmpty() && item["form"].isNotEmpty()) {
+                                    TextButton(onClick = { dispatch(item) }, enabled = enabled) {
+                                        Text(item["label"])
+                                    }
+                                } else if (item.tag == "item") {
                                     IconButton(onClick = { dispatch(item) }, enabled = enabled) {
                                         Icon(item.icon(), contentDescription = item["label"])
                                     }

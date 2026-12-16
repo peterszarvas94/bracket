@@ -81,6 +81,41 @@ Use the same style for a switch and the switches on optional date and time field
 
 The text updates as you type. An unnamed input with `bind="title"` can edit the same value. Only the named field submits. Bindings stay inside the form and work offline, including with [custom fields](/plugins/custom-plugins).
 
+## Show a live total
+
+Use `sum` on text for whole numbers. List field names separated by spaces.
+Prefix a name with `-` to subtract it from the running total. The result is
+display-only: recalculate it on the server when saving.
+
+```xml
+<form id="order">
+  <text-field name="books" keyboard-type="number-pad"/>
+  <text-field name="returns" keyboard-type="number-pad"/>
+  <text sum="books -returns" initial="12" grouping="," suffix=" copies"/>
+  <text sum="-books returns" initial="-12" positive-only="true" prefix="Short by "/>
+</form>
+```
+
+Missing or invalid integers count as zero. `positive-only` hides results at
+or below zero. Overflow displays a dash.
+
+## Save from the toolbar
+
+In a native header, reference a form on the current screen by ID. Leave the
+icon off to show the label. The action sends the same fields as a button inside
+the form.
+
+```xml
+<header xmlns:ui="urn:bracket:controls" title="Order">
+  <ui:actions>
+    <item label="Save" form="order" action="replace" verb="post" target="order" href="/orders"/>
+  </ui:actions>
+</header>
+```
+
+When a server returns a revised draft rather than a saved record, set
+`dirty="true"` on the replacement form to keep its discard confirmation active.
+
 ## Load a remote screen
 
 Add `BracketRuntime` or `:runtime` for HTTP. Create a runtime for the initial URL and pass it to `RemoteScreen`. Keep it alive across redraws with `@StateObject` or an Android `ViewModel`.

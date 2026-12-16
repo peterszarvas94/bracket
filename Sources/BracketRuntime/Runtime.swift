@@ -286,6 +286,10 @@ private struct Visit: Hashable {
 
     public func follow(_ action: Element, form: Element? = nil) {
         guard !closed && !saving && !loading else { return }
+        if form == nil, !action["form"].isEmpty, action["action"] == "replace" {
+            guard let target = screen?.first(id: action["form"]), target.tag == "form" else { return }
+            return follow(action, form: target)
+        }
         switch action["action"] {
         case "present":
             guard presented == nil, !action["href"].isEmpty,
