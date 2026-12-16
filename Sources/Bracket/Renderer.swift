@@ -205,6 +205,7 @@ private struct ListRow: Identifiable {
 public struct RenderContext {
     public let registry: Registry
     public let drafts: Drafts
+    public fileprivate(set) var switchTint = SwitchTint(color: nil)
     public private(set) var form: Element?
     fileprivate let root: Element
     fileprivate let styles: [Element]
@@ -371,20 +372,17 @@ private func dimension(_ value: String?) -> CGFloat? {
     return CGFloat(number)
 }
 
-private struct TintedSwitch: ToggleStyle {
-    let color: Color
+/// Tint just the native switch, leaving other controls in the field alone.
+public struct SwitchTint: ViewModifier {
+    fileprivate let color: Color?
 
-    func makeBody(configuration: Configuration) -> some View {
-        Toggle(configuration).toggleStyle(.switch).tint(color)
+    @ViewBuilder public func body(content: Content) -> some View {
+        if let color { content.tint(color) }
+        else { content }
     }
 }
 
 private extension View {
-    @ViewBuilder func switchTint(_ tint: Color?) -> some View {
-        if let tint { toggleStyle(TintedSwitch(color: tint)) }
-        else { self }
-    }
-
     @ViewBuilder func roundedCorners(_ radius: CGFloat) -> some View {
         if radius > 0 { clipShape(RoundedRectangle(cornerRadius: radius)) }
         else { self }
@@ -481,8 +479,7 @@ private struct Node: View {
         let padding = dimension(rule["padding"]) ?? 0
         let radius = dimension(rule["cornerRadius"]) ?? 0
         if props.visible && !context.drafts.isHidden(node) {
-            content(props, rule)
-                .switchTint(color(rule["switchTintColor"]))
+            content(props, rule, fieldContext(rule))
                 .disabled(props.disabled)
                 .padding(.horizontal, dimension(rule["paddingHorizontal"]) ?? padding)
                 .padding(.vertical, dimension(rule["paddingVertical"]) ?? padding)
@@ -497,7 +494,13 @@ private struct Node: View {
         }
     }
 
-    @ViewBuilder private func content(_ props: Properties, _ rule: [String: String]) -> some View {
+    private func fieldContext(_ rule: [String: String]) -> RenderContext {
+        var field = context
+        field.switchTint = SwitchTint(color: color(rule["switchTintColor"]))
+        return field
+    }
+
+    @ViewBuilder private func content(_ props: Properties, _ rule: [String: String], _ context: RenderContext) -> some View {
         let name = node["name"].isEmpty ? node["bind"] : node["name"]
         let input = props.input ?? context.binding(name) ?? context.drafts.binding(context.form, node)
         if let custom = context.registry.custom(node, input, context) {
@@ -529,8 +532,11 @@ private struct Node: View {
                 }
             case "switch":
                 let state = Binding(get: { input.wrappedValue == "on" }, set: { input.wrappedValue = $0 ? "on" : "off" })
-                if node["label"].isEmpty { Toggle(node["name"], isOn: state).labelsHidden() }
-                else { Toggle(node["label"], isOn: state) }
+                Group {
+                    if node["label"].isEmpty { Toggle(node["name"], isOn: state).labelsHidden() }
+                    else { Toggle(node["label"], isOn: state) }
+                }
+                .modifier(context.switchTint)
             case "select-single", "select-multiple":
                 choices(rule)
             case "picker-field":

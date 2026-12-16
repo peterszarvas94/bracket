@@ -11,12 +11,14 @@ extension Registry {
     func installPickers() {
         field(controlsNamespace, "date") { node, input, context in
             CalendarField(label: context.attribute(node, "label"), value: input, time: false,
-                          optional: node["optional"] == "true", initial: node["default-value"])
+                          optional: node["optional"] == "true", initial: node["default-value"],
+                          switchTint: context.switchTint)
                 .disabled(context.registry.properties(node).disabled)
         }
         field(controlsNamespace, "time") { node, input, context in
             CalendarField(label: context.attribute(node, "label"), value: input, time: true,
-                          optional: node["optional"] == "true", initial: node["default-value"])
+                          optional: node["optional"] == "true", initial: node["default-value"],
+                          switchTint: context.switchTint)
                 .disabled(context.registry.properties(node).disabled)
         }
         field(controlsNamespace, "date-range") { node, input, context in
@@ -42,6 +44,7 @@ private struct CalendarField: View {
     let time: Bool
     let optional: Bool
     let initial: String
+    let switchTint: SwitchTint
     @State private var previous = ""
 
     private func parse(_ raw: String) -> Date? {
@@ -78,6 +81,7 @@ private struct CalendarField: View {
                     if on { value = format(parse(previous) ?? fallback) }
                     else { previous = value; value = "" }
                 }))
+                .modifier(switchTint)
                 if !value.isEmpty { picker.labelsHidden() }
             } else {
                 picker
