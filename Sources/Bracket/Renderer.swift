@@ -470,9 +470,12 @@ private struct Node: View {
                 LazyVStack(alignment: .leading) { context.children(node) }
             case "form", "view", "header", "section-title", "item", "text", "image", "screen", "body", "list":
                 if let action = node.press {
-                    Button {
+                    let button = Button {
                         if action["action"] == "alert" { confirming = true } else { context.send(action) }
-                    } label: { label(props, rule) }
+                    } label: {
+                        label(props, rule)
+                            .frame(maxWidth: node.tag == "text" && rule["width"] == "100%" ? .infinity : nil)
+                    }
                     .confirmationDialog(action[alertNamespace, "title"], isPresented: $confirming, titleVisibility: .visible) {
                         ForEach(action.children.indices, id: \.self) { i in
                             let option = action.children[i]
@@ -485,6 +488,11 @@ private struct Node: View {
                         if !action[alertNamespace, "message"].isEmpty {
                             Text(action[alertNamespace, "message"])
                         }
+                    }
+                    if node.tag == "text" && rule["buttonStyle"] == "prominent" {
+                        button.buttonStyle(.borderedProminent).controlSize(.large)
+                    } else {
+                        button
                     }
                 } else { label(props, rule) }
             case "behavior", "styles", "style": EmptyView()
