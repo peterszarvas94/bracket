@@ -39,10 +39,13 @@ import com.mohamedrejeb.richeditor.model.HeadingStyle
 import com.mohamedrejeb.richeditor.model.RichTextState
 import com.mohamedrejeb.richeditor.ui.BasicRichTextEditor
 import com.mohamedrejeb.richeditor.ui.material3.RichText
+import dev.bracket.renderer.Element
 import dev.bracket.renderer.Registry
 import org.jsoup.Jsoup
 
 private const val RICH = "urn:bracket:rich-text"
+
+private fun Element.label(key: String, fallback: String) = this["$key-label"].ifEmpty { fallback }
 
 @OptIn(ExperimentalRichTextApi::class)
 fun Registry.installRichText() {
@@ -70,7 +73,7 @@ fun Registry.installRichText() {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                    Icon(Icons.Outlined.Edit, "Edit", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Outlined.Edit, node.label("edit", "Edit"), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
                 }
                 if (preview.annotatedString.isEmpty()) {
                     Text(hint, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -80,7 +83,7 @@ fun Registry.installRichText() {
             }
         }
         if (open && enabled) {
-            Editor(title, hint, value, node["toolbar"] == "compact", { open = false }) {
+            Editor(title, hint, value, node, { open = false }) {
                 open = false
                 edit(it)
             }
@@ -98,7 +101,7 @@ private fun document(html: String): RichTextState {
 
 // Keep the editor's undo stack and selection local. Only Done touches the form.
 @Composable
-private fun Editor(title: String, hint: String, html: String, compact: Boolean, cancel: () -> Unit, done: (String) -> Unit) {
+private fun Editor(title: String, hint: String, html: String, node: Element, cancel: () -> Unit, done: (String) -> Unit) {
     val draft = rememberSaveable(html, saver = draftSaver) { parseDocument(html) }
     val original = remember(html) { parseDocument(html).toHtml() }
     val accent = MaterialTheme.colorScheme.primary
@@ -115,13 +118,13 @@ private fun Editor(title: String, hint: String, html: String, compact: Boolean, 
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = cancel) { Icon(Icons.Outlined.Close, "Cancel") }
+                    IconButton(onClick = cancel) { Icon(Icons.Outlined.Close, node.label("cancel", "Cancel")) }
                     Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1)
                     IconButton({ draft.history.undo() }, enabled = draft.history.canUndo) {
-                        Icon(Icons.AutoMirrored.Outlined.Undo, "Undo")
+                        Icon(Icons.AutoMirrored.Outlined.Undo, node.label("undo", "Undo"))
                     }
                     IconButton({ draft.history.redo() }, enabled = draft.history.canRedo) {
-                        Icon(Icons.AutoMirrored.Outlined.Redo, "Redo")
+                        Icon(Icons.AutoMirrored.Outlined.Redo, node.label("redo", "Redo"))
                     }
                     TextButton(onClick = {
                         val output = draft.toHtml()
@@ -130,7 +133,7 @@ private fun Editor(title: String, hint: String, html: String, compact: Boolean, 
                             draft.annotatedString.isEmpty() -> ""
                             else -> fragment(output).html()
                         })
-                    }) { Text("Done") }
+                    }) { Text(node.label("done", "Done")) }
                 }
                 HorizontalDivider()
                 BasicRichTextEditor(
@@ -145,7 +148,7 @@ private fun Editor(title: String, hint: String, html: String, compact: Boolean, 
                         }
                     }
                 )
-                FormatBar(draft, compact)
+                FormatBar(draft, node)
             }
         }
         LaunchedEffect(Unit) { focus.requestFocus() }
@@ -165,7 +168,11 @@ private fun parseDocument(html: String): RichTextState {
     for (mark in body.select("u s, s u")) {
         mark.tagName("span").attr("style", "text-decoration: underline line-through")
     }
-    return RichTextState().setHtml(body.html())
+    return RichTextState().apply {
+        // Otherwise Enter after a heading copies its size and weight into body text.
+        config.preserveStyleOnEmptyLine = false
+        setHtml(body.html())
+    }
 }
 
 private val draftSaver = listSaver<RichTextState, Any>(
@@ -179,7 +186,8 @@ private val draftSaver = listSaver<RichTextState, Any>(
 
 // Adapted from Compose Rich Editor's RichTextStyleRow (Apache-2.0).
 @Composable
-private fun FormatBar(state: RichTextState, compact: Boolean) {
+private fun FormatBar(state: RichTextState, node: Element) {
+    val compact = node["toolbar"] == "compact"
     var headings by remember { mutableStateOf(false) }
     var link by remember { mutableStateOf(false) }
     val style = state.currentSpanStyle
@@ -188,9 +196,13 @@ private fun FormatBar(state: RichTextState, compact: Boolean) {
             horizontalArrangement = Arrangement.SpaceEvenly) {
             if (!compact) {
                 Box {
-                    Tool("Paragraph style", Icons.Outlined.TextFields, state.currentHeadingStyle != HeadingStyle.Normal) { headings = true }
+                    Tool(node.label("style", "Paragraph style"), Icons.Outlined.TextFields, state.currentHeadingStyle != HeadingStyle.Normal) { headings = true }
                     DropdownMenu(headings, { headings = false }) {
-                        for ((label, level) in listOf("Paragraph" to HeadingStyle.Normal, "Heading" to HeadingStyle.H2, "Subheading" to HeadingStyle.H3)) {
+                        for ((label, level) in listOf(
+                            node.label("paragraph", "Paragraph") to HeadingStyle.Normal,
+                            node.label("heading", "Heading") to HeadingStyle.H2,
+                            node.label("subheading", "Subheading") to HeadingStyle.H3
+                        )) {
                             DropdownMenuItem(text = { Text(label) }, onClick = {
                                 headings = false
                                 state.setHeadingStyle(level)
@@ -199,26 +211,26 @@ private fun FormatBar(state: RichTextState, compact: Boolean) {
                     }
                 }
             }
-            Tool("Bold", Icons.Outlined.FormatBold, style.fontWeight == FontWeight.Bold) {
+            Tool(node.label("bold", "Bold"), Icons.Outlined.FormatBold, style.fontWeight == FontWeight.Bold) {
                 state.toggleSpanStyle(SpanStyle(fontWeight = FontWeight.Bold))
             }
-            Tool("Italic", Icons.Outlined.FormatItalic, style.fontStyle == FontStyle.Italic) {
+            Tool(node.label("italic", "Italic"), Icons.Outlined.FormatItalic, style.fontStyle == FontStyle.Italic) {
                 state.toggleSpanStyle(SpanStyle(fontStyle = FontStyle.Italic))
             }
             if (!compact) {
-                Tool("Underline", Icons.Outlined.FormatUnderlined, style.textDecoration?.contains(TextDecoration.Underline) == true) {
+                Tool(node.label("underline", "Underline"), Icons.Outlined.FormatUnderlined, style.textDecoration?.contains(TextDecoration.Underline) == true) {
                     state.toggleSpanStyle(SpanStyle(textDecoration = TextDecoration.Underline))
                 }
-                Tool("Strikethrough", Icons.Outlined.StrikethroughS, style.textDecoration?.contains(TextDecoration.LineThrough) == true) {
+                Tool(node.label("strike", "Strikethrough"), Icons.Outlined.StrikethroughS, style.textDecoration?.contains(TextDecoration.LineThrough) == true) {
                     state.toggleSpanStyle(SpanStyle(textDecoration = TextDecoration.LineThrough))
                 }
-                Tool("Bullets", Icons.AutoMirrored.Outlined.FormatListBulleted, state.isUnorderedList) { state.toggleUnorderedList() }
-                Tool("Numbered list", Icons.Outlined.FormatListNumbered, state.isOrderedList) { state.toggleOrderedList() }
+                Tool(node.label("bullets", "Bullets"), Icons.AutoMirrored.Outlined.FormatListBulleted, state.isUnorderedList) { state.toggleUnorderedList() }
+                Tool(node.label("numbered", "Numbered list"), Icons.Outlined.FormatListNumbered, state.isOrderedList) { state.toggleOrderedList() }
             }
-            Tool("Link", Icons.Outlined.Link, state.isLink) { link = true }
+            Tool(node.label("link", "Link"), Icons.Outlined.Link, state.isLink) { link = true }
         }
     }
-    if (link) LinkDialog(state) { link = false }
+    if (link) LinkDialog(state, node) { link = false }
 }
 
 @Composable
@@ -231,12 +243,12 @@ private fun Tool(label: String, icon: ImageVector, active: Boolean, click: () ->
 private fun allowedLink(url: String) = Uri.parse(url).scheme?.lowercase() in setOf("https", "http", "mailto", "tel")
 
 @Composable
-private fun LinkDialog(state: RichTextState, close: () -> Unit) {
+private fun LinkDialog(state: RichTextState, node: Element, close: () -> Unit) {
     var address by rememberSaveable { mutableStateOf(state.selectedLinkUrl.orEmpty()) }
     val url = address.trim()
     AlertDialog(
-        onDismissRequest = close, title = { Text("Link") },
-        text = { OutlinedTextField(address, { address = it }, singleLine = true, label = { Text("Address") }) },
+        onDismissRequest = close, title = { Text(node.label("link", "Link")) },
+        text = { OutlinedTextField(address, { address = it }, singleLine = true, label = { Text(node.label("address", "Address")) }) },
         confirmButton = {
             TextButton(enabled = allowedLink(url), onClick = {
                 when {
@@ -245,11 +257,11 @@ private fun LinkDialog(state: RichTextState, close: () -> Unit) {
                     else -> state.addLinkToSelection(url)
                 }
                 close()
-            }) { Text("Apply") }
+            }) { Text(node.label("apply", "Apply")) }
         },
         dismissButton = {
-            if (state.isLink) TextButton({ state.removeLink(); close() }) { Text("Remove") }
-            TextButton(close) { Text("Cancel") }
+            if (state.isLink) TextButton({ state.removeLink(); close() }) { Text(node.label("remove", "Remove")) }
+            TextButton(close) { Text(node.label("cancel", "Cancel")) }
         }
     )
 }

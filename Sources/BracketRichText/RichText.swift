@@ -5,6 +5,13 @@ import UIKit
 
 private let namespace = "urn:bracket:rich-text"
 
+private extension Bracket.Element {
+    func label(_ key: String, _ fallback: String) -> String {
+        let value = self["\(key)-label"]
+        return value.isEmpty ? fallback : value
+    }
+}
+
 public extension Registry {
     func installRichText() {
         element(namespace, "text") { node, context in
@@ -13,7 +20,7 @@ public extension Registry {
         field(namespace, "editor") { node, value, context in
             let label = context.attribute(node, "label")
             RichField(value: value, title: label.isEmpty ? node["name"] : label,
-                      placeholder: context.attribute(node, "placeholder"), compact: node["toolbar"] == "compact")
+                      placeholder: context.attribute(node, "placeholder"), node: node)
                 .disabled(context.registry.properties(node).disabled)
         }
     }
@@ -23,7 +30,7 @@ private struct RichField: View {
     @Binding var value: String
     let title: String
     let placeholder: String
-    let compact: Bool
+    let node: Bracket.Element
     @State private var editing = false
 
     var body: some View {
@@ -33,6 +40,7 @@ private struct RichField: View {
                     Text(title).font(.subheadline.weight(.medium))
                     Spacer()
                     Image(systemName: "square.and.pencil").foregroundStyle(.tint)
+                        .accessibilityLabel(node.label("edit", "Edit"))
                 }
                 if value.isEmpty {
                     Text(placeholder).foregroundStyle(.secondary)
@@ -45,7 +53,7 @@ private struct RichField: View {
         }
         .buttonStyle(.plain)
         .fullScreenCover(isPresented: $editing) {
-            Editor(html: value, title: title, placeholder: placeholder, compact: compact) { value = $0 }
+            Editor(html: value, title: title, placeholder: placeholder, node: node) { value = $0 }
         }
     }
 }
@@ -57,16 +65,16 @@ private struct Editor: View {
     private let original: NSAttributedString
     let title: String
     let placeholder: String
-    let compact: Bool
+    let node: Bracket.Element
     let save: (String) -> Void
 
-    init(html: String, title: String, placeholder: String, compact: Bool, save: @escaping (String) -> Void) {
+    init(html: String, title: String, placeholder: String, node: Bracket.Element, save: @escaping (String) -> Void) {
         let text = RichTextSerializer.attributedString(html: html)
         original = text
         _draft = State(initialValue: text)
         self.title = title
         self.placeholder = placeholder
-        self.compact = compact
+        self.node = node
         self.save = save
     }
 
@@ -80,18 +88,22 @@ private struct Editor: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text(title).font(.headline).multilineTextAlignment(.center)
+                        .lineLimit(2).minimumScaleFactor(0.8)
+                }
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark") { dismiss() }
+                    Button(node.label("cancel", "Cancel"), systemImage: "xmark") { dismiss() }
                         .labelStyle(.iconOnly)
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button("Undo", systemImage: "arrow.uturn.backward", action: context.undo)
+                    Button(node.label("undo", "Undo"), systemImage: "arrow.uturn.backward", action: context.undo)
                         .disabled(!context.canUndo)
-                    Button("Redo", systemImage: "arrow.uturn.forward", action: context.redo)
+                    Button(node.label("redo", "Redo"), systemImage: "arrow.uturn.forward", action: context.redo)
                         .disabled(!context.canRedo)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done", systemImage: "checkmark") {
+                    Button(node.label("done", "Done"), systemImage: "checkmark") {
                         if !draft.isEqual(to: original) {
                             save(draft.length == 0 ? "" : RichTextSerializer.html(from: draft))
                         }
@@ -101,7 +113,7 @@ private struct Editor: View {
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                FormatBar(context: context, compact: compact)
+                FormatBar(context: context, node: node)
             }
             .onAppear { context.focus() }
         }
@@ -111,7 +123,17 @@ private struct Editor: View {
 // Adapted from Steven Zhang's TextEditor toolbar (MIT).
 private struct FormatBar: View {
     @ObservedObject var context: RichTextContext
-    let compact: Bool
+    let node: Bracket.Element
+    private var compact: Bool { node["toolbar"] == "compact" }
+    @State private var editingLink = false
+    @State private var address = ""
+
+    private var linkURL: URL? {
+        let text = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, let url = URL(string: text) else { return nil }
+        guard let scheme = url.scheme else { return URL(string: "https://" + text) }
+        return ["https", "http", "mailto", "tel"].contains(scheme.lowercased()) ? url : nil
+    }
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -121,29 +143,48 @@ private struct FormatBar: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 4)
         .background(.bar)
+        .alert(node.label("link", "Link"), isPresented: $editingLink) {
+            TextField(node.label("address", "Address"), text: $address)
+                .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+            Button(node.label("cancel", "Cancel"), role: .cancel) { context.focus() }
+            if context.link != nil {
+                Button(node.label("remove", "Remove"), role: .destructive) {
+                    context.setLink(nil)
+                    context.focus()
+                }
+            }
+            Button(node.label("apply", "Apply")) {
+                if let linkURL { context.setLink(linkURL) }
+                context.focus()
+            }
+            .disabled(linkURL == nil)
+        }
     }
 
     private var tools: some View {
         HStack(spacing: 0) {
             if !compact {
                 Menu {
-                    Button("Paragraph") { context.setBlockStyle(.paragraph) }
-                    Button("Heading") { context.setBlockStyle(.heading2) }
-                    Button("Subheading") { context.setBlockStyle(.heading3) }
+                    Button(node.label("paragraph", "Paragraph")) { context.setBlockStyle(.paragraph) }
+                    Button(node.label("heading", "Heading")) { context.setBlockStyle(.heading2) }
+                    Button(node.label("subheading", "Subheading")) { context.setBlockStyle(.heading3) }
                 } label: {
                     Image(systemName: "textformat").frame(width: 44, height: 44)
                 }
-                .accessibilityLabel("Paragraph style")
+                .accessibilityLabel(node.label("style", "Paragraph style"))
             }
-            tool("Bold", "bold", context.isActive(.bold)) { context.toggle(.bold) }
-            tool("Italic", "italic", context.isActive(.italic)) { context.toggle(.italic) }
+            tool(node.label("bold", "Bold"), "bold", context.isActive(.bold)) { context.toggle(.bold) }
+            tool(node.label("italic", "Italic"), "italic", context.isActive(.italic)) { context.toggle(.italic) }
             if !compact {
-                tool("Underline", "underline", context.isActive(.underline)) { context.toggle(.underline) }
-                tool("Strikethrough", "strikethrough", context.isActive(.strikethrough)) { context.toggle(.strikethrough) }
-                tool("Bullets", "list.bullet", context.blockStyle == .bulletList) { context.toggleBlockStyle(.bulletList) }
-                tool("Numbered list", "list.number", context.blockStyle == .numberedList) { context.toggleBlockStyle(.numberedList) }
+                tool(node.label("underline", "Underline"), "underline", context.isActive(.underline)) { context.toggle(.underline) }
+                tool(node.label("strike", "Strikethrough"), "strikethrough", context.isActive(.strikethrough)) { context.toggle(.strikethrough) }
+                tool(node.label("bullets", "Bullets"), "list.bullet", context.blockStyle == .bulletList) { context.toggleBlockStyle(.bulletList) }
+                tool(node.label("numbered", "Numbered list"), "list.number", context.blockStyle == .numberedList) { context.toggleBlockStyle(.numberedList) }
             }
-            tool("Link", "link", context.link != nil) { context.presentLinkEditor() }
+            tool(node.label("link", "Link"), "link", context.link != nil) {
+                address = context.link?.absoluteString ?? ""
+                editingLink = true
+            }
         }
     }
 
