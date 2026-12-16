@@ -19,6 +19,8 @@ Tap the field to edit full-screen. **Done** updates the form draft. **Cancel** d
 
 The default toolbar offers paragraph, heading and subheading, bold, italic, underline, strikethrough, bulleted and numbered lists and links. Set `toolbar="compact"` for just bold, italic and links. Both have undo and redo. The compact toolbar limits commands, not the formatting of existing content.
 
+Localize editor actions with `*-label` attributes, for example `done-label="Listo"` and `cancel-label="Cancelar"`. The supported names are `edit`, `done`, `cancel`, `undo`, `redo`, `style`, `paragraph`, `heading`, `subheading`, `bold`, `italic`, `underline`, `strike`, `bullets`, `numbered`, `link`, `address`, `apply` and `remove`. Omitted labels use English.
+
 Use paragraphs, line breaks, `h2`, `h3`, single-level lists, basic inline formatting and links. The native editors can normalize markup differently. Sanitize submitted HTML on the server before storing or displaying it. For a specialized document format, register a [custom field](/plugins/custom-plugins#connect-a-native-field).
 
 ## Install
