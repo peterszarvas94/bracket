@@ -21,7 +21,7 @@ installs its plugin there.
 | `list`, `item`, `items` | List or lazy stack | LazyColumn or column | Renderer |
 | `section-list`, `section-title` | Inline headings and keyed rows | Inline headings and keyed rows | Renderer |
 | `styles`, `style`, `style="a b"` | Named rules | Named rules | Renderer |
-| `form`, `text-field` | TextField or SecureField | OutlinedTextField with optional masking | Renderer |
+| `form`, `text-field` | TextField or SecureField | OutlinedTextField or TextField with optional masking | Renderer |
 | `picker-field`, `picker-item` | Picker | Dropdown | Renderer |
 | `switch` | Toggle | Switch | Renderer |
 | `select-single`, `option` | Segmented picker or toggles | Radio buttons | Renderer |
@@ -87,6 +87,9 @@ installs its plugin there.
   set. It only changes input presentation; binding and submission still use
   the original value. `keyboard-type` hints: `default`, `number-pad`, `decimal-pad`,
   `phone-pad`, `email-address` and `url`. Picker items use `label` and `value`.
+- Set `fieldStyle="filled"` on a style for `text-field` or `picker-field` to
+  use a filled control with `placeholder` as its label. Multiline text fields
+  start at three lines. Secure fields stay single-line.
 - A switch sends `on` or `off` (default). Use direct `option` children with
   distinct `value` attributes and a `text` label. `selected="true"` sets the
   initial selection. To clear a single choice by tapping it again, set

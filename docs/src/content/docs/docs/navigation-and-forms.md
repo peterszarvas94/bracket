@@ -34,6 +34,26 @@ Give actionable `text` a `buttonStyle="prominent"` style to use a prominent Swif
 
 To change just this button’s colors, set `tintColor` for the fill and `color` for a contrasting label on the same style. For example, `tintColor="#173C32" color="#FFFFFF"` gives a dark green button with white text in both themes.
 
+## Use filled fields
+
+Set `fieldStyle="filled"` on a shared style for text fields and pickers. Use `placeholder` as the label. It stays visible after entry. Multiline fields start with room for three lines and grow with the text.
+
+```xml
+<styles>
+  <style id="field" fieldStyle="filled"/>
+</styles>
+<body>
+  <form id="review">
+    <text-field style="field" name="title" placeholder="Book title"/>
+    <picker-field style="field" name="format" placeholder="Format" value="print">
+      <picker-item value="print" label="Print"/>
+      <picker-item value="audio" label="Audio"/>
+    </picker-field>
+    <text-field style="field" name="notes" placeholder="Notes" multiline="true"/>
+  </form>
+</body>
+```
+
 ## Share a value
 
 ```xml

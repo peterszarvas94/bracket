@@ -378,6 +378,55 @@ private extension View {
     }
 }
 
+private struct FilledField<Content: View>: View {
+    let label: String
+    let raised: Bool
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            if raised && !label.isEmpty {
+                Text(label).font(.footnote.weight(.medium)).foregroundStyle(.primary.opacity(0.7))
+                    .accessibilityHidden(true)
+            }
+            content()
+        }
+        .font(.body)
+        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+        .contentShape(Rectangle())
+    }
+}
+
+private struct FilledInput: View {
+    let label: String
+    let secure: Bool
+    let multiline: Bool
+    @Binding var value: String
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let raised = focused || !value.isEmpty || (!secure && multiline)
+        FilledField(label: label, raised: raised) {
+            let prompt = Text(raised ? "" : label).foregroundColor(.primary.opacity(0.7))
+            Group {
+                if secure {
+                    SecureField(label, text: $value, prompt: prompt)
+                } else if multiline {
+                    TextField(label, text: $value, prompt: prompt, axis: .vertical).lineLimit(3...)
+                } else {
+                    TextField(label, text: $value, prompt: prompt)
+                }
+            }
+            .textFieldStyle(.plain)
+            .focused($focused)
+        }
+        .onTapGesture { focused = true }
+    }
+}
+
 private struct Node: View {
     let node: Element
     let context: RenderContext
@@ -448,12 +497,18 @@ private struct Node: View {
                     Color.clear.frame(height: minimum)
                 }
             case "text-field":
-                Group {
-                    if node["secure"] == "true" { SecureField(node["placeholder"], text: input) }
-                    else { TextField(node["placeholder"], text: input, axis: node["multiline"] == "true" ? .vertical : .horizontal) }
+                if rule["fieldStyle"] == "filled" {
+                    FilledInput(label: node["placeholder"], secure: node["secure"] == "true",
+                                multiline: node["multiline"] == "true", value: input)
+                        .keyboardType(keyboard)
+                } else {
+                    Group {
+                        if node["secure"] == "true" { SecureField(node["placeholder"], text: input) }
+                        else { TextField(node["placeholder"], text: input, axis: node["multiline"] == "true" ? .vertical : .horizontal) }
+                    }
+                    .textFieldStyle(.roundedBorder)
+                    .keyboardType(keyboard)
                 }
-                .textFieldStyle(.roundedBorder)
-                .keyboardType(keyboard)
             case "switch":
                 Toggle(node["name"], isOn: Binding(get: { input.wrappedValue == "on" },
                     set: { input.wrappedValue = $0 ? "on" : "off" }))
@@ -461,11 +516,29 @@ private struct Node: View {
             case "select-single", "select-multiple":
                 choices(rule)
             case "picker-field":
-                Picker(node["placeholder"], selection: input) {
+                let picker = Picker(node["placeholder"], selection: input) {
                     ForEach(node.children) { option in Text(option["label"]).tag(option["value"]) }
                 }
-                .pickerStyle(.menu)
-                .buttonStyle(.borderless)
+                if rule["fieldStyle"] == "filled" {
+                    let label = node["placeholder"]
+                    let value = node.children.first { $0["value"] == input.wrappedValue }?["label"] ?? input.wrappedValue
+                    Menu {
+                        picker.pickerStyle(.inline)
+                    } label: {
+                        FilledField(label: label, raised: !value.isEmpty) {
+                            HStack {
+                                Text(value.isEmpty ? label : value).multilineTextAlignment(.leading)
+                                Spacer()
+                                Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold))
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(label)
+                    .accessibilityValue(value)
+                } else {
+                    picker.pickerStyle(.menu).buttonStyle(.borderless)
+                }
             case "section-list":
                 LazyVStack(alignment: .leading) { context.children(node) }
             case "form", "view", "header", "section-title", "item", "text", "image", "screen", "body", "list":
