@@ -200,6 +200,9 @@ installs its plugin there.
   bordered prominent SwiftUI button or the default filled Material button.
   `width="100%"` expands the button to the available width. On prominent
   buttons, `tintColor` sets the native fill and `color` sets the label.
+- On `switch`, optional `ui:date` and optional `ui:time`, `switchTintColor`
+  sets the on-state track. `switchThumbColor` sets the on-state thumb on Android.
+  SwiftUI supplies the native thumb. Off and disabled colors follow the platform.
 
 See the [Book club form](examples/plain/shelf.templ) for a styled preview card.
 

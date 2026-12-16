@@ -276,15 +276,28 @@ class RenderContext internal constructor(
 
     @Composable fun Render(node: Element) = render(node, null)
 
+    private fun styleFor(node: Element): Map<String, String> = buildMap {
+        for (id in node["style"].split(' ')) styles[id]?.let { putAll(it.attributes) }
+    }
+
+    /** Custom fields can use the same switch palette as the built-in switch. */
+    @Composable fun switchColors(node: Element): SwitchColors = switchColors(styleFor(node))
+
+    @Composable private fun switchColors(style: Map<String, String>): SwitchColors {
+        val defaults = SwitchDefaults.colors()
+        return defaults.copy(
+            checkedTrackColor = color(style["switchTintColor"], defaults.checkedTrackColor),
+            checkedThumbColor = color(style["switchThumbColor"], defaults.checkedThumbColor),
+        )
+    }
+
     @Composable private fun render(node: Element, rowSpacer: Modifier?) {
         if (node.tag in listOf("styles", "style", "behavior")) return
         val props = registry.properties(node)
         if (!visible(node, props)) return
         val enabled = this.enabled && !props.disabled
         val context = if (enabled == this.enabled) this else RenderContext(registry, drafts, form, root, styles, follow, enabled, formFields, uploadFile, shareFile)
-        val style = buildMap {
-            for (id in node["style"].split(' ')) styles[id]?.let { putAll(it.attributes) }
-        }
+        val style = styleFor(node)
         val padding = dimension(style["padding"]) ?: 0.dp
         val horizontalPadding = dimension(style["paddingHorizontal"]) ?: padding
         val verticalPadding = dimension(style["paddingVertical"]) ?: padding
@@ -358,12 +371,13 @@ class RenderContext internal constructor(
                     val checked = value == "on"
                     val change: (Boolean) -> Unit = { edit(if (it) "on" else "off") }
                     if (node["label"].isEmpty()) {
-                        Switch(checked, change, modifier.semantics { contentDescription = node["name"] }, enabled = enabled)
+                        Switch(checked, change, modifier.semantics { contentDescription = node["name"] },
+                            enabled = enabled, colors = switchColors(style))
                     } else {
                         Row(modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, enabled, Role.Switch, change),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(node["label"], Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                            Switch(checked, null, enabled = enabled)
+                            Switch(checked, null, enabled = enabled, colors = switchColors(style))
                         }
                     }
                 }
