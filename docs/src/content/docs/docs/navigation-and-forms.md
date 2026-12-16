@@ -54,6 +54,22 @@ Set `fieldStyle="filled"` on a shared style for text fields and pickers. Use `pl
 </body>
 ```
 
+## Tint a switch
+
+Use the same style for a switch and the switches on optional date and time fields. `switchTintColor` sets the track when on, without changing text or picker colors. Android also accepts `switchThumbColor` for the on-state thumb. iOS uses its native thumb.
+
+```xml
+<styles>
+  <style id="toggle" switchTintColor="#23724A" switchThumbColor="#FFFFFF"/>
+</styles>
+<body>
+  <form id="reminder">
+    <switch style="toggle" name="enabled" label="Remind me" value="on"/>
+    <ui:time xmlns:ui="urn:bracket:controls" style="toggle" name="time" label="Time" optional="true"/>
+  </form>
+</body>
+```
+
 ## Share a value
 
 ```xml

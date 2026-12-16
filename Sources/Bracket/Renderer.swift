@@ -371,7 +371,20 @@ private func dimension(_ value: String?) -> CGFloat? {
     return CGFloat(number)
 }
 
+private struct TintedSwitch: ToggleStyle {
+    let color: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        Toggle(configuration).toggleStyle(.switch).tint(color)
+    }
+}
+
 private extension View {
+    @ViewBuilder func switchTint(_ tint: Color?) -> some View {
+        if let tint { toggleStyle(TintedSwitch(color: tint)) }
+        else { self }
+    }
+
     @ViewBuilder func roundedCorners(_ radius: CGFloat) -> some View {
         if radius > 0 { clipShape(RoundedRectangle(cornerRadius: radius)) }
         else { self }
@@ -469,6 +482,7 @@ private struct Node: View {
         let radius = dimension(rule["cornerRadius"]) ?? 0
         if props.visible && !context.drafts.isHidden(node) {
             content(props, rule)
+                .switchTint(color(rule["switchTintColor"]))
                 .disabled(props.disabled)
                 .padding(.horizontal, dimension(rule["paddingHorizontal"]) ?? padding)
                 .padding(.vertical, dimension(rule["paddingVertical"]) ?? padding)

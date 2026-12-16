@@ -38,14 +38,14 @@ internal fun Registry.installPickers() {
         val optional = node["optional"] == "true"
         val initial = parseDate(node["default-value"]) ?: LocalDate.now()
         DateControl(attribute(node, "label"), parseDate(value), enabled,
-            if (optional) optionalToggle(value, initial.format(dateFormatter), edit) else null,
+            if (optional) optionalToggle(value, initial.format(dateFormatter), edit, switchColors(node)) else null,
             onChange = { edit(it.format(dateFormatter)) })
     }
     field(CONTROLS, "time") { node, value, edit ->
         val optional = node["optional"] == "true"
         val initial = parseTime(node["default-value"]) ?: LocalTime.now()
         TimeControl(attribute(node, "label"), parseTime(value), enabled,
-            if (optional) optionalToggle(value, initial.format(timeFormatter), edit) else null,
+            if (optional) optionalToggle(value, initial.format(timeFormatter), edit, switchColors(node)) else null,
             onChange = { edit(it.format(timeFormatter)) })
     }
     field(CONTROLS, "date-range") { node, value, edit ->
@@ -79,9 +79,12 @@ private fun parseDate(value: String): LocalDate? =
 private fun parseTime(value: String): LocalTime? =
     runCatching { LocalTime.parse(value, timeFormatter).takeIf { it.format(timeFormatter) == value } }.getOrNull()
 
-@Composable private fun optionalToggle(value: String, initial: String, edit: (String) -> Unit): (Boolean) -> Unit {
+private class PickerToggle(val colors: SwitchColors, val change: (Boolean) -> Unit)
+
+@Composable private fun optionalToggle(value: String, initial: String, edit: (String) -> Unit,
+                                       colors: SwitchColors): PickerToggle {
     var previous by remember { mutableStateOf("") }
-    return { on ->
+    return PickerToggle(colors) { on ->
         if (on) edit(previous.ifEmpty { initial })
         else {
             previous = value
@@ -91,7 +94,7 @@ private fun parseTime(value: String): LocalTime? =
 }
 
 @Composable private fun PickerRow(label: String, display: String?, icon: ImageVector, enabled: Boolean,
-                                  toggle: ((Boolean) -> Unit)?, show: () -> Unit) {
+                                  toggle: PickerToggle?, show: () -> Unit) {
     val active = toggle == null || display != null
     val row = Modifier.fillMaxWidth().heightIn(min = 48.dp)
     Row(if (active) row.clickable(enabled, role = Role.Button, onClick = show) else row,
@@ -99,7 +102,7 @@ private fun parseTime(value: String): LocalTime? =
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         if (toggle != null) {
-            Switch(checked = display != null, onCheckedChange = toggle, enabled = enabled,
+            Switch(checked = display != null, onCheckedChange = toggle.change, enabled = enabled, colors = toggle.colors,
                 modifier = Modifier.semantics { contentDescription = label })
         }
         if (active) {
@@ -111,7 +114,7 @@ private fun parseTime(value: String): LocalTime? =
 }
 
 @Composable private fun DateControl(label: String, date: LocalDate?, enabled: Boolean,
-                                    toggle: ((Boolean) -> Unit)? = null, onChange: (LocalDate) -> Unit) {
+                                    toggle: PickerToggle? = null, onChange: (LocalDate) -> Unit) {
     val context = LocalContext.current
     val latest by rememberUpdatedState(onChange)
     val current = date ?: LocalDate.now()
@@ -131,7 +134,7 @@ private fun parseTime(value: String): LocalTime? =
 }
 
 @Composable private fun TimeControl(label: String, time: LocalTime?, enabled: Boolean,
-                                    toggle: ((Boolean) -> Unit)?, onChange: (LocalTime) -> Unit) {
+                                    toggle: PickerToggle?, onChange: (LocalTime) -> Unit) {
     val context = LocalContext.current
     val latest by rememberUpdatedState(onChange)
     val current = time ?: LocalTime.NOON
