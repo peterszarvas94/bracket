@@ -490,7 +490,12 @@ private struct Node: View {
                         }
                     }
                     if node.tag == "text" && rule["buttonStyle"] == "prominent" {
-                        button.buttonStyle(.borderedProminent).controlSize(.large)
+                        let prominent = button.buttonStyle(.borderedProminent).controlSize(.large)
+                        if let tint = color(rule["tintColor"]) {
+                            prominent.tint(tint)
+                        } else {
+                            prominent
+                        }
                     } else {
                         button
                     }

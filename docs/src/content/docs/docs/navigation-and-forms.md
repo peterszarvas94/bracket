@@ -32,6 +32,8 @@ Give actionable `text` a `buttonStyle="prominent"` style to use a prominent Swif
 </body>
 ```
 
+To change just this button’s colors, set `tintColor` for the fill and `color` for a contrasting label on the same style. For example, `tintColor="#173C32" color="#FFFFFF"` gives a dark green button with white text in both themes.
+
 ## Share a value
 
 ```xml

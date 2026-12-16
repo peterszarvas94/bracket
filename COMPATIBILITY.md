@@ -193,7 +193,8 @@ installs its plugin there.
   `numberOfLines` limits the text to a positive number of lines.
 - On `text` with a press action, `buttonStyle="prominent"` uses a large
   bordered prominent SwiftUI button or the default filled Material button.
-  `width="100%"` expands the button to the available width.
+  `width="100%"` expands the button to the available width. On prominent
+  buttons, `tintColor` sets the native fill and `color` sets the label.
 
 See the [Book club form](examples/plain/shelf.templ) for a styled preview card.
 
