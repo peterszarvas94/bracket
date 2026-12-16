@@ -349,21 +349,11 @@ class RenderContext internal constructor(
             when (node.tag) {
                 "divider" -> HorizontalDivider(modifier = modifier, color = LocalContentColor.current.copy(alpha = 0.25f))
                 "image" -> HXMLImage(node, style, modifier, enabled, if (action == null) null else ::press)
-                "text-field" -> OutlinedTextField(value, edit, modifier.fillMaxWidth(), enabled = enabled,
-                    label = { Text(node["placeholder"]) }, singleLine = node["secure"] == "true" || node["multiline"] != "true",
-                    visualTransformation = if (node["secure"] == "true") PasswordVisualTransformation() else VisualTransformation.None,
-                    keyboardOptions = KeyboardOptions(keyboardType = if (node["secure"] == "true") KeyboardType.Password else when (node["keyboard-type"]) {
-                        "number-pad" -> KeyboardType.Number
-                        "decimal-pad" -> KeyboardType.Decimal
-                        "phone-pad" -> KeyboardType.Phone
-                        "email-address" -> KeyboardType.Email
-                        "url" -> KeyboardType.Uri
-                        else -> KeyboardType.Text
-                    }))
+                "text-field" -> Input(node, value, edit, modifier.fillMaxWidth(), enabled, style["fieldStyle"] == "filled")
                 "switch" -> Switch(value == "on", { edit(if (it) "on" else "off") },
                     modifier.semantics { contentDescription = node["name"] }, enabled = enabled)
                 "select-single", "select-multiple" -> context.Choices(node, modifier, style["flexDirection"] == "row")
-                "picker-field" -> Picker(node, value, edit, modifier, enabled)
+                "picker-field" -> Picker(node, value, edit, modifier, enabled, style["fieldStyle"] == "filled")
                 "text" -> {
                     val lines = style["numberOfLines"]?.toIntOrNull()?.takeIf { it > 0 }
                     val prominent = action != null && style["buttonStyle"] == "prominent"
@@ -490,14 +480,40 @@ private fun dimension(value: String?): Dp? = value?.toFloatOrNull()?.takeIf { it
     }
 }
 
+@Composable private fun Input(node: Element, value: String, edit: (String) -> Unit, modifier: Modifier,
+                              enabled: Boolean, filled: Boolean, trailingIcon: (@Composable () -> Unit)? = null) {
+    val picker = node.tag == "picker-field"
+    val secure = !picker && node["secure"] == "true"
+    val multiline = !picker && !secure && node["multiline"] == "true"
+    val label: @Composable () -> Unit = { Text(node["placeholder"]) }
+    val mask = if (secure) PasswordVisualTransformation() else VisualTransformation.None
+    val keyboard = KeyboardOptions(keyboardType = if (secure) KeyboardType.Password else when (node["keyboard-type"]) {
+        "number-pad" -> KeyboardType.Number
+        "decimal-pad" -> KeyboardType.Decimal
+        "phone-pad" -> KeyboardType.Phone
+        "email-address" -> KeyboardType.Email
+        "url" -> KeyboardType.Uri
+        else -> KeyboardType.Text
+    })
+    if (filled) {
+        TextField(value, edit, modifier, enabled = enabled, readOnly = picker, label = label,
+            trailingIcon = trailingIcon, singleLine = !multiline && !picker, minLines = if (multiline) 3 else 1,
+            visualTransformation = mask, keyboardOptions = keyboard)
+    } else {
+        OutlinedTextField(value, edit, modifier, enabled = enabled, readOnly = picker, label = label,
+            trailingIcon = trailingIcon, singleLine = !multiline && !picker,
+            visualTransformation = mask, keyboardOptions = keyboard)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun Picker(node: Element, value: String, edit: (String) -> Unit, modifier: Modifier, enabled: Boolean) {
+@Composable private fun Picker(node: Element, value: String, edit: (String) -> Unit, modifier: Modifier, enabled: Boolean, filled: Boolean) {
     var open by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(open, { open = it }, modifier) {
-        OutlinedTextField(node.children.find { it["value"] == value }?.get("label") ?: value, {},
-            Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled).fillMaxWidth(),
-            enabled = enabled, readOnly = true, label = { Text(node["placeholder"]) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) })
+        Input(node, node.children.find { it["value"] == value }?.get("label") ?: value, {},
+            Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled).fillMaxWidth(), enabled, filled) {
+            ExposedDropdownMenuDefaults.TrailingIcon(open)
+        }
         ExposedDropdownMenu(open, { open = false }) {
             for (option in node.children) DropdownMenuItem(text = { Text(option["label"]) },
                 onClick = { edit(option["value"]); open = false })
