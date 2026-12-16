@@ -34,8 +34,14 @@ extension Registry {
                   url.host?.isEmpty == false, url.user == nil, url.password == nil else { return AnyView(EmptyView()) }
             return AnyView(Link(node["label"], destination: url))
         }
-        element(controlsNamespace, "share") { node, _ in
-            AnyView(ShareLink(item: node["text"]) { Text(node["label"]) }.disabled(node["text"].isEmpty))
+        element(controlsNamespace, "share") { node, context in
+            if !node["href"].isEmpty {
+                AnyView(Button(node["label"].isEmpty ? "Share file" : node["label"]) {
+                    context.shareFile(node["href"], node["label"])
+                })
+            } else {
+                AnyView(ShareLink(item: node["text"]) { Text(node["label"]) }.disabled(node["text"].isEmpty))
+            }
         }
     }
 }

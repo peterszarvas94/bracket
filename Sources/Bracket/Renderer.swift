@@ -210,6 +210,8 @@ public struct RenderContext {
     fileprivate let styles: [Element]
     fileprivate var formFields: [String: Binding<String>] = [:]
     fileprivate let follow: (Element, Element?) -> Void
+    public let uploadFile: (String, String, String, Data, String?) async -> Void
+    public let shareFile: (String, String) -> Void
     fileprivate var inSectionTitle = false
     fileprivate var horizontalRow = false
 
@@ -296,18 +298,24 @@ public struct HXMLView: View {
     private let node: Element
     private let registry: Registry
     private let follow: (Element, Element?) -> Void
+    private let uploadFile: (String, String, String, Data, String?) async -> Void
+    private let shareFile: (String, String) -> Void
     @State private var localDrafts = Drafts()
     private let drafts: Drafts?
     private let scrollable: Bool
     private let excludedTopLevel: Set<String>
 
     public init(_ root: Element, registry: Registry = Registry(), drafts: Drafts? = nil,
-                scrollable: Bool = false,
-                excludingTopLevel tags: Set<String> = [],
-                follow: @escaping (Element, Element?) -> Void = { _, _ in }) {
+                 scrollable: Bool = false,
+                 excludingTopLevel tags: Set<String> = [],
+                 uploadFile: @escaping (String, String, String, Data, String?) async -> Void = { _, _, _, _, _ in },
+                 shareFile: @escaping (String, String) -> Void = { _, _ in },
+                 follow: @escaping (Element, Element?) -> Void = { _, _ in }) {
         node = root.tag == "doc" ? root.child("screen") ?? root : root
         self.registry = registry
         self.follow = follow
+        self.uploadFile = uploadFile
+        self.shareFile = shareFile
         self.drafts = drafts
         self.scrollable = scrollable
         excludedTopLevel = tags
@@ -315,7 +323,7 @@ public struct HXMLView: View {
 
     public var body: some View {
         let context = RenderContext(registry: registry, drafts: drafts ?? localDrafts, form: nil, root: node,
-            styles: node.child("styles")?.children ?? [], follow: follow)
+            styles: node.child("styles")?.children ?? [], follow: follow, uploadFile: uploadFile, shareFile: shareFile)
         if !excludedTopLevel.isEmpty {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {

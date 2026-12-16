@@ -11,8 +11,12 @@
       <text style="title">Selection</text>
       <form id="desk" style="card">
         <text style="heading">Reader’s desk</text>
-        <ui:file-picker name="manuscript" label="Choose manuscript"/>
+        <ui:file-picker name="manuscript" label="Choose manuscript" accept="image/*,application/pdf" upload="/selection/upload" target="feedback" max-size="10485760"/>
         <text bind="manuscript" platform="android"/>
+        <text id="feedback"/>
+        <text style="heading">Files</text>
+        <text id="uploaded"/>
+        <ui:share href="/selection/example.txt" label="Share sample"/>
         <ui:photo-picker name="cover" label="Choose a cover photo"/>
         <ui:camera name="shelf" label="Photograph the shelf" platform="android"/>
       </form>
