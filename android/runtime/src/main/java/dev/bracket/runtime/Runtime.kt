@@ -221,12 +221,22 @@ open class Runtime(
                     val url = this@Runtime.path.resolve(path)
                     val connection = http.connect(url, "*/*")
                     try {
-                        if (connection.responseCode != 200) error("Download failed")
+                        val status = connection.responseCode
+                        withContext(Dispatchers.Main) {
+                            http.onResponse(HttpResponse(connection.url, status,
+                                connection.contentType?.substringBefore(';')?.trim(), null))
+                        }
+                        if (status != 200) throw HttpFailure(HttpResponse(connection.url, status,
+                            connection.contentType?.substringBefore(';')?.trim(), null))
                         val contentType = connection.contentType?.substringBefore(';')?.trim() ?: "application/octet-stream"
-                        val filename = connection.getHeaderField("Content-Disposition")
-                            ?.substringAfter("filename=", "")
-                            ?.trim('"', ' ')
-                            ?.takeIf(String::isNotBlank) ?: label.ifBlank { "download" }
+                        val disposition = connection.getHeaderField("Content-Disposition")
+                        val filename = disposition?.let { header ->
+                            Regex("filename\\*=\\s*UTF-8''([^;]+)", RegexOption.IGNORE_CASE)
+                                .find(header)?.groupValues?.get(1)?.let { encoded ->
+                                    runCatching { java.net.URLDecoder.decode(encoded, "UTF-8") }.getOrNull()
+                                } ?: Regex("filename\\s*=\\s*\"?([^;\"]+)", RegexOption.IGNORE_CASE)
+                                    .find(header)?.groupValues?.get(1)?.trim()
+                        }?.takeIf(String::isNotBlank) ?: label.ifBlank { "download" }
                         val data = connection.inputStream.use { input ->
                             val output = java.io.ByteArrayOutputStream()
                             val buffer = ByteArray(8192)
@@ -241,10 +251,13 @@ open class Runtime(
                         Triple(filename, contentType, data)
                     } finally { connection.disconnect() }
                 }
-                val safeName = name.replace(Regex("""[\p{Cntrl}/\\]"""), "_")
+                val safeName = java.io.File(name).name.replace(Regex("""[\p{Cntrl}/\\]"""), "_").ifBlank { "download" }
                 val file = withContext(Dispatchers.IO) {
-                    val dir = java.io.File(context.cacheDir, "bracket-shared").apply { mkdirs() }
-                    java.io.File(dir, "${UUID.randomUUID()}-$safeName").apply { writeBytes(bytes) }
+                    val root = java.io.File(context.cacheDir, "bracket-shared").apply { mkdirs() }
+                    root.listFiles()?.filter { it.lastModified() < System.currentTimeMillis() - 24 * 60 * 60 * 1000 }
+                        ?.forEach { it.deleteRecursively() }
+                    val dir = java.io.File(root, UUID.randomUUID().toString()).apply { mkdirs() }
+                    java.io.File(dir, safeName).apply { writeBytes(bytes) }
                 }
                 val uri = FileProvider.getUriForFile(context, "${context.packageName}.bracket.files", file)
                 val intent = Intent(Intent.ACTION_SEND).apply {
