@@ -3,14 +3,20 @@ package dev.bracket.controls
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.text.format.DateFormat
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.bracket.renderer.Registry
@@ -81,18 +87,22 @@ private fun parseTime(value: String): LocalTime? =
     }
 }
 
-@Composable private fun PickerRow(label: String, display: String?, enabled: Boolean, toggle: ((Boolean) -> Unit)?, show: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
+@Composable private fun PickerRow(label: String, display: String?, icon: ImageVector, enabled: Boolean,
+                                  toggle: ((Boolean) -> Unit)?, show: () -> Unit) {
+    val active = toggle == null || display != null
+    val row = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+    Row(if (active) row.clickable(enabled, role = Role.Button, onClick = show) else row,
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         if (toggle != null) {
             Switch(checked = display != null, onCheckedChange = toggle, enabled = enabled,
                 modifier = Modifier.semantics { contentDescription = label })
         }
-        if (toggle == null || display != null) {
-            FilledTonalButton(onClick = show, enabled = enabled, modifier = Modifier.semantics { contentDescription = label }) {
-                Text(display ?: "—")
-            }
+        if (active) {
+            Text(display ?: "—", style = MaterialTheme.typography.bodyMedium)
+            Icon(icon, null, Modifier.size(20.dp), tint = if (enabled) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f))
         }
     }
 }
@@ -114,7 +124,8 @@ private fun parseTime(value: String): LocalTime? =
     }
     DisposableEffect(picker) { onDispose { picker.dismiss() } }
     if (row) {
-        PickerRow(label, date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)), enabled, toggle, picker::show)
+        PickerRow(label, date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
+            Icons.Outlined.CalendarToday, enabled, toggle, picker::show)
     } else OutlinedButton(onClick = picker::show, enabled = enabled) { Text("$label: ${date ?: "Select date"}") }
 }
 
@@ -128,7 +139,7 @@ private fun parseTime(value: String): LocalTime? =
     DisposableEffect(picker) { onDispose { picker.dismiss() } }
     if (row) {
         val display = time?.format(DateTimeFormatter.ofPattern(if (use24h) "HH:mm" else "h:mm a"))
-        PickerRow(label, display, enabled, toggle, picker::show)
+        PickerRow(label, display, Icons.Outlined.Schedule, enabled, toggle, picker::show)
     } else OutlinedButton(onClick = picker::show, enabled = enabled) { Text("$label: ${time?.format(timeFormatter) ?: "Select time"}") }
 }
 
