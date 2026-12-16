@@ -27,6 +27,7 @@ export const platforms: PlatformFamily[] = [
       ['Form', 'Form', '+Column with field state', '<form>'],
       ['Text field', 'TextField', 'OutlinedTextField', '<input type=text>'],
       ['Multiline text', 'TextField, vertical axis', 'TextField, multiline', '<textarea>'],
+      ['Rich text editor', 'UITextView', '+BasicTextField and formatting controls', 'contenteditable'],
       ['Password', 'SecureField', 'SecureTextField', '<input type=password>'],
       ['Search', 'searchable', 'SearchBar', '<input type=search>'],
       ['Email field', '+TextField, email keyboard', '+TextField, email keyboard', '<input type=email>'],

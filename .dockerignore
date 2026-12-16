@@ -16,6 +16,7 @@ site/starterdist/
 !Package.swift
 !assets/bracket.svg
 !Sources/
+!ThirdParty/
 !examples/
 !android/
 android/src/

@@ -14,3 +14,10 @@ let package = Package(
         .target(name: "BracketDatastar", dependencies: ["BracketRuntime", "Bracket"])
     ]
 )
+
+// TextEditor requires the Xcode 16 SDK. Other products still build with Xcode 15.
+#if compiler(>=6.0)
+package.dependencies.append(.package(url: "https://github.com/nothingsh/TextEditor.git", exact: "2.0.0"))
+package.products.append(.library(name: "BracketRichText", targets: ["BracketRichText"]))
+package.targets.append(.target(name: "BracketRichText", dependencies: ["Bracket", "TextEditor"]))
+#endif

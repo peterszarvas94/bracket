@@ -37,6 +37,7 @@ Edit a file in `examples/catalog`, go back to the [catalog](/source/examples/cat
 | --- | --- |
 | [Layouts](/source/examples/catalog/layouts.hxml) | Drag the divider between books. |
 | [Inputs](/source/examples/catalog/inputs.hxml) | Search by author or set a price range. |
+| [Rich text](/source/examples/catalog/rich-text.hxml) | Edit the notes, tap **Done**, then **Preview**. Compare the compact toolbar in **Short review**. |
 | [Pickers](/source/examples/catalog/pickers.hxml) | Change the date and bookmark color. |
 | [Presentations](/source/examples/catalog/presentations.hxml) | Hold **Quick actions** or open the nested menu. |
 | [Scrolling](/source/examples/catalog/scrolling.hxml) | Expand a shelf, jump to an item or swipe through pages. |
@@ -47,4 +48,4 @@ Edit a file in `examples/catalog`, go back to the [catalog](/source/examples/cat
 | [Selection](/source/examples/catalog/selection.hxml) | Pick a file or preview a photo. |
 | [Interactions](/source/examples/catalog/interactions.hxml) | Double-tap a title or copy an ISBN. |
 
-Both hosts enable [Controls and device controls](/plugins/controls). See the [component matrix](/reference/components) for platform availability and individual snippets.
+Both hosts enable [Controls and device controls](/plugins/controls) and [Rich text](/plugins/rich-text). The iOS catalog requires Xcode 16 or later. See the [component matrix](/reference/components) for platform availability and individual snippets.

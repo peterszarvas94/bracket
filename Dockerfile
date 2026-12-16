@@ -17,6 +17,7 @@ COPY starter/ ./starter/
 COPY Package.swift ./
 COPY assets/bracket.svg ./assets/
 COPY Sources/ ./Sources/
+COPY ThirdParty/ ./ThirdParty/
 COPY examples/ ./examples/
 COPY android/ ./android/
 COPY --from=web /src/docs/dist/ ./docs/dist/

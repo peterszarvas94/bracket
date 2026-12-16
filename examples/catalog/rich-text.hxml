@@ -1,0 +1,24 @@
+<doc xmlns="https://hyperview.org/hyperview" xmlns:rich="urn:bracket:rich-text">
+  <screen id="rich-text">
+    <styles>
+      <style id="page" gap="18"/>
+      <style id="inset" platform="android" paddingHorizontal="20" paddingVertical="16"/>
+      <style id="title" fontRole="largeTitle" fontWeight="bold"/>
+      <style id="group" gap="12"/>
+      <style id="action" buttonStyle="prominent" width="100%"/>
+      <style id="section" fontRole="headline" fontWeight="semibold"/>
+    </styles>
+    <body style="page inset">
+      <text style="title">Rich text</text>
+      <form id="reading" style="group">
+        <rich:editor name="notes" label="Reading notes" placeholder="Write a note…" value="&lt;h2&gt;The book club&lt;/h2&gt;&lt;p&gt;Meet on &lt;strong&gt;Friday&lt;/strong&gt; at the &lt;em&gt;library&lt;/em&gt;.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Read chapters 1–3&lt;/li&gt;&lt;li&gt;Bring a question&lt;/li&gt;&lt;/ul&gt;"/>
+        <text style="action" action="replace" verb="post" href="/rich-text/preview" target="preview">Preview</text>
+        <rich:text id="preview" value=""/>
+      </form>
+      <text style="section">Compact toolbar</text>
+      <form id="review">
+        <rich:editor name="review" label="Short review" placeholder="Write a review…" toolbar="compact"/>
+      </form>
+    </body>
+  </screen>
+</doc>

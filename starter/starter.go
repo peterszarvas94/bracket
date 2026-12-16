@@ -28,9 +28,9 @@ func Inputs(root fs.FS) ([]string, error) {
 		"starter/app/android/gradle/wrapper/gradle-wrapper.jar", "starter/app/android/gradle/wrapper/gradle-wrapper.properties",
 		"starter/app/android/src/main/AndroidManifest.xml", "starter/app/android/src/main/java/MainActivity.kt",
 		"android/gradle.properties", "Package.swift", "Sources/*/*.swift",
-		"android/runtime/src/main/AndroidManifest.xml",
+		"android/runtime/src/main/AndroidManifest.xml", "ThirdParty/*/LICENSE",
 	}
-	for _, module := range []string{"renderer", "runtime", "controls", "datastar"} {
+	for _, module := range []string{"renderer", "runtime", "controls", "datastar", "richtext"} {
 		dir := "android/" + module
 		patterns = append(patterns, dir+"/build.gradle.kts", dir+"/src/main/java/dev/bracket/"+module+"/*.kt")
 	}
