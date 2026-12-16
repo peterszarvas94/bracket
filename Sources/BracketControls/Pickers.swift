@@ -130,6 +130,7 @@ private struct DateRangePicker: View {
                 get: { dates.0 },
                 set: { value = "\(pickerDateFormat.format($0))/\(pickerDateFormat.format(max($0, dates.1)))" }
             ), in: pickerMinimum...pickerMaximum, displayedComponents: .date)
+            Divider()
             DatePicker(endLabel, selection: Binding(
                 get: { dates.1 },
                 set: { value = "\(pickerDateFormat.format(min(dates.0, $0)))/\(pickerDateFormat.format($0))" }
