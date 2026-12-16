@@ -400,9 +400,11 @@ private struct Visit: Hashable {
                 request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
                 let (stream, response) = try await session.bytes(for: request)
                 try Task.checkCancellation()
-                guard let http = response as? HTTPURLResponse, http.statusCode == 200,
-                      http.expectedContentLength <= 10 * 1024 * 1024 else { throw URLError(.badServerResponse) }
+                guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
                 onResponse(http, nil)
+                guard http.statusCode == 200, http.expectedContentLength <= 10 * 1024 * 1024 else {
+                    throw URLError(.badServerResponse)
+                }
                 var data = Data()
                 data.reserveCapacity(http.expectedContentLength > 0 ? Int(http.expectedContentLength) : 0)
                 for try await byte in stream {
@@ -410,8 +412,21 @@ private struct Visit: Hashable {
                     data.append(byte)
                 }
                 let rawName = http.suggestedFilename ?? label
-                let filename = rawName.replacing(#/[\x00-\x1f\/\\]/#, with: "_")
-                let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "-" + filename)
+                let filename = URL(fileURLWithPath: rawName).lastPathComponent
+                    .replacing(#/[\x00-\x1f\/\\]/#, with: "_")
+                let directory = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("bracket-shared", isDirectory: true)
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                if let files = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
+                    let cutoff = Date().addingTimeInterval(-24 * 60 * 60)
+                    for oldFile in files {
+                        let modified = (try? oldFile.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? nil
+                        if let modified, modified < cutoff { try? FileManager.default.removeItem(at: oldFile) }
+                    }
+                }
+                let transfer = directory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+                try FileManager.default.createDirectory(at: transfer, withIntermediateDirectories: true)
+                let file = transfer.appendingPathComponent(filename.isEmpty ? "download" : filename)
                 try data.write(to: file, options: .atomic)
                 sharedFile = RuntimeSharedFile(url: file)
             } catch {
@@ -640,7 +655,7 @@ public struct RemoteScreen: View {
         }
         .id(runtime.root.id)
         .sheet(item: $runtime.sharedFile, onDismiss: {
-            if let file = runtime.sharedFile { try? FileManager.default.removeItem(at: file.url) }
+            if let file = runtime.sharedFile { try? FileManager.default.removeItem(at: file.url.deletingLastPathComponent()) }
             runtime.sharedFile = nil
         }) { RuntimeShareSheet(file: $0) }
     }
