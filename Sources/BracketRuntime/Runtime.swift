@@ -1,5 +1,6 @@
 import SwiftUI
 import Bracket
+import UIKit
 
 public enum RuntimeIssue {
     case navigation, updateRejected, updateUnconfirmed, reconnecting
@@ -12,6 +13,19 @@ public enum RuntimeIssue {
         case .reconnecting: return "Reconnecting…"
         }
     }
+}
+
+struct RuntimeSharedFile: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
+private struct RuntimeShareSheet: UIViewControllerRepresentable {
+    let file: RuntimeSharedFile
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [file.url], applicationActivities: nil)
+    }
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 
 @MainActor public protocol RuntimePlugin: AnyObject {
@@ -74,6 +88,7 @@ private struct Visit: Hashable {
     private var stacks: [String: [Visit]] = [:]
     @Published public private(set) var presented: Runtime?
     @Published public private(set) var discardConfirmation: Element?
+    @Published var sharedFile: RuntimeSharedFile?
     private weak var presenter: Runtime?
     public var isPresented: Bool { presenter != nil }
     private enum Move { case replace, push, refresh, reset, tab([Visit]) }
@@ -331,6 +346,80 @@ private struct Visit: Hashable {
         }
     }
 
+    func uploadFile(_ path: String, _ filename: String, _ contentType: String, _ bytes: Data, _ target: String?) async {
+        guard !closed, !saving, !loading, bytes.count <= 10 * 1024 * 1024,
+              !filename.isEmpty else {
+            updateIssue = .updateRejected
+            return
+        }
+        saving = true
+        updateIssue = nil
+        defer { saving = false }
+        do {
+            let url = try resolve(path)
+            let boundary = UUID().uuidString
+            let safeName = filename.replacing(#/[\x00-\x1f"\\]/#, with: "_")
+            var body = Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(safeName)\"\r\nContent-Type: \(contentType)\r\n\r\n".utf8)
+            body.append(bytes)
+            body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+            var uploadRequest = request(url, method: "POST", accept: hxml + ", application/vnd.hyperview_fragment+xml")
+            uploadRequest.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+            uploadRequest.httpBody = body
+            let (data, response) = try await session.data(for: uploadRequest)
+            guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+            var redirect: URL?
+            if (300..<400).contains(http.statusCode), let location = http.value(forHTTPHeaderField: "Location") {
+                redirect = try? resolve(location, relativeTo: http.url)
+            }
+            onResponse(http, redirect)
+            try Task.checkCancellation()
+            if http.statusCode == 303, let redirect {
+                destination = redirect
+                move = .replace
+                startNavigation()
+                return
+            }
+            if (400..<500).contains(http.statusCode) { throw HTTPFailure.rejected }
+            guard http.statusCode == 200, response.mimeType?.lowercased() == fragmentType,
+                  let target, !target.isEmpty else { throw URLError(.badServerResponse) }
+            let fragment = try Document.parse(data)
+            guard fragment.id == target else { throw HTTPFailure.rejected }
+            _ = try apply(fragment)
+        } catch HTTPFailure.rejected {
+            updateIssue = .updateRejected
+        } catch {
+            if !(error is CancellationError) { updateIssue = .updateUnconfirmed }
+        }
+    }
+
+    func shareFile(_ path: String, _ label: String) {
+        Task {
+            do {
+                let url = try resolve(path)
+                var request = request(url, accept: "*/*")
+                request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+                let (stream, response) = try await session.bytes(for: request)
+                try Task.checkCancellation()
+                guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+                      http.expectedContentLength <= 10 * 1024 * 1024 else { throw URLError(.badServerResponse) }
+                onResponse(http, nil)
+                var data = Data()
+                data.reserveCapacity(http.expectedContentLength > 0 ? Int(http.expectedContentLength) : 0)
+                for try await byte in stream {
+                    guard data.count < 10 * 1024 * 1024 else { throw URLError(.dataLengthExceedsMaximum) }
+                    data.append(byte)
+                }
+                let rawName = http.suggestedFilename ?? label
+                let filename = rawName.replacing(#/[\x00-\x1f\/\\]/#, with: "_")
+                let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "-" + filename)
+                try data.write(to: file, options: .atomic)
+                sharedFile = RuntimeSharedFile(url: file)
+            } catch {
+                updateIssue = .navigation
+            }
+        }
+    }
+
     // One finite request. A subscription belongs to the displayed document.
     public func connect() async {
         guard !closed else { return }
@@ -550,6 +639,10 @@ public struct RemoteScreen: View {
                 .navigationDestination(for: Visit.self) { page($0) }
         }
         .id(runtime.root.id)
+        .sheet(item: $runtime.sharedFile, onDismiss: {
+            if let file = runtime.sharedFile { try? FileManager.default.removeItem(at: file.url) }
+            runtime.sharedFile = nil
+        }) { RuntimeShareSheet(file: $0) }
     }
 
     private func page(_ visit: Visit) -> some View {
@@ -559,7 +652,9 @@ public struct RemoteScreen: View {
             RuntimeNotice(runtime, labels: labels)
             if let screen {
                 HXMLView(screen, registry: runtime.registry, drafts: runtime.drafts,
-                         scrollable: true, excludingTopLevel: excludedTopLevel, follow: runtime.follow)
+                         scrollable: true, excludingTopLevel: excludedTopLevel,
+                         uploadFile: runtime.uploadFile, shareFile: runtime.shareFile,
+                         follow: runtime.follow)
                     .disabled(runtime.saving || runtime.loading)
                     .id(visit.id)
             }

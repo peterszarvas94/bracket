@@ -142,8 +142,13 @@ installs its plugin there.
   `dismiss="true"`, dismiss the presented runtime and apply the redirect to its
   presenter. Add `redirect="push"` to push the destination instead; Back then
   reloads the presenter with a GET. Without `redirect="push"`, the presenter
-  keeps the default refresh-or-replace behavior. Use HTTPS beyond local
-  development.
+   keeps the default refresh-or-replace behavior. Use HTTPS beyond local
+   development.
+- With the Controls plugin, `ui:file-picker upload="…"` sends one selected file
+  as multipart field `file` (10 MiB maximum), using the runtime's authenticated
+  request headers. A same-origin `303` replaces the current runtime's document;
+  a `200` HXML fragment may replace the optional `target`. `ui:share` downloads
+  and shares a same-origin file, also bounded to 10 MiB.
 
 ### Layout and styling
 

@@ -103,8 +103,14 @@ internal fun Registry.installLinks() {
         }
     }
     element(CONTROLS, "share") { node ->
-        if (node["text"].isNotBlank()) ExternalAction(node["label"], Intent.createChooser(
-            Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, node["text"]), null))
+        when {
+            node["href"].isNotBlank() -> TextButton(
+                enabled = enabled,
+                onClick = { shareFile(node["href"], node["label"].ifBlank { "Share file" }) },
+            ) { Text(node["label"].ifBlank { "Share file" }) }
+            node["text"].isNotBlank() -> ExternalAction(node["label"], Intent.createChooser(
+                Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, node["text"]), null))
+        }
     }
 }
 

@@ -8,7 +8,7 @@ import java.net.URL
 import java.net.URLEncoder
 
 internal const val DOCUMENT = "application/vnd.hyperview+xml"
-private const val FRAGMENT = "application/vnd.hyperview_fragment+xml"
+internal const val FRAGMENT = "application/vnd.hyperview_fragment+xml"
 
 internal fun validOrigin(url: URL): Boolean {
     val scheme = url.protocol?.lowercase() ?: return false

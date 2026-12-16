@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import dev.bracket.renderer.Registry
 import java.io.ByteArrayInputStream
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private fun displayName(context: android.content.Context, uri: Uri): String =
@@ -56,18 +57,50 @@ private fun thumbnail(context: android.content.Context, uri: Uri): Bitmap? = run
 }.getOrNull()
 
 internal fun Registry.installSelection() {
-    field(CONTROLS, "file-picker") { node, _, edit ->
+    field(CONTROLS, "file-picker") { node, value, edit ->
         val context = LocalContext.current
         var unavailable by remember { mutableStateOf(false) }
+        var uploading by remember { mutableStateOf(false) }
+        var message by remember { mutableStateOf("") }
+        var image by remember { mutableStateOf<Bitmap?>(null) }
+        val scope = rememberCoroutineScope()
+        val accepted = remember(node["accept"]) {
+            node["accept"].split(',').map(String::trim).filter(String::isNotEmpty).ifEmpty {
+                if (node["upload"].isBlank()) listOf("*/*") else listOf("image/*", "application/pdf")
+            }.toTypedArray()
+        }
+        val maxSize = node["max-size"].toLongOrNull()?.takeIf { it > 0 }?.coerceAtMost(10L * 1024 * 1024)?.toInt()
+            ?: 10 * 1024 * 1024
         val picker = rememberLauncherForActivityResult(OpenDocument()) { uri ->
             unavailable = false
-            if (uri != null) edit(displayName(context, uri))
+            if (uri != null) {
+                val name = displayName(context, uri)
+                edit(name)
+                message = ""
+                uploading = !node["upload"].isNullOrBlank()
+                scope.launch {
+                    try {
+                        if (!node["upload"].isNullOrBlank()) {
+                            val bytes = withContext(Dispatchers.IO) { readBounded(context, uri, maxSize) }
+                            image = if (context.contentResolver.getType(uri)?.startsWith("image/") == true)
+                                withContext(Dispatchers.IO) { thumbnail(context, uri) } else null
+                            val contentType = context.contentResolver.getType(uri) ?: "application/octet-stream"
+                            uploadFile(node["upload"], name, contentType, bytes, node["target"].takeIf(String::isNotBlank))
+                        }
+                    } catch (_: Exception) {
+                        message = "Couldn’t upload the file."
+                    } finally { uploading = false }
+                }
+            }
         }
         Column {
             Button(onClick = {
-                unavailable = runCatching { picker.launch(arrayOf("*/*")) }.isFailure
-            }, enabled = enabled) { Text(node["label"].ifEmpty { "Choose file" }) }
+                unavailable = runCatching { picker.launch(accepted) }.isFailure
+            }, enabled = enabled && !uploading) { Text(if (uploading) "Uploading…" else node["label"].ifEmpty { "Choose file" }) }
             if (unavailable) Text("Picker unavailable")
+            if (message.isNotEmpty()) Text(message, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
+            image?.let { Image(it.asImageBitmap(), "Selected image", Modifier.size(180.dp)) }
+            if (value.isNotEmpty()) Text(value)
         }
     }
     field(CONTROLS, "photo-picker") { node, value, edit ->
@@ -119,5 +152,21 @@ internal fun Registry.installSelection() {
             if (unavailable) Text("Camera unavailable")
             if (value.isNotEmpty()) Text(value)
         }
+    }
+}
+
+private fun readBounded(context: android.content.Context, uri: Uri, maxSize: Int): ByteArray {
+    val input = context.contentResolver.openInputStream(uri) ?: error("No file")
+    input.use {
+        val output = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (true) {
+            val count = it.read(buffer)
+            if (count < 0) break
+            if (output.size() + count > maxSize) error("File too large")
+            output.write(buffer, 0, count)
+        }
+        require(output.size() > 0)
+        return output.toByteArray()
     }
 }

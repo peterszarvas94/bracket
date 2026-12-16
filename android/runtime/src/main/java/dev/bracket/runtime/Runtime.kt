@@ -13,6 +13,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import android.net.Uri
+import android.content.Context
+import android.content.Intent
+import androidx.core.content.FileProvider
 import dev.bracket.renderer.*
 import java.net.URL
 import java.util.UUID
@@ -164,6 +167,98 @@ open class Runtime(
     }
 
     fun cancelDiscard() { discardConfirmation = null }
+
+    internal suspend fun uploadFile(upload: String, filename: String, contentType: String, bytes: ByteArray, target: String?) {
+        if (!viewModelScope.isActive || saving || loading || bytes.isEmpty() || bytes.size > 10 * 1024 * 1024) return
+        saving = true
+        updateIssue = null
+        try {
+            val response = withContext(Dispatchers.IO) {
+                val url = path.resolve(upload)
+                val connection = http.connect(url, "$DOCUMENT, $FRAGMENT", "POST")
+                try {
+                    val boundary = UUID.randomUUID().toString()
+                    val safeName = filename.replace(Regex("""[\p{Cntrl}"\\/]"""), "_")
+                    val start = "--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"$safeName\"\r\nContent-Type: $contentType\r\n\r\n".toByteArray()
+                    val end = "\r\n--$boundary--\r\n".toByteArray()
+                    connection.doOutput = true
+                    connection.setFixedLengthStreamingMode(start.size + bytes.size + end.size)
+                    connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+                    connection.outputStream.use { it.write(start); it.write(bytes); it.write(end) }
+                    val status = connection.responseCode
+                    val location = connection.getHeaderField("Location")
+                    val redirect = if (status in 300..399 && !location.isNullOrBlank())
+                        runCatching { connection.url.resolve(location) }.getOrNull() else null
+                    val body = if (status == 200) connection.inputStream.bufferedReader().use { it.readText() } else null
+                    Triple(HttpResponse(connection.url, status, connection.contentType, redirect), body, connection.contentType)
+                } finally { connection.disconnect() }
+            }
+            http.onResponse(response.first)
+            val redirect = response.first.redirect
+            when {
+                response.first.status == 303 && redirect != null ->
+                    startNavigation(redirect, Move.Replace)
+                response.first.status == 200 && response.third?.substringBefore(';')?.trim()
+                    .equals(FRAGMENT, ignoreCase = true) -> {
+                    val fragment = parseDocument(response.second.orEmpty())
+                    if (!target.isNullOrBlank() && fragment["id"] == target) applyFragment(fragment)
+                    else updateIssue = RuntimeIssue.UpdateRejected
+                }
+                else -> updateIssue = if (response.first.status in 400..499)
+                    RuntimeIssue.UpdateRejected else RuntimeIssue.UpdateUnconfirmed
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            updateIssue = RuntimeIssue.UpdateUnconfirmed
+        } finally { saving = false }
+    }
+
+    internal fun shareFile(path: String, label: String, context: Context) {
+        viewModelScope.launch {
+            try {
+                val (name, mimeType, bytes) = withContext(Dispatchers.IO) {
+                    val url = this@Runtime.path.resolve(path)
+                    val connection = http.connect(url, "*/*")
+                    try {
+                        if (connection.responseCode != 200) error("Download failed")
+                        val contentType = connection.contentType?.substringBefore(';')?.trim() ?: "application/octet-stream"
+                        val filename = connection.getHeaderField("Content-Disposition")
+                            ?.substringAfter("filename=", "")
+                            ?.trim('"', ' ')
+                            ?.takeIf(String::isNotBlank) ?: label.ifBlank { "download" }
+                        val data = connection.inputStream.use { input ->
+                            val output = java.io.ByteArrayOutputStream()
+                            val buffer = ByteArray(8192)
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                if (output.size() + count > 10 * 1024 * 1024) error("Download too large")
+                                output.write(buffer, 0, count)
+                            }
+                            output.toByteArray()
+                        }
+                        Triple(filename, contentType, data)
+                    } finally { connection.disconnect() }
+                }
+                val safeName = name.replace(Regex("""[\p{Cntrl}/\\]"""), "_")
+                val file = withContext(Dispatchers.IO) {
+                    val dir = java.io.File(context.cacheDir, "bracket-shared").apply { mkdirs() }
+                    java.io.File(dir, "${UUID.randomUUID()}-$safeName").apply { writeBytes(bytes) }
+                }
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.bracket.files", file)
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = mimeType
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    clipData = android.content.ClipData.newUri(context.contentResolver, safeName, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(Intent.createChooser(intent, label.ifBlank { "Share file" }).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) {
+                updateIssue = RuntimeIssue.Navigation
+            }
+        }
+    }
 
     private fun receivePresentedRedirect(target: URL, push: Boolean) {
         if (presented == null) return
@@ -504,7 +599,9 @@ class RuntimeLabels(
     scrollable: Boolean = false,
     excludingTopLevel: Set<String> = emptySet(),
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     HXMLView(root, enabled = !runtime.loading && !runtime.saving, scrollable = scrollable,
         excludingTopLevel = excludingTopLevel,
-        registry = runtime.registry, drafts = runtime.drafts, follow = runtime::follow)
+        registry = runtime.registry, drafts = runtime.drafts, follow = runtime::follow,
+        uploadFile = runtime::uploadFile, shareFile = { path, label -> runtime.shareFile(path, label, context) })
 }

@@ -205,6 +205,8 @@ class RenderContext internal constructor(
     private val follow: (Element, Element?) -> Unit,
     val enabled: Boolean,
     private val formFields: Map<String, Element> = emptyMap(),
+    val uploadFile: suspend (String, String, String, ByteArray, String?) -> Unit,
+    val shareFile: (String, String) -> Unit,
 ) {
     /** Effective visibility from local hide/show and registered attributes. */
     fun visible(node: Element, props: Properties = registry.properties(node)) =
@@ -259,7 +261,7 @@ class RenderContext internal constructor(
                     }
                 }
             }
-            RenderContext(registry, drafts, node, root, styles, follow, enabled, fields)
+            RenderContext(registry, drafts, node, root, styles, follow, enabled, fields, uploadFile, shareFile)
         } else this
         for ((i, child) in node.children.withIndex()) {
             key(child.attributes["id"] ?: child.attributes["key"] ?: i) {
@@ -275,7 +277,7 @@ class RenderContext internal constructor(
         val props = registry.properties(node)
         if (!visible(node, props)) return
         val enabled = this.enabled && !props.disabled
-        val context = if (enabled == this.enabled) this else RenderContext(registry, drafts, form, root, styles, follow, enabled, formFields)
+        val context = if (enabled == this.enabled) this else RenderContext(registry, drafts, form, root, styles, follow, enabled, formFields, uploadFile, shareFile)
         val style = buildMap {
             for (id in node["style"].split(' ')) styles[id]?.let { putAll(it.attributes) }
         }
@@ -504,10 +506,12 @@ private fun dimension(value: String?): Dp? = value?.toFloatOrNull()?.takeIf { it
     scrollable: Boolean = false,
     excludingTopLevel: Set<String> = emptySet(),
     follow: (Element, Element?) -> Unit = { _, _ -> },
+    uploadFile: suspend (String, String, String, ByteArray, String?) -> Unit = { _, _, _, _, _ -> },
+    shareFile: (String, String) -> Unit = { _, _ -> },
 ) {
     val screen = if (root.tag == "doc") root.children.firstOrNull { it.tag == "screen" } ?: return else root
     val styles = screen.children.find { it.tag == "styles" }?.children.orEmpty().associateBy { it["id"] }
-    val context = RenderContext(registry, drafts, null, screen, styles, follow, enabled)
+    val context = RenderContext(registry, drafts, null, screen, styles, follow, enabled, uploadFile = uploadFile, shareFile = shareFile)
     val body = screen.children.firstOrNull { it.tag == "body" }
     if (excludingTopLevel.isNotEmpty()) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
