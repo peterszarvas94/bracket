@@ -17,6 +17,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.Dialog
@@ -54,6 +56,8 @@ fun NativeScreen(
     var menuOpen by remember { mutableStateOf(false) }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val clipboard = LocalClipboard.current
 
     LaunchedEffect(drawer != null) {
         if (drawer == null && drawerState.isOpen) drawerState.close()
@@ -62,7 +66,14 @@ fun NativeScreen(
     fun dispatch(item: Element, isTab: Boolean = false) {
         if (runtime.loading || runtime.saving || runtime.registry.properties(item).disabled) return
         if (isTab && item["name"] == current && item["action"] != "tab") return
-        if (item["action"] == "root") rootAction() else runtime.follow(item)
+        when (item.tag) {
+            qualified(CONTROLS, "copy") -> scope.launch { clipboard.setClipEntry(item.clipEntry()) }
+            qualified(CONTROLS, "share") -> when {
+                item["href"].isNotBlank() -> runtime.shareFile(item["href"], item["label"], context)
+                item["text"].isNotBlank() -> context.startActivity(item.shareIntent())
+            }
+            else -> if (item["action"] == "root") rootAction() else runtime.follow(item)
+        }
     }
 
     runtime.presented?.let { child ->
@@ -203,11 +214,25 @@ fun NativeScreen(
                                             Icon(symbol(item["icon"]) ?: Icons.Outlined.MoreVert, contentDescription = item["label"])
                                         }
                                         DropdownMenu(expanded, { expanded = false }) {
-                                            item.children.forEach { option ->
-                                                DropdownMenuItem(text = {
-                                                    Text(option.text.ifEmpty { option["label"] }, color = if (option["destructive"] == "true")
-                                                        MaterialTheme.colorScheme.error else LocalContentColor.current)
-                                                }, enabled = enabled && !runtime.registry.properties(option).disabled,
+                                            item.children.forEach option@{ option ->
+                                                if (option.tag == "divider") {
+                                                    HorizontalDivider()
+                                                    return@option
+                                                }
+                                                val icon = when (option.tag) {
+                                                    qualified(CONTROLS, "copy") -> Icons.Outlined.ContentCopy
+                                                    qualified(CONTROLS, "share") -> Icons.Outlined.Share
+                                                    else -> symbol(option["icon"])
+                                                }
+                                                val colors = if (option["destructive"] == "true") {
+                                                    val error = MaterialTheme.colorScheme.error
+                                                    MenuDefaults.itemColors(textColor = error, leadingIconColor = error)
+                                                } else MenuDefaults.itemColors()
+                                                DropdownMenuItem(
+                                                    text = { Text(option.text.ifEmpty { option["label"] }) },
+                                                    leadingIcon = icon?.let { { Icon(it, null) } },
+                                                    colors = colors,
+                                                    enabled = enabled && !runtime.registry.properties(option).disabled,
                                                     onClick = { expanded = false; dispatch(option) })
                                             }
                                         }
@@ -263,6 +288,10 @@ internal fun symbol(name: String): ImageVector? = when (name) {
     "filter" -> Icons.Outlined.FilterList
     "edit" -> Icons.Outlined.Edit
     "share" -> Icons.Outlined.Share
+    "link" -> Icons.Outlined.Link
+    "delete" -> Icons.Outlined.Delete
+    "status" -> Icons.Outlined.CheckCircle
+    "unlink" -> Icons.Outlined.LinkOff
     "car" -> Icons.Outlined.DirectionsCar
     "history" -> Icons.Outlined.History
     "business" -> Icons.Outlined.Business

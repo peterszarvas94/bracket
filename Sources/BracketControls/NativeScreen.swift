@@ -106,6 +106,34 @@ public struct NativeScreen: View {
             .sheet(isPresented: $drawerPresented) { drawerSheet }
     }
 
+    @ViewBuilder private func menuOption(_ option: Element) -> some View {
+        let label = option.text.isEmpty ? option["label"] : option.text
+        if option.tag == "divider" {
+            Divider()
+        } else if option.tag == qualified(controlsNamespace, "copy") {
+            Button(label, systemImage: "doc.on.doc") {
+                UIPasteboard.general.string = option["value"]
+            }
+        } else if option.tag == qualified(controlsNamespace, "share") {
+            if !option["href"].isEmpty {
+                Button(label, systemImage: "square.and.arrow.up") {
+                    runtime.shareFile(option["href"], label)
+                }
+            } else if !option["text"].isEmpty {
+                ShareLink(item: option["text"]) {
+                    Label(label, systemImage: "square.and.arrow.up")
+                }
+            }
+        } else {
+            Button(role: option["destructive"] == "true" ? .destructive : nil) {
+                dispatch(option)
+            } label: {
+                if option["icon"].isEmpty { Text(label) }
+                else { Label(label, systemImage: Self.symbol(option["icon"])) }
+            }
+        }
+    }
+
     private func toolbar(_ actions: Element?, drawer: Element?) -> some View {
         HStack {
             ForEach(Array((actions?.children ?? []).enumerated()), id: \.offset) { _, item in
@@ -119,11 +147,8 @@ public struct NativeScreen: View {
                 } else if item.tag == qualified(controlsNamespace, "menu") {
                     Menu(item["label"], systemImage: item["icon"].isEmpty ? "ellipsis" : Self.symbol(item["icon"])) {
                         ForEach(Array(item.children.enumerated()), id: \.offset) { _, option in
-                            Button(option.text.isEmpty ? option["label"] : option.text,
-                                   role: option["destructive"] == "true" ? .destructive : nil) {
-                                dispatch(option)
-                            }
-                            .disabled(runtime.registry.properties(option).disabled)
+                            menuOption(option)
+                                .disabled(runtime.registry.properties(option).disabled)
                         }
                     }
                     .labelStyle(.iconOnly)
@@ -255,6 +280,9 @@ public struct NativeScreen: View {
         case "filter": "line.3.horizontal.decrease.circle"
         case "edit": "pencil"
         case "share": "square.and.arrow.up"
+        case "delete": "trash"
+        case "status": "checkmark.circle"
+        case "unlink": "link.badge.minus"
         case "car": "car"
         case "history": "clock.arrow.circlepath"
         case "business": "building.2"

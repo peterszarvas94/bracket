@@ -214,7 +214,7 @@ open class Runtime(
         } finally { saving = false }
     }
 
-    internal fun shareFile(path: String, label: String, context: Context) {
+    fun shareFile(path: String, label: String, context: Context) {
         viewModelScope.launch {
             try {
                 val (name, mimeType, bytes) = withContext(Dispatchers.IO) {
