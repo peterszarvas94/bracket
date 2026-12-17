@@ -34,7 +34,7 @@ NativeScreen(runtime: runtime) { showRoot() }
 
 ## Compose
 
-Add `implementation("dev.bracket:controls:0.1.1")` using the [local Maven setup](/docs/compose). Controls expose `NativeScreen` and depend on the matching runtime artifact. For source builds include `:renderer`, `:runtime` and `:controls`.
+Add `implementation("dev.bracket:controls:0.1.2")` using the [local Maven setup](/docs/compose). Controls expose `NativeScreen` and depend on the matching runtime artifact. For source builds include `:renderer`, `:runtime` and `:controls`.
 
 ```kotlin
 import dev.bracket.renderer.Registry
@@ -70,3 +70,17 @@ Declare `xmlns:ui="urn:bracket:controls"` on the document. A menu turns direct t
 ```
 
 See [Book club](/examples/book-club) for a menu that opens remote screens.
+
+In a `NativeScreen` header, an action menu can also copy text or open the system share sheet. Use `text` to share a message or `href` to download and share a file from the app's origin.
+
+```xml
+<ui:actions>
+  <ui:menu label="More">
+    <ui:copy label="Copy title" value="Reading notes" />
+    <ui:share label="Share title" text="Reading notes" />
+    <ui:share label="Share PDF" href="/notes.pdf" />
+    <divider />
+    <item label="Edit notes" icon="edit" action="push" href="/notes/edit" />
+  </ui:menu>
+</ui:actions>
+```

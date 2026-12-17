@@ -20,7 +20,10 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import kotlinx.coroutines.launch
 import dev.bracket.renderer.Registry
+import dev.bracket.renderer.Element
 import kotlin.math.abs
+
+internal fun Element.clipEntry() = ClipEntry(ClipData.newPlainText(this["label"], this["value"]))
 
 internal fun Registry.installInteractions() {
     element(CONTROLS, "gesture") { node ->
@@ -54,7 +57,7 @@ internal fun Registry.installInteractions() {
         val clipboard = LocalClipboard.current
         val scope = rememberCoroutineScope()
         Button(enabled = enabled, onClick = {
-            scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(node["label"], node["value"]))) }
+            scope.launch { clipboard.setClipEntry(node.clipEntry()) }
         }) { Text(node["label"]) }
     }
     element(CONTROLS, "shortcut") { node ->

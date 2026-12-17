@@ -95,6 +95,9 @@ internal fun Registry.installNavigation() {
     }
 }
 
+internal fun Element.shareIntent(): Intent = Intent.createChooser(
+    Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, this["text"]), null)
+
 internal fun Registry.installLinks() {
     element(CONTROLS, "link") { node ->
         val uri = Uri.parse(node["href"])
@@ -108,8 +111,7 @@ internal fun Registry.installLinks() {
                 enabled = enabled,
                 onClick = { shareFile(node["href"], node["label"].ifBlank { "Share file" }) },
             ) { Text(node["label"].ifBlank { "Share file" }) }
-            node["text"].isNotBlank() -> ExternalAction(node["label"], Intent.createChooser(
-                Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, node["text"]), null))
+            node["text"].isNotBlank() -> ExternalAction(node["label"], node.shareIntent())
         }
     }
 }
