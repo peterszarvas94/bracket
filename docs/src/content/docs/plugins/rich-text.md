@@ -35,7 +35,7 @@ let registry = Registry()
 registry.installRichText()
 ```
 
-**Compose:** Include `:renderer` and `:richtext`, then add `implementation(project(":richtext"))` or use the [local Maven setup](/docs/compose) with `dev.bracket:richtext:0.1.0`. The module uses [Compose Rich Editor](https://github.com/MohamedRejeb/compose-rich-editor) (Apache-2.0) and [jsoup](https://jsoup.org/) (MIT) for HTML compatibility.
+**Compose:** Include `:renderer` and `:richtext`, then add `implementation(project(":richtext"))` or use the [local Maven setup](/docs/compose) with `dev.bracket:richtext:0.1.1`. The module uses [Compose Rich Editor](https://github.com/MohamedRejeb/compose-rich-editor) (Apache-2.0) and [jsoup](https://jsoup.org/) (MIT) for HTML compatibility.
 
 ```kotlin
 import dev.bracket.renderer.Registry

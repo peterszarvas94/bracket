@@ -26,7 +26,7 @@ COPY --from=web /src/docs/dist/ ./docs/dist/
 ARG BASE_PATH
 RUN go run ./site/stage && CGO_ENABLED=0 go build -tags embedded -trimpath -ldflags "-X main.basePath=${BASE_PATH}" -o /docs ./site
 
-# Coolify runs its HTTP health check with /bin/sh and wget.
+# The HTTP health check uses /bin/sh and wget.
 FROM alpine:3.23
 COPY --from=build /docs /docs
 USER 65534:65534

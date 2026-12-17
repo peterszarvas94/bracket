@@ -1,5 +1,6 @@
 import { defineConfig } from 'astro/config'
 import { copyFileSync } from 'node:fs'
+import { hostname } from 'node:os'
 import { satteri } from '@astrojs/markdown-satteri'
 import starlight from '@astrojs/starlight'
 import docs from '@peterszarvas94/docs'
@@ -73,7 +74,7 @@ export default defineConfig({
       ],
     }),
   ],
-  server: { host: '::', allowedHosts: [process.env.DOCS_HOST || 'asimov'] },
+  server: { host: '::', allowedHosts: [process.env.DOCS_HOST || hostname()] },
   vite: {
     server: {
       strictPort: true,

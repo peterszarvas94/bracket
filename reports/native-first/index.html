@@ -84,7 +84,7 @@
       <figure><a href="images/return-android.png"><img loading="lazy" src="images/return-android.png" alt="Rental page 2 restored on Android"></a><figcaption>Android · Same query, page and count.</figcaption></figure>
     </div>
     <p class="note"><strong>What survived:</strong> <code>rental</code> and <strong>2 / 2 · 66</strong>. The runtime keeps route identity, not a second history of protected documents. Exact scroll offset is a platform detail. A remote return costs a GET; offline, the prior content is unavailable.</p>
-    <p class="note caution"><strong>Still open:</strong> Revyl’s edge swipes and drags didn’t pop the iOS stack. The native toolbar button worked on both local and remote screens. Check interactive Back on an iPhone before relying on it. Android’s edge gesture worked in the emulator.</p>
+    <p class="note caution"><strong>Still open:</strong> Edge swipes and drags didn’t pop the stack in the iOS simulator. The native toolbar button worked on both local and remote screens. Check interactive Back on an iPhone before relying on it. Android’s edge gesture worked in the emulator.</p>
   </section>
   <section class="wrap" id="bandcash">
     <p class="index">03 / Bandcash · Development only</p>
@@ -154,7 +154,7 @@
   <section class="wrap" id="checks">
     <p class="index">05 / Verification</p>
     <h2>What ran, and where</h2>
-    <p>The screenshots are original captures from the Asimov Android emulator, Revyl iOS simulators and Chrome. Open any image at full size. The checks used development builds and seeded data.</p>
+    <p>The screenshots are original captures from an Android emulator, iOS simulators and Chrome. Open any image at full size. The checks used development builds and seeded data.</p>
     <div class="table" role="region" aria-label="Verification matrix" tabindex="0">
       <table>
         <caption>Integrated builds · 15 December 2026</caption>
@@ -167,7 +167,7 @@
           <tr><th scope="row">Typed payment</th><td>422, correct, save and refresh.</td><td>Second account saved another payment.</td><td>Two receipts, €205 total.</td></tr>
           <tr><th scope="row">Participants</th><td>Copy, remove, save, delayed response.</td><td>Copy, remove, save, delayed response.</td><td>Two original rows in SQLite. No late navigation.</td></tr>
           <tr><th scope="row">Live Books</th><td>Wrong type, lost response, reconnect.</td><td>Missing body, mismatched ID, reconnect.</td><td>Chrome paused and resumed previews. Server counted no POST on reconnect.</td></tr>
-          <tr><th scope="row">Toolchain</th><td>Renderer, runtime and Datastar lint. Dashboard, Club, Sessions and standalone Live debug builds.</td><td>Revyl built Sessions, Club, Preview and Live. All four launched.</td><td>templ generation, Go tests, vet and Git whitespace checks passed.</td></tr>
+          <tr><th scope="row">Toolchain</th><td>Renderer, runtime and Datastar lint. Dashboard, Club, Sessions and standalone Live debug builds.</td><td>Sessions, Club, Preview and Live built and launched in the simulator.</td><td>templ generation, Go tests, vet and Git whitespace checks passed.</td></tr>
         </tbody>
       </table>
     </div>
@@ -175,7 +175,7 @@
       <summary>Reproduce the build checks</summary>
       <p>From the task checkout run <code>make generate</code>, <code>go test ./...</code>, <code>go vet ./...</code> and <code>git diff --check</code>.</p>
       <p>Android: <code>mise x java@21 gradle@8.13.0 android-sdk@22.0 -- gradle -p android :renderer:lintDebug :runtime:lintDebug :datastar:lintDebug :plain:assembleDebug :session:assembleDebug :assembleDebug publishAllPublicationsToBracketRepository</code>. The repository is local. Build the standalone host with <code>mise x java@21 gradle@8.13.0 android-sdk@22.0 -- bash android/host.sh live</code>.</p>
-      <p>iOS: <code>revyl build --build-profile PROFILE --platform ios --remote</code>. Use <code>sessions</code>, <code>club</code>, <code>preview</code> or <code>live</code>. Tunnel the matching development port: 8792, 8790, 8787 or 8791.</p>
+      <p>iOS: On macOS with Xcode, run <code>bash ios/build.sh</code> for the dashboard or <code>bash ios/host.sh plain</code> for Club. Use <code>session</code> or <code>live</code> in place of <code>plain</code> for Sessions or Live. The simulator apps are in <code>ios/build/</code>.</p>
       <p>Sessions requires the separate Bandcash development checkout. The <a href="https://github.com/peterszarvas94/bracket/blob/992b3c4b250daee839e295ba8f0c321840232c89/PLAN.md#verification-history">earlier verification record</a> covers its setup and prior experiments, including offline rendering, files and account permissions.</p>
     </details>
     <details>
