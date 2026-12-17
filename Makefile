@@ -1,4 +1,4 @@
-.PHONY: run docs docs-build docs-preview generate android install publish-android
+.PHONY: run docs docs-build docs-preview generate android install publish-android release-prepare release-check
 
 PORT ?= 4331
 API_PORT ?= 4332
@@ -7,6 +7,12 @@ export BASE_PATH
 
 publish-android:
 	mise x java@21 gradle@8.13.0 android-sdk@22.0 -- gradle -p android publishAllPublicationsToBracketRepository
+
+release-prepare:
+	python3 scripts/release.py $(VERSION)
+
+release-check:
+	python3 scripts/release.py --check --base "$(or $(BASE_SHA),origin/master)"
 
 docs/node_modules/.installed: docs/package.json docs/package-lock.json $(wildcard docs/vendor/*.tgz)
 	npm --prefix docs ci

@@ -5,11 +5,13 @@ plugins {
     kotlin("plugin.compose") version "2.2.21"
 }
 
+val bracketRelease = rootProject.file("../VERSION").readText().trim()
+
 subprojects {
     plugins.withId("com.android.library") {
         apply(plugin = "maven-publish")
         group = "dev.bracket"
-        version = providers.gradleProperty("bracketVersion").getOrElse("0.1.0-local")
+        version = providers.gradleProperty("bracketVersion").getOrElse(bracketRelease)
         extensions.configure<com.android.build.api.dsl.LibraryExtension> {
             publishing.singleVariant("release") { withSourcesJar() }
         }
@@ -35,7 +37,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 5
-        versionName = "0.5"
+        versionName = bracketRelease
         val origin = providers.gradleProperty("origin").getOrElse("http://10.0.2.2:8787/")
         buildConfigField("String", "ORIGIN", "\"$origin\"")
     }

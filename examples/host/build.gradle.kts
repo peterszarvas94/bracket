@@ -16,7 +16,7 @@ android {
 kotlin { compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8) }
 
 dependencies {
-    val version = providers.gradleProperty("bracketVersion").getOrElse("0.1.0-local")
+    val version = providers.gradleProperty("bracketVersion").get()
     val modules = when (android.namespace) {
         "demo.reading" -> listOf("renderer")
         "demo.club" -> listOf("runtime", "controls")
@@ -24,5 +24,8 @@ dependencies {
         else -> error("Unknown example")
     }
     for (module in modules) implementation("dev.bracket:$module:$version")
+    if (android.namespace == "demo.reading") {
+        implementation("androidx.compose.material:material-icons-core:1.7.8")
+    }
     implementation("androidx.activity:activity-compose:1.11.0")
 }
