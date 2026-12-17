@@ -28,7 +28,7 @@ case "${1:-}" in
     *) echo "Usage: bash android/host.sh offline|plain|live" >&2; exit 2 ;;
 esac
 gradle -p "$host" -Pexample="$name" -PbracketRepository="$PWD/android/build/repository" \
-    -PbracketVersion="${BRACKET_VERSION:-0.1.0-local}" assembleDebug dependencies \
+    -PbracketVersion="${BRACKET_VERSION:-$(cat VERSION)}" assembleDebug dependencies \
     --configuration debugRuntimeClasspath > "$host/build.log" || { tail -60 "$host/build.log"; exit 1; }
 grep 'dev.bracket:' "$host/build.log"
 cp "$host/build/outputs/apk/debug/Reader-debug.apk" "android/build/$name.apk"

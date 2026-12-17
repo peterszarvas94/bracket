@@ -77,8 +77,8 @@ The host scripts copy the chosen example into a temporary project. Use
 `go run ./examples/plain` on the simulator host.
 
 **SwiftPM:** use Swift 5.9+, Xcode 15+ and an Apple silicon Mac. In Xcode,
-add `https://github.com/peterszarvas94/bracket.git` with the **Commit**
-dependency rule and choose the products above. Update the pin to upgrade.
+add `https://github.com/peterszarvas94/bracket.git` with the
+**Exact Version** `0.1.0` dependency rule and choose the products above.
 From a checkout, resolve a committed revision through Git with:
 
 ```sh
@@ -105,10 +105,10 @@ For `plain` use `club.apk` and `demo.club/.Club`.
 The script prints the resolved Bracket dependencies.
 In your own app, add `android/build/repository` from this checkout as a
 [Maven repository](examples/host/settings.gradle.kts) and depend on
-`dev.bracket:renderer:0.1.0-local` or the [optional artifacts](examples/host/build.gradle.kts).
-To upgrade, publish a new local version with
-`ORG_GRADLE_PROJECT_bracketVersion=0.1.0-local.2 make publish-android`,
-then use that version in the app or set `BRACKET_VERSION` for `android/host.sh`.
+`dev.bracket:renderer:0.1.0` or the [optional artifacts](examples/host/build.gradle.kts).
+To upgrade, check out the new tag, run `make publish-android` and update
+the app’s coordinates. For a custom build, set `ORG_GRADLE_PROJECT_bracketVersion`
+when publishing and `BRACKET_VERSION` when running `android/host.sh`.
 
 ## Built-in plugins
 

@@ -19,7 +19,7 @@ In the app’s `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("dev.bracket:renderer:0.1.0-local")
+    implementation("dev.bracket:renderer:0.1.0")
 }
 ```
 
@@ -44,4 +44,4 @@ setContent {
 
 For HTTP, use `runtime` in place of `renderer`. Gradle includes the renderer automatically. See [Reading.kt](/source/android/offline/src/main/java/demo/reading/Reading.kt) for a complete activity.
 
-To upgrade, publish a new version with `ORG_GRADLE_PROJECT_bracketVersion=0.1.0-local.2 make publish-android`, then update the app’s coordinates.
+To upgrade, check out the new Git tag, run `make publish-android` and update the app’s coordinates.
