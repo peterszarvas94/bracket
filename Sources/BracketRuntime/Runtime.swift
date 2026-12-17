@@ -396,7 +396,7 @@ private struct Visit: Hashable {
         }
     }
 
-    package func shareFile(_ path: String, _ label: String) {
+    public func shareFile(_ path: String, _ label: String) {
         Task {
             do {
                 let url = try resolve(path)
