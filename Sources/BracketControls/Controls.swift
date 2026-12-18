@@ -21,6 +21,7 @@ public extension Registry {
         installDataViews()
         installNavigation()
         installFeedback()
+        installPreviewControls()
         element(controlsNamespace, "menu") { node, context in
             let options = node.children.indices.filter { context.visible(node.children[$0]) }
             return AnyView(Menu(node["label"]) {

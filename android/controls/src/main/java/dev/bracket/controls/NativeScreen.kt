@@ -1,5 +1,7 @@
 package dev.bracket.controls
 
+import androidx.compose.ui.MotionDurationScale
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -32,6 +34,16 @@ import kotlinx.coroutines.launch
 
 private fun Element.child(tag: String) = children.firstOrNull { it.tag == tag }
 
+class ScreenMotion(private val context: android.content.Context) : MotionDurationScale {
+    internal var reduced by mutableStateOf(false)
+    override val scaleFactor: Float
+        get() = if (reduced) 0f else android.provider.Settings.Global.getFloat(
+            context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f
+        ).coerceAtLeast(0f)
+}
+
+val LocalScreenMotion = staticCompositionLocalOf<ScreenMotion?> { null }
+
 /**
  * Renders the direct screen header as native app chrome and its body as
  * independently scrolling content.
@@ -45,6 +57,10 @@ fun NativeScreen(
     modifier: Modifier = Modifier,
 ) {
     val screen = runtime.screen
+    val motion = LocalScreenMotion.current
+    if (motion != null && screen != null) {
+        SideEffect { motion.reduced = screen["reduce-motion"] == "true" }
+    }
     val header = screen?.child("header")
     val tabs = header?.child(qualified(CONTROLS, "bottom-bar"))?.children.orEmpty()
         .filter { it.tag == "item" }

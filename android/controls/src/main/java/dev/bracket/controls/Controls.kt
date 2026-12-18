@@ -30,6 +30,7 @@ fun Registry.installControls() {
     installDataViews()
     installNavigation()
     installFeedback()
+    installPreviewControls()
     element(CONTROLS, "menu") { node ->
         var open by remember { mutableStateOf(false) }
         Box {

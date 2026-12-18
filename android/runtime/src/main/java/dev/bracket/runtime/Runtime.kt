@@ -273,6 +273,35 @@ open class Runtime(
         }
     }
 
+    suspend fun previewFile(path: String, maxBytes: Int, mediaTypes: Set<String>): ByteArray? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                require(path.isNotBlank() && maxBytes in 1..30_000_000)
+                val url = this@Runtime.path.resolve(path)
+                val connection = http.connect(url, mediaTypes.joinToString(","))
+                try {
+                    if (connection.responseCode != 200) return@runCatching null
+                    val contentType = connection.contentType?.substringBefore(';')?.trim()?.lowercase()
+                    if (contentType !in mediaTypes || connection.contentLengthLong > maxBytes) {
+                        return@runCatching null
+                    }
+                    connection.inputStream.use { input ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            if (output.size() + count > maxBytes) return@runCatching null
+                            output.write(buffer, 0, count)
+                        }
+                        output.toByteArray()
+                    }
+                } finally {
+                    connection.disconnect()
+                }
+            }.getOrNull()
+        }
+
     private fun receivePresentedRedirect(target: URL, push: Boolean) {
         if (presented == null) return
         dismissPresented()
@@ -620,5 +649,6 @@ class RuntimeLabels(
     HXMLView(root, enabled = !runtime.loading && !runtime.saving, scrollable = scrollable,
         excludingTopLevel = excludingTopLevel,
         registry = runtime.registry, drafts = runtime.drafts, follow = runtime::follow,
-        uploadFile = runtime::uploadFile, shareFile = { path, label -> runtime.shareFile(path, label, context) })
+        uploadFile = runtime::uploadFile, shareFile = { path, label -> runtime.shareFile(path, label, context) },
+        previewFile = runtime::previewFile)
 }

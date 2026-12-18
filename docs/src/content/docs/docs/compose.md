@@ -19,7 +19,7 @@ In the app’s `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("dev.bracket:renderer:0.1.2")
+    implementation("dev.bracket:renderer:0.1.3")
 }
 ```
 

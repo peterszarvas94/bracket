@@ -396,6 +396,33 @@ private struct Visit: Hashable {
         }
     }
 
+    func downloadPreview(_ path: String, _ contentType: String, _ maximumSize: Int) async throws -> Data {
+        guard !closed, !path.isEmpty, (1...30_000_000).contains(maximumSize) else { throw URLError(.cancelled) }
+        let url = try resolve(path)
+        var previewRequest = request(url, accept: contentType)
+        previewRequest.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+        let (stream, response) = try await session.bytes(for: previewRequest)
+        let mimeType = response.mimeType?.lowercased()
+        let matchesContentType = mimeType.map {
+            contentType.hasSuffix("/*") ? $0.hasPrefix(String(contentType.dropLast())) : $0 == contentType
+        } ?? false
+        guard let http = response as? HTTPURLResponse,
+              http.statusCode == 200,
+              matchesContentType,
+              http.expectedContentLength < 0 || UInt64(http.expectedContentLength) <= UInt64(maximumSize) else {
+            throw URLError(.badServerResponse)
+        }
+        onResponse(http, nil)
+        var data = Data()
+        if http.expectedContentLength > 0 { data.reserveCapacity(Int(http.expectedContentLength)) }
+        for try await byte in stream {
+            guard data.count < maximumSize else { throw URLError(.dataLengthExceedsMaximum) }
+            data.append(byte)
+        }
+        try Task.checkCancellation()
+        return data
+    }
+
     public func shareFile(_ path: String, _ label: String) {
         Task {
             do {
@@ -673,6 +700,7 @@ public struct RemoteScreen: View {
                 HXMLView(screen, registry: runtime.registry, drafts: runtime.drafts,
                          scrollable: true, excludingTopLevel: excludedTopLevel,
                          uploadFile: runtime.uploadFile, shareFile: runtime.shareFile,
+                         downloadPreview: runtime.downloadPreview,
                          follow: runtime.follow)
                     .disabled(runtime.saving || runtime.loading)
                     .id(visit.id)

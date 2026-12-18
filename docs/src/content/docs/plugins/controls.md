@@ -34,7 +34,7 @@ NativeScreen(runtime: runtime) { showRoot() }
 
 ## Compose
 
-Add `implementation("dev.bracket:controls:0.1.2")` using the [local Maven setup](/docs/compose). Controls expose `NativeScreen` and depend on the matching runtime artifact. For source builds include `:renderer`, `:runtime` and `:controls`.
+Add `implementation("dev.bracket:controls:0.1.3")` using the [local Maven setup](/docs/compose). Controls expose `NativeScreen` and depend on the matching runtime artifact. For source builds include `:renderer`, `:runtime` and `:controls`.
 
 ```kotlin
 import dev.bracket.renderer.Registry
@@ -52,7 +52,20 @@ Pass the registry to `HXMLView` or `Runtime` before rendering. Register each gro
 
 For trusted documents, call `registry.installDeviceControls()` to enable [media](/plugins/media), [file and photo selection](/plugins/selection), [gestures and device actions](/plugins/interactions), [external links and sharing](/plugins/navigation). In Kotlin, import `dev.bracket.controls.installDeviceControls`.
 
-This group is independent of `installControls()`. Remote images need an explicit [host allowlist](/plugins/media#remote-image). File and photo fields can submit metadata, not file contents.
+This group is independent of `installControls()`. Remote images need an explicit [host allowlist](/plugins/media#remote-image). To upload a file, give `ui:file-picker` a same-origin `upload` path. Use `crop="square"` for a square image or `crop="free"` to retain the original aspect ratio. The user can pan and zoom before confirming.
+
+## Document previews
+
+`installControls()` registers `ui:zoom-image` and `ui:pdf-preview`. With `RemoteScreen`, both use the current session and accept only same-origin responses without redirects. A standalone `HXMLView` requires a download callback. Images are limited to 20 MB and PDFs to 30 MB. Use `error-label` to customize the failure message.
+
+```xml
+<ui:zoom-image href="/books/cover.jpg" label="Cover" />
+<ui:pdf-preview href="/books/sample.pdf" previous-label="Previous" next-label="Next" />
+```
+
+## Selection totals
+
+Set `max-selected` on a form to cap the total number of checked options across its `select-multiple` fields. `selection-total="count"` shows the count and `selection-total="amount"` adds the selected options’ integer `amount` attributes. These labels update locally. Validate the submitted selections on the server.
 
 ## Elements
 

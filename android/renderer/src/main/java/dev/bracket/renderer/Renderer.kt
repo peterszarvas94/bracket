@@ -212,6 +212,7 @@ class RenderContext internal constructor(
     private val formFields: Map<String, Element> = emptyMap(),
     val uploadFile: suspend (String, String, String, ByteArray, String?) -> Unit,
     val shareFile: (String, String) -> Unit,
+    val previewFile: (suspend (String, Int, Set<String>) -> ByteArray?)? = null,
 ) {
     /** Effective visibility from local hide/show and registered attributes. */
     fun visible(node: Element, props: Properties = registry.properties(node)) =
@@ -226,6 +227,26 @@ class RenderContext internal constructor(
     // A read-only integer total. Only named controls are submitted.
     private fun total(node: Element): String? {
         if (node.tag != "text") return null
+        val selectionTotal = node.attributes["selection-total"]
+        if (selectionTotal == "count" || selectionTotal == "amount") {
+            var result = 0L
+            var overflow = false
+            form?.let { owner ->
+                registry.inputs(owner) { field ->
+                    if (field.tag == "select-multiple") {
+                        val selected = drafts.selection(owner, field).toSet()
+                        for (option in field.children) {
+                            if (option.tag != "option" || option["value"] !in selected) continue
+                            val amount = if (selectionTotal == "count") 1L else option["amount"].toLongOrNull() ?: 0L
+                            try { result = Math.addExact(result, amount) }
+                            catch (_: ArithmeticException) { overflow = true }
+                        }
+                    }
+                }
+            }
+            if (overflow) return "—"
+            return formattedTotal(result, node)
+        }
         val terms = node.attributes["sum"] ?: return null
         var result = node["initial"].toLongOrNull() ?: 0L
         for (term in terms.split(' ')) {
@@ -235,6 +256,10 @@ class RenderContext internal constructor(
             } catch (_: ArithmeticException) { return "—" }
         }
         if (node["positive-only"] == "true" && result <= 0L) return ""
+        return formattedTotal(result, node)
+    }
+
+    private fun formattedTotal(result: Long, node: Element): String {
         val digits = result.toString().removePrefix("-").reversed().chunked(3)
             .asReversed().joinToString(node["grouping"]) { it.reversed() }
         return node["prefix"] + (if (result < 0) "-" else "") + digits + node["suffix"]
@@ -283,7 +308,7 @@ class RenderContext internal constructor(
                     }
                 }
             }
-            RenderContext(registry, drafts, node, root, styles, follow, enabled, fields, uploadFile, shareFile)
+            RenderContext(registry, drafts, node, root, styles, follow, enabled, fields, uploadFile, shareFile, previewFile)
         } else this
         for ((i, child) in node.children.withIndex()) {
             key(child.attributes["id"] ?: child.attributes["key"] ?: i) {
@@ -316,7 +341,7 @@ class RenderContext internal constructor(
         val total = total(node)
         if (total == "") return
         val enabled = this.enabled && !props.disabled
-        val context = if (enabled == this.enabled) this else RenderContext(registry, drafts, form, root, styles, follow, enabled, formFields, uploadFile, shareFile)
+        val context = if (enabled == this.enabled) this else RenderContext(registry, drafts, form, root, styles, follow, enabled, formFields, uploadFile, shareFile, previewFile)
         val style = styleFor(node)
         val padding = dimension(style["padding"]) ?: 0.dp
         val horizontalPadding = dimension(style["paddingHorizontal"]) ?: padding
@@ -478,6 +503,14 @@ class RenderContext internal constructor(
     @Composable private fun Choices(node: Element, modifier: Modifier, horizontal: Boolean) {
         val multiple = node.tag == "select-multiple"
         val selected = drafts.selection(form, node)
+        val limit = form?.get("max-selected")?.toIntOrNull()?.takeIf { it > 0 } ?: 0
+        val selectedCount = if (limit > 0 && form != null) {
+            var count = 0
+            registry.inputs(form) { field ->
+                if (field.tag == "select-multiple") count += drafts.selection(form, field).size
+            }
+            count
+        } else 0
         val group = if (multiple) modifier else modifier.selectableGroup()
         val choices: @Composable () -> Unit = {
             for (option in node.children) {
@@ -486,7 +519,8 @@ class RenderContext internal constructor(
                 if (!visible(option, props)) continue
                 val value = option["value"]
                 val checked = value in selected
-                val active = enabled && !props.disabled
+                val active = enabled && !props.disabled &&
+                    !(multiple && limit > 0 && selectedCount >= limit && !checked)
                 val press = if (multiple) Modifier.toggleable(checked, active, Role.Checkbox) {
                     val current = drafts.selection(form, node)
                     drafts.select(form, node, if (it) current + value else current - value)
@@ -600,10 +634,11 @@ private fun dimension(value: String?): Dp? = value?.toFloatOrNull()?.takeIf { it
     follow: (Element, Element?) -> Unit = { _, _ -> },
     uploadFile: suspend (String, String, String, ByteArray, String?) -> Unit = { _, _, _, _, _ -> },
     shareFile: (String, String) -> Unit = { _, _ -> },
+    previewFile: (suspend (String, Int, Set<String>) -> ByteArray?)? = null,
 ) {
     val screen = if (root.tag == "doc") root.children.firstOrNull { it.tag == "screen" } ?: return else root
     val styles = screen.children.find { it.tag == "styles" }?.children.orEmpty().associateBy { it["id"] }
-    val context = RenderContext(registry, drafts, null, screen, styles, follow, enabled, uploadFile = uploadFile, shareFile = shareFile)
+    val context = RenderContext(registry, drafts, null, screen, styles, follow, enabled, uploadFile = uploadFile, shareFile = shareFile, previewFile = previewFile)
     val body = screen.children.firstOrNull { it.tag == "body" }
     if (excludingTopLevel.isNotEmpty()) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
