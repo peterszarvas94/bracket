@@ -120,6 +120,8 @@ When a server returns a revised draft rather than a saved record, set
 
 Add `BracketRuntime` or `:runtime` for HTTP. Create a runtime for the initial URL and pass it to `RemoteScreen`. Keep it alive across redraws with `@StateObject` or an Android `ViewModel`.
 
+The top progress indicator is off by default. Set `<screen show-progress="true">` on the screen that starts a request to show it while loading or saving. The runtime still blocks duplicate taps and reports errors either way.
+
 **SwiftUI**
 
 ```swift

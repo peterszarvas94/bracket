@@ -629,9 +629,12 @@ class RuntimeLabels(
         )) { entry ->
             val args = entry.arguments
             if (args?.getString("doc") == runtime.documentId) Column {
-                if (runtime.loading || runtime.saving) LinearProgressIndicator()
+                val screen = runtime.screenFor(args.getString("screen"))
+                if (screen?.get("show-progress") == "true" && (runtime.loading || runtime.saving)) {
+                    LinearProgressIndicator()
+                }
                 RuntimeNotice(runtime, labels)
-                runtime.screenFor(args.getString("screen"))?.let {
+                screen?.let {
                     RuntimeContent(it, runtime, scrollable = true, excludingTopLevel = excludingTopLevel)
                 }
             }

@@ -33,6 +33,7 @@ installs its plugin there.
 | `alert` with cancel and confirm options | Confirmation dialog | Alert dialog | Renderer |
 | `push`, `back`, `navigate`, `replace` | Yes | Yes | Runtime |
 | `tab`, `reset`, `present` | Yes | Yes | Runtime + NativeScreen |
+| `screen show-progress="true"` | Spinner | Linear indicator | Runtime, off by default while loading and saving |
 
 - `HXMLView` accepts a document, screen or subtree. A document starts at its
   first screen. The host supplies scrolling, safe-area layout, navigation and
@@ -196,6 +197,9 @@ installs its plugin there.
   `fontWeight` (`medium`, `semibold`, `bold`) or `fontFamily` (`serif`, `monospace`).
   `textAlign` aligns lines within the text (`start`, `center`, `end`).
   `numberOfLines` limits the text to a positive number of lines.
+  `minWidth` reserves space for the label in points or dp, before padding.
+  Set `wide-text` on `text` to replace static text at regular horizontal size
+  on iOS or a window width of at least 600 dp on Android.
 - On `text` with a press action, `buttonStyle="prominent"` uses a large
   bordered prominent SwiftUI button or the default filled Material button.
   `width="100%"` expands the button to the available width. On prominent

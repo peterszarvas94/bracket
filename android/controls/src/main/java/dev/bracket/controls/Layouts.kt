@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -45,8 +46,19 @@ internal fun Registry.installLayouts() {
         }
     }
     container(CONTROLS, "split") { node ->
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            node.children.filter { visible(it) }.forEach { child -> Box(Modifier.weight(1f)) { Render(child) } }
+        val panels = node.children.filter { visible(it) }
+        if (node["compact"] == "true" && panels.size == 2) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val limit = (maxWidth - 12.dp).coerceAtLeast(0.dp) / 2
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { Render(panels[0]) }
+                    Box(Modifier.widthIn(max = limit)) { Render(panels[1]) }
+                }
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                panels.forEach { child -> Box(Modifier.weight(1f)) { Render(child) } }
+            }
         }
     }
     container(CONTROLS, "resizable") { node ->
