@@ -34,7 +34,7 @@ NativeScreen(runtime: runtime) { showRoot() }
 
 ## Compose
 
-Add `implementation("dev.bracket:controls:0.1.3")` using the [local Maven setup](/docs/compose). Controls expose `NativeScreen` and depend on the matching runtime artifact. For source builds include `:renderer`, `:runtime` and `:controls`.
+Add `implementation("dev.bracket:controls:0.2.0")` using the [local Maven setup](/docs/compose). Controls expose `NativeScreen` and depend on the matching runtime artifact. For source builds include `:renderer`, `:runtime` and `:controls`.
 
 ```kotlin
 import dev.bracket.renderer.Registry

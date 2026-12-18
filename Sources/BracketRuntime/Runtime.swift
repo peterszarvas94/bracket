@@ -694,7 +694,9 @@ public struct RemoteScreen: View {
     private func page(_ visit: Visit) -> some View {
         let screen = runtime.screen(for: visit)
         return VStack {
-            if runtime.loading || runtime.saving { ProgressView() }
+            if screen?["show-progress"] == "true", runtime.loading || runtime.saving {
+                ProgressView()
+            }
             RuntimeNotice(runtime, labels: labels)
             if let screen {
                 HXMLView(screen, registry: runtime.registry, drafts: runtime.drafts,

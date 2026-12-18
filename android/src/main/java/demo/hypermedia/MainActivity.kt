@@ -128,7 +128,9 @@ private fun App(runtime: Runtime) {
             }
         ) { padding ->
             Column(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
-                if (runtime.loading || runtime.saving) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (root?.get("show-progress") == "true" && (runtime.loading || runtime.saving)) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
                 RuntimeNotice(runtime)
                 AnimatedContent(root, contentKey = { it?.get("id") }, label = "Page") { page ->
                     if (page != null) {
@@ -147,7 +149,7 @@ private fun App(runtime: Runtime) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(sheet.body.children.first().part("title")?.text.orEmpty(), style = MaterialTheme.typography.headlineSmall)
-                if (runtime.saving) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (sheet["show-progress"] == "true" && runtime.saving) LinearProgressIndicator(Modifier.fillMaxWidth())
                 RuntimeNotice(runtime)
                 sheet.body.children.find { it.tag == "form" }?.let {
                     RuntimeContent(it, runtime)

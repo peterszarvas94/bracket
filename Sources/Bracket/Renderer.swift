@@ -501,6 +501,7 @@ private struct Node: View {
     @State private var confirming = false
     @Environment(\.displayScale) private var displayScale
     @Environment(\.multilineTextAlignment) private var inheritedAlignment
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     private var style: [String: String] {
         var result: [String: String] = [:]
@@ -767,13 +768,16 @@ private struct Node: View {
             case "monospace": .monospaced
             default: nil
             }
-            Text(context.total(node) ?? context.binding(node["bind"])?.wrappedValue ?? props.text)
+            let wide = horizontalSizeClass == .regular && !node["wide-text"].isEmpty
+            let label = wide ? node["wide-text"] : props.text
+            Text(context.total(node) ?? context.binding(node["bind"])?.wrappedValue ?? label)
                 .font(role ?? size.map { .system(size: CGFloat($0)) } ?? .body)
                 .fontWeight(weight)
                 .foregroundColor(color(rule["color"]))
                 .multilineTextAlignment(textAlignment(rule["textAlign"]))
                 .lineLimit(positiveLineCount(rule["numberOfLines"]))
                 .fontDesign(design)
+                .frame(minWidth: dimension(rule["minWidth"]))
                 .accessibilityAddTraits(context.inSectionTitle && node.press == nil ? .isHeader : [])
         } else if rule["flexDirection"] == "row" {
             HStack(alignment: verticalAlignment(rule), spacing: dimension(rule["gap"])) {

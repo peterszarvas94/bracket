@@ -25,6 +25,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -432,7 +434,10 @@ class RenderContext internal constructor(
                     val lines = style["numberOfLines"]?.toIntOrNull()?.takeIf { it > 0 }
                     val prominent = action != null && style["buttonStyle"] == "prominent"
                     val label: @Composable () -> Unit = {
-                        Text(total ?: alias?.value ?: props.text,
+                        val wide = node["wide-text"].isNotEmpty() &&
+                            LocalWindowInfo.current.containerSize.width >= with(LocalDensity.current) { 600.dp.roundToPx() }
+                        Text(total ?: alias?.value ?: if (wide) node["wide-text"] else props.text,
+                            modifier = Modifier.widthIn(min = dimension(style["minWidth"]) ?: 0.dp),
                             color = if (prominent && !enabled) Color.Unspecified else color(style["color"], Color.Unspecified),
                             style = when (style["fontRole"]) {
                                 "largeTitle" -> MaterialTheme.typography.displaySmall
