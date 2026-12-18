@@ -53,7 +53,7 @@ private struct NavigationItems: View {
     let kind: Kind
     let node: Element
     let context: RenderContext
-    @State private var selected = 0
+    @State private var selected: Int?
     @State private var open = false
 
     private func select(_ index: Int, from items: [Element]) {
@@ -67,7 +67,8 @@ private struct NavigationItems: View {
 
     var body: some View {
         let items = node.children.filter { $0.tag == "item" && context.visible($0) }
-        let current = items.indices.contains(selected) ? selected : 0
+        let initial = items.firstIndex { $0["selected"] == "true" } ?? 0
+        let current = selected.flatMap { items.indices.contains($0) ? $0 : nil } ?? initial
         switch kind {
         case .drawer:
             Button(node["label"]) { open = true }

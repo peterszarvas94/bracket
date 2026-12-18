@@ -38,7 +38,7 @@ internal fun Registry.installNavigation() {
 @Composable private fun RenderContext.NavigationItems(node: Element, kind: String) {
     val items = node.children.filter { it.tag == "item" && visible(it) }
     if (items.isEmpty()) return
-    var selected by remember(node) { mutableIntStateOf(0) }
+    var selected by remember(node) { mutableIntStateOf(items.indexOfFirst { it["selected"] == "true" }.coerceAtLeast(0)) }
     var open by remember(node) { mutableStateOf(false) }
     val current = selected.coerceAtMost(items.lastIndex)
     fun active(item: Element) = enabled && !registry.properties(item).disabled

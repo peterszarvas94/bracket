@@ -93,12 +93,46 @@ private struct SplitLayout: View {
     let context: RenderContext
     private var children: [Element] { node.children.filter { context.visible($0) } }
     var body: some View {
+        if node["compact"] == "true", children.count == 2 {
+            CompactSplitLayout(first: context.render(children[0]), second: context.render(children[1]))
+        } else {
+            regular
+        }
+    }
+
+    private var regular: some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .top, spacing: 16) {
                 ForEach(children.indices, id: \.self) { context.render(children[$0]) }
             }
             VStack(alignment: .leading, spacing: 16) {
                 ForEach(children.indices, id: \.self) { context.render(children[$0]) }
+            }
+        }
+    }
+}
+
+private struct CompactSplitLayout<First: View, Second: View>: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let first: First
+    let second: Second
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            if !dynamicTypeSize.isAccessibilitySize {
+                HStack(alignment: .center, spacing: 12) {
+                    first
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .layoutPriority(0)
+                    second
+                        .fixedSize(horizontal: true, vertical: false)
+                        .layoutPriority(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                first.frame(maxWidth: .infinity, alignment: .leading)
+                second.frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }

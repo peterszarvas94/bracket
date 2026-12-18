@@ -2,9 +2,19 @@ import SwiftUI
 import AVKit
 import MapKit
 import ImageIO
+import PDFKit
 import Bracket
 
 extension Registry {
+    func installPreviewControls() {
+        element(controlsNamespace, "zoom-image") { node, context in
+            AnyView(ZoomableRemoteImage(url: node["href"], errorLabel: node["error-label"], download: context.downloadPreview).id(node["href"]))
+        }
+        element(controlsNamespace, "pdf-preview") { node, context in
+            AnyView(RemotePDFPreview(url: node["href"], errorLabel: node["error-label"], download: context.downloadPreview).id(node["href"]))
+        }
+    }
+
     func installMedia(allowedImageHosts: Set<String>) {
         element(controlsNamespace, "video") { node, _ in
             AnyView(BundledMedia(source: node["source"].isEmpty ? "sample.mp4" : node["source"], video: true).id(node["source"]))
@@ -25,6 +35,100 @@ extension Registry {
         element(controlsNamespace, "remote-image") { node, _ in
             AnyView(AllowedRemoteImage(url: node["source"], hosts: allowedImageHosts))
         }
+    }
+}
+
+private struct ZoomableRemoteImage: View {
+    let url: String
+    let errorLabel: String
+    let download: (String, String, Int) async throws -> Data
+    @State private var image: UIImage?
+    @State private var loading = true
+    @State private var scale: CGFloat = 1
+    @State private var baseScale: CGFloat = 1
+    var body: some View {
+        Group {
+            if let image {
+                GeometryReader { geometry in
+                    ScrollView([.horizontal, .vertical]) {
+                        Image(uiImage: image).resizable().scaledToFit()
+                            .frame(width: max(geometry.size.width, geometry.size.width * scale),
+                                   height: max(geometry.size.height, geometry.size.height * scale))
+                            .gesture(MagnificationGesture()
+                                .onChanged { scale = min(max(baseScale * $0, 1), 5) }
+                                .onEnded { _ in baseScale = scale })
+                    }
+                }
+                .frame(height: 520)
+                .simultaneousGesture(TapGesture(count: 2).onEnded {
+                    withAnimation { scale = scale > 1 ? 1 : 2; baseScale = scale }
+                })
+            } else if loading { ProgressView() }
+            else { Label(errorLabel.isEmpty ? "Image unavailable" : errorLabel, systemImage: "photo") }
+        }
+        .task(id: url) {
+            image = nil
+            loading = true
+            defer { if !Task.isCancelled { loading = false } }
+            do {
+                let data = try await download(url, "image/*", 20_000_000)
+                guard
+                      let source = CGImageSourceCreateWithData(data as CFData, nil),
+                      let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+                      let width = props[kCGImagePropertyPixelWidth] as? Int,
+                      let height = props[kCGImagePropertyPixelHeight] as? Int,
+                      (1...12000).contains(width), (1...12000).contains(height),
+                      width * height <= 60_000_000,
+                      let decoded = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                        kCGImageSourceCreateThumbnailFromImageAlways: true,
+                        kCGImageSourceCreateThumbnailWithTransform: true,
+                        kCGImageSourceThumbnailMaxPixelSize: 4096,
+                        kCGImageSourceShouldCacheImmediately: true
+                      ] as CFDictionary) else { return }
+                image = UIImage(cgImage: decoded)
+            } catch { }
+        }
+    }
+}
+
+private struct RemotePDFPreview: View {
+    let url: String
+    let errorLabel: String
+    let download: (String, String, Int) async throws -> Data
+    @State private var document: PDFDocument?
+    @State private var loading = true
+    var body: some View {
+        Group {
+            if let document {
+                PDFKitView(document: document).frame(height: 620)
+            } else if loading { ProgressView() }
+            else { Label(errorLabel.isEmpty ? "PDF unavailable" : errorLabel, systemImage: "doc") }
+        }
+        .task(id: url) {
+            document = nil
+            loading = true
+            defer { if !Task.isCancelled { loading = false } }
+            do {
+                let data = try await download(url, "application/pdf", 30_000_000)
+                guard let loaded = PDFDocument(data: data), !loaded.isLocked, loaded.pageCount > 0 else { return }
+                document = loaded
+            } catch { }
+        }
+    }
+}
+
+private struct PDFKitView: UIViewRepresentable {
+    let document: PDFDocument
+    func makeUIView(context: Context) -> PDFView {
+        let view = PDFView()
+        view.autoScales = true
+        view.displayMode = .singlePageContinuous
+        view.displayDirection = .vertical
+        view.document = document
+        return view
+    }
+    func updateUIView(_ view: PDFView, context: Context) {
+        if view.document !== document { view.document = document }
     }
 }
 

@@ -4,7 +4,7 @@ sidebar:
   order: 2
 ---
 
-Use iOS 17+, Swift 5.9+ and Xcode 15+. Choose **File**, **Add Package Dependencies** and enter `https://github.com/peterszarvas94/bracket.git`. Select **Exact Version** `0.1.2` and link `Bracket`. To upgrade, update the version and resolve packages again.
+Use iOS 17+, Swift 5.9+ and Xcode 15+. Choose **File**, **Add Package Dependencies** and enter `https://github.com/peterszarvas94/bracket.git`. Select **Exact Version** `0.1.3` and link `Bracket`. To upgrade, update the version and resolve packages again.
 
 For local development, choose **Add Local** and select the checkout instead. The [package manifest](/source/Package.swift) lists the optional products.
 

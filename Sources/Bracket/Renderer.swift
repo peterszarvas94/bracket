@@ -214,6 +214,7 @@ public struct RenderContext {
     fileprivate let follow: (Element, Element?) -> Void
     public let uploadFile: (String, String, String, Data, String?) async -> Void
     public let shareFile: (String, String) -> Void
+    public let downloadPreview: (String, String, Int) async throws -> Data
     fileprivate var inSectionTitle = false
     fileprivate var horizontalRow = false
 
@@ -249,7 +250,27 @@ public struct RenderContext {
 
     // A read-only integer total. Only named controls are submitted.
     fileprivate func total(_ node: Element) -> String? {
-        guard node.tag == "text", let terms = node.attributes["sum"] else { return nil }
+        guard node.tag == "text" else { return nil }
+        if let kind = node.attributes["selection-total"], kind == "count" || kind == "amount" {
+            var count: Int64 = 0
+            var overflow = false
+            if let form {
+                registry.inputs(in: form) { field in
+                    guard field.tag == "select-multiple" else { return }
+                    let selected = Set(drafts.selection(form, field).wrappedValue)
+                    for option in field.children where option.tag == "option" &&
+                        selected.contains(option["value"]) {
+                        let amount = kind == "count" ? 1 : (Int64(option["amount"]) ?? 0)
+                        let (next, didOverflow) = count.addingReportingOverflow(amount)
+                        count = next
+                        overflow = overflow || didOverflow
+                    }
+                }
+            }
+            if overflow { return "—" }
+            return formattedTotal(count, node)
+        }
+        guard let terms = node.attributes["sum"] else { return nil }
         var result = Int64(node["initial"]) ?? 0
         for term in terms.split(separator: " ") {
             let subtract = term.first == "-"
@@ -261,6 +282,10 @@ public struct RenderContext {
             result = next
         }
         if node["positive-only"] == "true" && result <= 0 { return "" }
+        return formattedTotal(result, node)
+    }
+
+    private func formattedTotal(_ result: Int64, _ node: Element) -> String {
         let digits = String(result.magnitude)
         var text = result < 0 ? "-" : ""
         for (i, digit) in digits.enumerated() {
@@ -325,6 +350,7 @@ public struct HXMLView: View {
     private let follow: (Element, Element?) -> Void
     private let uploadFile: (String, String, String, Data, String?) async -> Void
     private let shareFile: (String, String) -> Void
+    private let downloadPreview: (String, String, Int) async throws -> Data
     @State private var localDrafts = Drafts()
     private let drafts: Drafts?
     private let scrollable: Bool
@@ -335,12 +361,14 @@ public struct HXMLView: View {
                  excludingTopLevel tags: Set<String> = [],
                  uploadFile: @escaping (String, String, String, Data, String?) async -> Void = { _, _, _, _, _ in },
                  shareFile: @escaping (String, String) -> Void = { _, _ in },
+                 downloadPreview: @escaping (String, String, Int) async throws -> Data = { _, _, _ in throw URLError(.unsupportedURL) },
                  follow: @escaping (Element, Element?) -> Void = { _, _ in }) {
         node = root.tag == "doc" ? root.child("screen") ?? root : root
         self.registry = registry
         self.follow = follow
         self.uploadFile = uploadFile
         self.shareFile = shareFile
+        self.downloadPreview = downloadPreview
         self.drafts = drafts
         self.scrollable = scrollable
         excludedTopLevel = tags
@@ -348,7 +376,8 @@ public struct HXMLView: View {
 
     public var body: some View {
         let context = RenderContext(registry: registry, drafts: drafts ?? localDrafts, form: nil, root: node,
-            styles: node.child("styles")?.children ?? [], follow: follow, uploadFile: uploadFile, shareFile: shareFile)
+            styles: node.child("styles")?.children ?? [], follow: follow, uploadFile: uploadFile,
+            shareFile: shareFile, downloadPreview: downloadPreview)
         if !excludedTopLevel.isEmpty {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -654,6 +683,17 @@ private struct Node: View {
         let options = node.children.filter {
             $0.tag == "option" && context.registry.properties($0).visible && !context.drafts.isHidden($0)
         }
+        let selectionLimit = Int(context.form?["max-selected"] ?? "") ?? 0
+        let selectedCount: Int = {
+            guard selectionLimit > 0, let form = context.form else { return 0 }
+            var count = 0
+            context.registry.inputs(in: form) { field in
+                if field.tag == "select-multiple" {
+                    count += context.drafts.selection(form, field).wrappedValue.count
+                }
+            }
+            return count
+        }()
         let horizontal = rule["flexDirection"] == "row"
         if !multiple && node["allow-deselect"] != "true" && horizontal &&
             options.allSatisfy({ $0.children.count == 1 && $0.child("text") != nil && !context.registry.properties($0).disabled }) {
@@ -679,9 +719,22 @@ private struct Node: View {
                             selection.wrappedValue = selected.filter { $0 != value }
                         }
                     })) {
-                        VStack(alignment: .leading) { context.children(option) }
+                        HStack(alignment: .center, spacing: 10) {
+                            VStack(alignment: .leading) { context.children(option) }
+                            if multiple {
+                                Spacer(minLength: 0)
+                                Image(systemName: selection.wrappedValue.contains(value) ? "checkmark.circle.fill" : "circle")
+                                    .font(.body)
+                                    .foregroundStyle(selection.wrappedValue.contains(value) ? Color.accentColor : secondaryText)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .frame(maxWidth: multiple ? .infinity : nil, minHeight: multiple ? 44 : nil, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
-                    .disabled(context.registry.properties(option).disabled)
+                    .disabled(context.registry.properties(option).disabled ||
+                              (multiple && selectionLimit > 0 && selectedCount >= selectionLimit &&
+                               !selection.wrappedValue.contains(value)))
                 }
             }
             .toggleStyle(.button)

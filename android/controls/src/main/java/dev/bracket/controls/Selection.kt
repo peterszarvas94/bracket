@@ -1,7 +1,7 @@
 package dev.bracket.controls
 
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalInspectionMode
 import dev.bracket.renderer.Registry
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -63,6 +64,10 @@ internal fun Registry.installSelection() {
         var uploading by remember { mutableStateOf(false) }
         var message by remember { mutableStateOf("") }
         var image by remember { mutableStateOf<Bitmap?>(null) }
+        var cropImage by remember { mutableStateOf<Bitmap?>(null) }
+        var cropName by remember { mutableStateOf("") }
+        var cropType by remember { mutableStateOf("") }
+        val uploadError = node["error-label"].ifBlank { "Couldn’t upload the file." }
         val scope = rememberCoroutineScope()
         val accepted = remember(node["accept"]) {
             node["accept"].split(',').map(String::trim).filter(String::isNotEmpty).ifEmpty {
@@ -75,8 +80,26 @@ internal fun Registry.installSelection() {
             unavailable = false
             if (uri != null) {
                 val name = displayName(context, uri)
-                edit(name)
                 message = ""
+                if (node["crop"] in listOf("square", "free") && node["upload"].isNotBlank()) {
+                    uploading = true
+                    scope.launch {
+                        try {
+                            val source = withContext(Dispatchers.IO) {
+                                requireNotNull(decodeOrientedImage(readBounded(context, uri, 20 * 1024 * 1024), 2048))
+                            }
+                            cropName = name
+                            cropType = if (source.hasAlpha()) "image/png" else "image/jpeg"
+                            cropImage = source
+                        } catch (_: Exception) {
+                            message = uploadError
+                        } finally {
+                            uploading = false
+                        }
+                    }
+                    return@rememberLauncherForActivityResult
+                }
+                edit(name)
                 uploading = !node["upload"].isNullOrBlank()
                 scope.launch {
                     try {
@@ -88,7 +111,7 @@ internal fun Registry.installSelection() {
                             uploadFile(node["upload"], name, contentType, bytes, node["target"].takeIf(String::isNotBlank))
                         }
                     } catch (_: Exception) {
-                        message = "Couldn’t upload the file."
+                        message = uploadError
                     } finally { uploading = false }
                 }
             }
@@ -96,11 +119,52 @@ internal fun Registry.installSelection() {
         Column {
             Button(onClick = {
                 unavailable = runCatching { picker.launch(accepted) }.isFailure
-            }, enabled = enabled && !uploading) { Text(if (uploading) "Uploading…" else node["label"].ifEmpty { "Choose file" }) }
+            }, enabled = enabled && !uploading) {
+                Text(if (uploading) node["uploading-label"].ifBlank { "Uploading…" } else node["label"].ifEmpty { "Choose file" })
+            }
             if (unavailable) Text("Picker unavailable")
             if (message.isNotEmpty()) Text(message, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
             image?.let { Image(it.asImageBitmap(), "Selected image", Modifier.size(180.dp)) }
             if (value.isNotEmpty()) Text(value)
+        }
+        cropImage?.let { source ->
+            ImageCropDialog(
+                source = source,
+                shape = node["crop"],
+                cropLabel = node["crop-label"],
+                cancelLabel = node["cancel-label"],
+                useLabel = node["use-label"],
+                onCancel = { cropImage = null }
+            ) { bitmap ->
+                cropImage = null
+                uploading = true
+                val type = if (cropType == "image/png") "image/png" else "image/jpeg"
+                val extension = if (type == "image/png") ".png" else ".jpg"
+                val uploadName = cropName.substringBeforeLast('.', cropName).ifBlank { "image" } + extension
+                scope.launch {
+                    try {
+                        val output = withContext(Dispatchers.IO) {
+                            val stream = ByteArrayOutputStream()
+                            val format = if (type == "image/png") Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
+                            var quality = 92
+                            do {
+                                stream.reset()
+                                bitmap.compress(format, quality, stream)
+                                if (stream.size() <= maxSize) break
+                                quality -= 8
+                            } while (type != "image/png" && quality >= 32)
+                            require(stream.size() in 1..maxSize)
+                            stream.toByteArray()
+                        }
+                        edit(uploadName)
+                        image = bitmap
+                        uploadFile(node["upload"], uploadName, type, output,
+                            node["target"].takeIf(String::isNotBlank))
+                    } catch (_: Exception) {
+                        message = uploadError
+                    } finally { uploading = false }
+                }
+            }
         }
     }
     field(CONTROLS, "photo-picker") { node, value, edit ->

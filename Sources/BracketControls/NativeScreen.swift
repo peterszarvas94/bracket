@@ -5,6 +5,7 @@ import BracketRuntime
 /// Renders a screen's native header, navigation controls, and scrolling body.
 public struct NativeScreen: View {
     @ObservedObject private var runtime: Runtime
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let labels: RuntimeLabels
     private let rootAction: () -> Void
     @State private var drawerPresented = false
@@ -252,6 +253,12 @@ public struct NativeScreen: View {
         }
         // A tab switch removes the old page before its replacement GET completes.
         .bracketTasks(runtime)
+        .transaction { transaction in
+            if reduceMotion || screen?["reduce-motion"] == "true" {
+                transaction.animation = nil
+                transaction.disablesAnimations = true
+            }
+        }
         .sheet(isPresented: Binding(get: { runtime.presented != nil }, set: { shown in
             if !shown { runtime.requestDismissPresented() }
         })) {
