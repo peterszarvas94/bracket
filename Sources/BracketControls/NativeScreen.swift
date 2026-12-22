@@ -263,7 +263,14 @@ public struct NativeScreen: View {
             if !shown { runtime.requestDismissPresented() }
         })) {
             if let child = runtime.presented {
-                PresentedNativeScreen(runtime: child, labels: labels, rootAction: rootAction)
+                let content = PresentedNativeScreen(runtime: child, labels: labels, rootAction: rootAction)
+                if child.isSheet {
+                    content
+                        .presentationDetents([.medium, .large])
+                        .presentationDragIndicator(.visible)
+                } else {
+                    content
+                }
             }
         }
         .onChange(of: screen?.id, initial: true) { _, _ in
@@ -333,7 +340,8 @@ private struct PresentedNativeScreen: View {
         NativeScreen(runtime: runtime, labels: labels, rootAction: rootAction)
             // SwiftUI cannot reliably present a confirmation from an interactive
             // sheet gesture. Protect dirty drafts there; explicit Close still asks.
-            .interactiveDismissDisabled(runtime.saving || hasUnsavedChanges)
+            .interactiveDismissDisabled(runtime.saving || hasUnsavedChanges ||
+                                        (runtime.isSheet && runtime.discardConfirmation != nil))
             .confirmationDialog(runtime.discardConfirmation?["discard-title"] ?? "",
                                 isPresented: Binding(
                                     get: { runtime.discardConfirmation != nil },

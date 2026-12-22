@@ -193,6 +193,21 @@ entry. Without a presenter, the redirect behaves normally. Other responses,
 including fragment updates and validation errors, do not dismiss the screen.
 The POST is never replayed.
 
+## Review a draft in a sheet
+
+Use `action="present" verb="post" presentation="sheet"` together to post the current form without replacing it.
+
+```xml
+<form id="book">
+  <text-field name="title" placeholder="Book title"/>
+  <text action="present" verb="post" presentation="sheet" href="/books/review">Review</text>
+</form>
+```
+
+For the review request, return `200 OK` with a full `application/vnd.hyperview+xml` document, not a fragment. Bracket opens it in a separate child runtime. Canceling the sheet leaves the original draft intact.
+
+Include the values to save in the sheet’s own form. Use `action="replace" verb="post" dismiss="true"` for **Confirm**. Return a replacement form fragment for validation errors. On success, return `303 See Other` with a same-origin `Location` to dismiss the sheet and navigate the presenter.
+
 ## Handle the form in Go
 
 Register this handler on a Go `http.ServeMux`. It reads the same form data from a browser or a native app. `WebPreview` and `NativePreview` are separate [templ views](/reference/go-and-templ) of the same title.
@@ -268,6 +283,16 @@ Add a group like this inside the form. To keep the choices after a preview, retu
 ```
 
 Selecting both sends `topic=Story&topic=Characters`. Clearing both omits `topic`. In Go, call `r.ParseForm()` and read `r.PostForm["topic"]` to get all the values. Use `select-single` when only one choice is allowed.
+
+## Toggle a group of choices
+
+Set `group-label` on `select-multiple` to add a group checkbox. Use `group-subtitle` for a second line. The checkbox reflects the visible, enabled options: all selected, none selected or partially selected. Customize the spoken states with `group-on-label`, `group-off-label` and `group-mixed-label`, respectively.
+
+Tapping a partial or empty selection selects all eligible options. Tapping a full selection clears them. Hidden and disabled options keep their values. Only the options submit, not the group checkbox.
+
+Give each group a distinct `name` in the form. Every option `value` must be unique within its group, including hidden and disabled options. Duplicates disable editing for the entire group.
+
+Set `max-selected` on the form to cap selections across all `select-multiple` fields. If selecting the whole group would exceed the limit, the group checkbox is disabled rather than selecting a subset.
 
 ## Recover from a failed request
 

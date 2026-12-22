@@ -30,7 +30,7 @@ struct Shelf: View {
 
 ## Compose
 
-Add `implementation("dev.bracket:datastar:0.2.0")` using the [local Maven setup](/docs/compose). For source builds include `:renderer`, `:runtime` and `:datastar`.
+Add `implementation("dev.bracket:datastar:0.2.1")` using the [local Maven setup](/docs/compose). For source builds include `:renderer`, `:runtime` and `:datastar`.
 
 ```kotlin
 import dev.bracket.datastar.Datastar

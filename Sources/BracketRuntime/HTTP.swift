@@ -77,9 +77,9 @@ extension Runtime {
         else { throw URLError(.badServerResponse) }
     }
 
-    func fetch(_ url: URL, method: String = "GET", items: [URLQueryItem] = [], json: Data? = nil) async throws -> Element {
-        let expected = method == "GET" ? hxml : fragmentType
-        var request = request(url, method: method, accept: expected)
+    func fetch(_ url: URL, method: String = "GET", items: [URLQueryItem] = [], json: Data? = nil,
+               accept: String = hxml) async throws -> Element {
+        var request = request(url, method: method, accept: accept)
         if let json {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = json
@@ -88,9 +88,9 @@ extension Runtime {
             request.httpBody = formBody(items)
         }
         let (data, response) = try await session.data(for: request)
-        try check(response, expected)
+        try check(response, accept)
         let result = try Document.parse(data)
-        if method == "GET" {
+        if accept == hxml {
             let screens = result.children.filter { $0.tag == "screen" }
             guard result.tag == "doc", !screens.isEmpty, screens.allSatisfy({ $0.child("body") != nil }) else {
                 throw URLError(.cannotParseResponse)

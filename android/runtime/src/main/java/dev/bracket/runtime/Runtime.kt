@@ -41,17 +41,26 @@ enum class RuntimeIssue(val message: String) {
     Reconnecting("Reconnecting…")
 }
 
-open class Runtime(
+open class Runtime private constructor(
     origin: String,
-    val registry: Registry = Registry(),
-    private val plugin: RuntimePlugin? = null,
-    headers: (URL, String) -> Map<String, String> = { _, _ -> emptyMap() },
-    onResponse: (HttpResponse) -> Unit = {},
+    val registry: Registry,
+    private val plugin: RuntimePlugin?,
+    private val http: Http,
+    initialDocument: Element?,
+    private val sheetRegistry: Registry = if (plugin == null) registry else registry.snapshot(),
 ) : ViewModel() {
-    private val http = Http(headers, onResponse)
+    constructor(
+        origin: String,
+        registry: Registry = Registry(),
+        plugin: RuntimePlugin? = null,
+        headers: (URL, String) -> Map<String, String> = { _, _ -> emptyMap() },
+        onResponse: (HttpResponse) -> Unit = {},
+    ) : this(origin, registry, plugin, Http(headers, onResponse), null)
+
+    val isSheet = initialDocument != null
     private var subscription: Job? = null
     private var navigationJob: Job? = null
-    private var document by mutableStateOf<Element?>(null)
+    private var document by mutableStateOf(initialDocument)
     private val initial = URL(origin).resolve(origin)
     private var path = initial
     private sealed interface Move {
@@ -102,14 +111,14 @@ open class Runtime(
         private set
     init {
         plugin?.install(registry)
-        load()
+        if (initialDocument == null) load()
     }
 
     /** Retire this runtime before changing accounts. The host owns the cookie store. */
     fun close() {
         if (!viewModelScope.isActive) return
         viewModelScope.cancel()
-        dismissPresented()
+        closePresented()
         presenter = null
         visits.clear()
         stacks.clear()
@@ -132,6 +141,11 @@ open class Runtime(
     }
 
     fun back() {
+        if (isSheet && saving) return
+        if (presented?.isSheet == true) {
+            presented?.back()
+            return
+        }
         if (!canGoBack) {
             presenter?.requestDismissPresented()
             return
@@ -140,12 +154,18 @@ open class Runtime(
     }
 
     fun dismissPresented() {
+        if (presented?.let { it.isSheet && it.saving } == true) return
+        closePresented()
+    }
+
+    private fun closePresented() {
         presented?.close()
         presented = null
     }
 
     fun requestDismissPresented() {
         val child = presented ?: return
+        if (child.isSheet && child.saving) return
         val form = child.discardForm
         if (form != null && child.drafts.hasChanges(form, child.registry)) child.discardConfirmation = form
         else dismissPresented()
@@ -162,6 +182,7 @@ open class Runtime(
         }
 
     fun confirmDiscard() {
+        if (isSheet && saving) return
         discardConfirmation = null
         presenter?.dismissPresented()
     }
@@ -304,7 +325,7 @@ open class Runtime(
 
     private fun receivePresentedRedirect(target: URL, push: Boolean) {
         if (presented == null) return
-        dismissPresented()
+        closePresented()
         if (push) {
             startNavigation(target, Move.Push)
             return
@@ -321,7 +342,7 @@ open class Runtime(
     }
 
     override fun onCleared() {
-        dismissPresented()
+        closePresented()
     }
 
     internal val startRoute = "page/root/${Uri.encode(initial.toString())}"
@@ -454,12 +475,12 @@ open class Runtime(
         return null
     }
 
-    private fun applyFragment(fragment: Element, submitted: Boolean = false, form: Element? = null) {
+    private fun applyFragment(fragment: Element, submitted: Boolean = false, form: Element? = null): Boolean {
         val target = fragment["id"]
         val next = document?.replace(target, fragment)
         if (next === document) {
             Log.w("Bracket", "Missing patch target $target")
-            return
+            return false
         }
         if (submitted) {
             val formID = form?.get("id")?.takeIf { it.isNotEmpty() }
@@ -470,27 +491,30 @@ open class Runtime(
         }
         drafts.resetVisibility(fragment)
         document = next
-        if (submitted && fragment.children.any {
+        return submitted && fragment.children.any {
             it.tag == "behavior" && it["trigger"] == "load" && it["action"] == "back"
-        }) back()
+        }
     }
 
     // Only a local push shares the current document's drafts and stream.
     fun follow(link: Element, form: Element? = null) {
-        if (!viewModelScope.isActive || saving || loading) return
-        if (form == null && link["form"].isNotEmpty() && link["action"] == "replace") {
+        if (!viewModelScope.isActive || saving || loading || presented?.isSheet == true) return
+        val postSheet = link["action"] == "present" && link["verb"] == "post" && link["presentation"] == "sheet"
+        if (form == null && link["form"].isNotEmpty() && (link["action"] == "replace" || postSheet)) {
             val target = screen?.find(link["form"])?.takeIf { it.tag == "form" } ?: return
             return follow(link, target)
         }
-        when (link["action"]) {
+        if (postSheet) {
+            if (presented != null || form == null || link["href"].isBlank()) return
+        } else when (link["action"]) {
             "back" -> return back()
             "present", "reset", "tab" -> {
                 val key = link["href"].ifEmpty { return }
                 val target = runCatching { path.resolve(key) }.getOrNull() ?: return
                 when (link["action"]) {
                     "present" -> if (presented == null) {
-                        presented = Runtime(target.toString(), registry, headers = http.headers,
-                            onResponse = http.onResponse).also { it.presenter = this }
+                        presented = Runtime(target.toString(), registry, null, http, null, sheetRegistry)
+                            .also { it.presenter = this }
                     }
                     "reset" -> {
                         var owner = this
@@ -550,13 +574,24 @@ open class Runtime(
         val screen = localScreen
         viewModelScope.launch {
             fun stale() = sender !== nav?.currentBackStackEntry || screen != localScreen
+            var goBack = false
+            var refreshAfterBack: URL? = null
             try {
                 val fields = form?.let { drafts.fields(it, registry) }.orEmpty()
-                val replacement = http.fetch(path.resolve(link["href"]), link["verb"].uppercase(), fields, plugin?.body(link))
+                val url = path.resolve(link["href"])
+                if (postSheet) {
+                    val doc = http.fetch(url, "POST", fields, expected = DOCUMENT)
+                    if (!stale() && presented == null) {
+                        presented = Runtime(url.toString(), sheetRegistry, null, http, doc)
+                            .also { it.presenter = this@Runtime }
+                    }
+                    return@launch
+                }
+                val replacement = http.fetch(url, link["verb"].uppercase(), fields, plugin?.body(link))
                 if (stale()) return@launch
                 val target = link["target"]
                 require(target.isNotEmpty() && replacement["id"] == target)
-                applyFragment(replacement, submitted = true, form = form)
+                goBack = applyFragment(replacement, submitted = true, form = form)
             } catch (e: Exception) {
                 ensureActive()
                 if (stale()) return@launch
@@ -564,21 +599,25 @@ open class Runtime(
                 when {
                     response?.status == 422 -> updateIssue = RuntimeIssue.UpdateRejected
                     // Retry only the GET if the next document fails.
-                    response?.status == 303 && response.redirect != null -> {
+                    !postSheet && response?.status == 303 && response.redirect != null -> {
                         if (link["verb"] == "post" && link["dismiss"] == "true" && presenter != null) {
                             presenter?.receivePresentedRedirect(response.redirect, link["redirect"] == "push")
                             return@launch
                         }
                         val previous = nav?.previousBackStackEntry?.arguments?.getString("url")
                         if (previous == response.redirect.toString()) {
-                            back()
-                            if (!loading) startNavigation(response.redirect, Move.Refresh)
+                            goBack = true
+                            refreshAfterBack = response.redirect
                         } else startNavigation(response.redirect, Move.Replace)
                     }
                     else -> updateIssue = RuntimeIssue.UpdateUnconfirmed
                 }
             } finally {
                 saving = false
+            }
+            if (goBack) {
+                back()
+                refreshAfterBack?.let { if (!loading) startNavigation(it, Move.Refresh) }
             }
         }
     }

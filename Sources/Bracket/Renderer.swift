@@ -17,6 +17,16 @@ public final class Registry {
 
     public init() {}
 
+    public func snapshot() -> Registry {
+        let copy = Registry()
+        copy.renderers = renderers
+        copy.containers = containers
+        copy.fields = fields
+        copy.attributes = attributes
+        copy.actions = actions
+        return copy
+    }
+
     public func element(_ namespace: String, _ name: String, render: @escaping Renderer) {
         let key = qualified(namespace, name)
         precondition(renderers[key] == nil && fields[key] == nil, "Duplicate element: \(key)")
@@ -678,6 +688,61 @@ private struct Node: View {
         }
     }
 
+    private func selectionCount() -> Int {
+        guard let form = context.form else { return 0 }
+        var count = 0
+        context.registry.inputs(in: form) { field in
+            if field.tag == "select-multiple" {
+                count += context.drafts.selection(form, field).wrappedValue.count
+            }
+        }
+        return count
+    }
+
+    private func groupToggle(_ options: [Element], selection: Binding<[String]>, limit: Int, count: Int) -> some View {
+        let values = options.filter { !context.registry.properties($0).disabled }.map { $0["value"] }
+        let eligible = Set(values)
+        let selected = Set(selection.wrappedValue).intersection(eligible)
+        let checked = !eligible.isEmpty && selected == eligible
+        let mixed = !selected.isEmpty && !checked
+        let state = checked ? "on" : mixed ? "mixed" : "off"
+        let fallback = checked ? "Checked" : mixed ? "Partially checked" : "Unchecked"
+        let stateLabel = node["group-\(state)-label"]
+        let title = node["group-label"]
+        let subtitle = node["group-subtitle"]
+        let toggle = Binding(get: { checked }, set: { on in
+            let current = selection.wrappedValue
+            if on {
+                var existing = Set(current)
+                let additions = values.filter { existing.insert($0).inserted }
+                guard limit <= 0 || selectionCount() + additions.count <= limit else { return }
+                selection.wrappedValue = current + additions
+            } else {
+                selection.wrappedValue = current.filter { !eligible.contains($0) }
+            }
+        })
+        return Toggle(isOn: toggle) {
+            HStack(spacing: 10) {
+                Image(systemName: checked ? "checkmark.square.fill" : mixed ? "minus.square.fill" : "square")
+                    .foregroundStyle(selected.isEmpty ? secondaryText : Color.accentColor)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading) {
+                    Text(title).font(.headline)
+                    if !subtitle.isEmpty {
+                        Text(subtitle).font(.subheadline).foregroundStyle(secondaryText)
+                    }
+                }
+                .multilineTextAlignment(.leading)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .toggleStyle(.button)
+        .accessibilityLabel(subtitle.isEmpty ? title : "\(title), \(subtitle)")
+        .accessibilityValue(stateLabel.isEmpty ? fallback : stateLabel)
+        .disabled(eligible.isEmpty || (!checked && limit > 0 && count + eligible.count - selected.count > limit))
+    }
+
     @ViewBuilder private func choices(_ rule: [String: String]) -> some View {
         let selection = context.drafts.selection(context.form, node)
         let multiple = node.tag == "select-multiple"
@@ -685,16 +750,7 @@ private struct Node: View {
             $0.tag == "option" && context.registry.properties($0).visible && !context.drafts.isHidden($0)
         }
         let selectionLimit = Int(context.form?["max-selected"] ?? "") ?? 0
-        let selectedCount: Int = {
-            guard selectionLimit > 0, let form = context.form else { return 0 }
-            var count = 0
-            context.registry.inputs(in: form) { field in
-                if field.tag == "select-multiple" {
-                    count += context.drafts.selection(form, field).wrappedValue.count
-                }
-            }
-            return count
-        }()
+        let selectedCount = selectionLimit > 0 ? selectionCount() : 0
         let horizontal = rule["flexDirection"] == "row"
         if !multiple && node["allow-deselect"] != "true" && horizontal &&
             options.allSatisfy({ $0.children.count == 1 && $0.child("text") != nil && !context.registry.properties($0).disabled }) {
@@ -709,8 +765,15 @@ private struct Node: View {
             }
             .pickerStyle(.segmented)
         } else {
+            let grouped = multiple && !node["group-label"].isEmpty
+            let hasDuplicates = grouped && {
+                var seen = Set<String>()
+                return node.children.contains { option in
+                    option.tag == "option" && !seen.insert(option["value"]).inserted
+                }
+            }()
             let layout = horizontal ? AnyLayout(HStackLayout()) : AnyLayout(VStackLayout(alignment: .leading))
-            layout {
+            let rows = layout {
                 ForEach(options) { option in
                     let value = option["value"]
                     Toggle(isOn: Binding(get: { selection.wrappedValue.contains(value) }, set: { on in
@@ -739,6 +802,15 @@ private struct Node: View {
                 }
             }
             .toggleStyle(.button)
+            if grouped {
+                VStack(alignment: .leading) {
+                    groupToggle(options, selection: selection, limit: selectionLimit, count: selectedCount)
+                    rows.padding(.leading, 16)
+                }
+                .disabled(hasDuplicates)
+            } else {
+                rows
+            }
         }
     }
 
