@@ -78,6 +78,7 @@ private struct Visit: Hashable {
     }
     public var error: String? { issue?.message }
     public let registry: Registry
+    private var sheetRegistry: Registry
     public private(set) var drafts = Drafts()
     let origin: URL
     var page: URL { visit.url }
@@ -91,6 +92,7 @@ private struct Visit: Hashable {
     @Published var sharedFile: RuntimeSharedFile?
     private weak var presenter: Runtime?
     public var isPresented: Bool { presenter != nil }
+    public private(set) var isSheet = false
     private enum Move { case replace, push, refresh, reset, tab([Visit]) }
     private var move = Move.replace
     private var destination: URL
@@ -114,6 +116,7 @@ private struct Visit: Hashable {
         self.root = Visit(origin)
         self.destination = origin
         self.registry = registry
+        self.sheetRegistry = plugin == nil ? registry : registry.snapshot()
         self.plugin = plugin
         plugin?.install(in: registry)
     }
@@ -187,6 +190,7 @@ private struct Visit: Hashable {
         // A disappearing tab can still write its old path during the transition.
         let rootID = root.id
         return Binding(get: { self.root.id == rootID ? self.path : [] }, set: { entries in
+            guard !self.isSheet || !self.saving else { return }
             guard self.root.id == rootID, self.path.starts(with: entries) else { return }
             // TabView also pops its stack on reselection. The tab GET owns that transition.
             if self.loading, case .tab = self.move { return }
@@ -195,12 +199,13 @@ private struct Visit: Hashable {
     }
 
     public func back() {
+        guard !isSheet || !saving else { return }
         if canGoBack { pop(to: path.count - 1) }
         else { presenter?.requestDismissPresented() }
     }
 
     public func requestDismissPresented() {
-        guard let child = presented else { return }
+        guard let child = presented, !child.isSheet || !child.saving else { return }
         if let form = child.discardForm, child.drafts.hasChanges(in: form, registry: child.registry) {
             child.discardConfirmation = form
         } else {
@@ -218,6 +223,7 @@ private struct Visit: Hashable {
     }
 
     public func confirmDiscard() {
+        guard !isSheet || !saving else { return }
         discardConfirmation = nil
         presenter?.dismissPresented()
     }
@@ -286,7 +292,8 @@ private struct Visit: Hashable {
 
     public func follow(_ action: Element, form: Element? = nil) {
         guard !closed && !saving && !loading else { return }
-        if form == nil, !action["form"].isEmpty, action["action"] == "replace" {
+        let postSheet = action["action"] == "present" && action["verb"] == "post" && action["presentation"] == "sheet"
+        if form == nil, !action["form"].isEmpty, action["action"] == "replace" || postSheet {
             guard let target = screen?.first(id: action["form"]), target.tag == "form" else { return }
             return follow(action, form: target)
         }
@@ -294,10 +301,35 @@ private struct Visit: Hashable {
         case "present":
             guard presented == nil, !action["href"].isEmpty,
                   let target = try? resolve(action["href"]) else { return }
-            let child = Runtime(origin: target, registry: registry, configuration: session.configuration,
+            let child = Runtime(origin: target, registry: postSheet ? sheetRegistry : registry, configuration: session.configuration,
                                 headers: headers, onResponse: onResponse)
             child.presenter = self
-            presented = child
+            child.sheetRegistry = sheetRegistry
+            child.isSheet = postSheet
+            if postSheet {
+                guard let form else { return }
+                let fields = drafts.fields(in: form, registry: registry)
+                let sender = visit
+                saving = true
+                updateIssue = nil
+                Task {
+                    defer { saving = false }
+                    do {
+                        child.document = try await fetch(target, method: "POST", items: fields)
+                        child.loading = false
+                    } catch HTTPFailure.rejected {
+                        if !closed, sender == visit { updateIssue = .updateRejected }
+                        return
+                    } catch {
+                        if !closed, sender == visit { updateIssue = .updateUnconfirmed }
+                        return
+                    }
+                    guard !closed, sender == visit, !loading, presented == nil else { return }
+                    presented = child
+                }
+            } else {
+                presented = child
+            }
         case "reset", "tab":
             guard !action["href"].isEmpty, let target = try? resolve(action["href"]) else { return }
             if action["action"] == "reset" {
@@ -345,7 +377,9 @@ private struct Visit: Hashable {
         case "replace":
             let fields = form.map { drafts.fields(in: $0, registry: registry) } ?? []
             let formID = form.flatMap { $0["id"].isEmpty ? nil : $0["id"] }
-            Task { if await submit(action, items: fields, formID: formID) { back() } }
+            guard ["post", "put"].contains(action["verb"]) else { return }
+            saving = true
+            Task { if await performSubmission(action, items: fields, formID: formID) { back() } }
         default: print("Unsupported HXML action: \(action["action"])")
         }
     }
@@ -543,19 +577,20 @@ private struct Visit: Hashable {
 
     @discardableResult
     public func submit(_ action: Element, values: [String: String] = [:]) async -> Bool {
-        await submit(action, items: values.map { URLQueryItem(name: $0.key, value: $0.value) })
-    }
-
-    private func submit(_ action: Element, items: [URLQueryItem], formID: String? = nil) async -> Bool {
         guard !closed, action["action"] == "replace", ["post", "put"].contains(action["verb"]),
               !saving, !loading else { return false }
-        updateIssue = nil
         saving = true
-        let sender = visit
+        return await performSubmission(action, items: values.map { URLQueryItem(name: $0.key, value: $0.value) })
+    }
+
+    private func performSubmission(_ action: Element, items: [URLQueryItem], formID: String? = nil) async -> Bool {
         defer { saving = false }
+        guard !closed, !loading else { return false }
+        updateIssue = nil
+        let sender = visit
         do {
             let fragment = try await fetch(resolve(action["href"]), method: action["verb"].uppercased(),
-                                           items: items, json: plugin?.body(for: action))
+                                           items: items, json: plugin?.body(for: action), accept: fragmentType)
             guard !closed, sender == visit else { return false }
             guard fragment["id"] == action["target"], !fragment["id"].isEmpty else {
                 throw URLError(.cannotParseResponse)
@@ -712,6 +747,7 @@ public struct RemoteScreen: View {
             header: nativeHeader ? screen?.child("header") : nil,
             menu: screen.flatMap { titleMenu?($0) }
         ))
+        .navigationBarBackButtonHidden(runtime.isSheet && runtime.saving)
         // Keep the bar mounted while Back waits for a new remote header.
         .toolbar(nativeHeader && (screen == nil || screen?.child("header") != nil || runtime.isPresented)
                  ? .visible : .automatic, for: .navigationBar)

@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.triStateToggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -31,6 +32,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
@@ -58,6 +61,14 @@ class Registry {
     internal val fields = mutableMapOf<String, FieldRenderer>()
     private val attributes = mutableMapOf<String, (String, Properties) -> Unit>()
     internal val behaviors = mutableMapOf<String, (Element) -> Unit>()
+
+    fun snapshot(): Registry = Registry().also {
+        it.elements.putAll(elements)
+        it.containers.addAll(containers)
+        it.fields.putAll(fields)
+        it.attributes.putAll(attributes)
+        it.behaviors.putAll(behaviors)
+    }
 
     fun element(namespace: String, name: String, render: Renderer) {
         val key = qualified(namespace, name)
@@ -509,26 +520,32 @@ class RenderContext internal constructor(
         val multiple = node.tag == "select-multiple"
         val selected = drafts.selection(form, node)
         val limit = form?.get("max-selected")?.toIntOrNull()?.takeIf { it > 0 } ?: 0
-        val selectedCount = if (limit > 0 && form != null) {
+        fun fits(additions: Int): Boolean {
+            if (limit == 0 || form == null || additions == 0) return true
             var count = 0
             registry.inputs(form) { field ->
                 if (field.tag == "select-multiple") count += drafts.selection(form, field).size
             }
-            count
-        } else 0
+            return additions <= limit - count
+        }
+        val canAdd = !multiple || fits(1)
         val group = if (multiple) modifier else modifier.selectableGroup()
+        val label = node["group-label"]
+        val grouped = multiple && label.isNotBlank()
+        val allOptions = node.children.filter { it.tag == "option" }
+        val hasDuplicates = grouped && allOptions.distinctBy { it["value"] }.size != allOptions.size
+        val options = allOptions.map { it to registry.properties(it) }
+            .filter { (option, props) -> visible(option, props) }
         val choices: @Composable () -> Unit = {
-            for (option in node.children) {
-                if (option.tag != "option") continue
-                val props = registry.properties(option)
-                if (!visible(option, props)) continue
+            for ((option, props) in options) {
                 val value = option["value"]
                 val checked = value in selected
-                val active = enabled && !props.disabled &&
-                    !(multiple && limit > 0 && selectedCount >= limit && !checked)
+                val active = enabled && !hasDuplicates && !props.disabled && (checked || canAdd)
                 val press = if (multiple) Modifier.toggleable(checked, active, Role.Checkbox) {
                     val current = drafts.selection(form, node)
-                    drafts.select(form, node, if (it) current + value else current - value)
+                    if (it != (value in current) && (!it || fits(1))) {
+                        drafts.select(form, node, if (it) current + value else current - value)
+                    }
                 } else Modifier.selectable(checked, active, Role.RadioButton) {
                     val current = drafts.selection(form, node)
                     val clear = value in current && node["allow-deselect"] == "true"
@@ -542,8 +559,52 @@ class RenderContext internal constructor(
                 }
             }
         }
-        if (horizontal) Row(group, horizontalArrangement = Arrangement.spacedBy(20.dp)) { choices() }
-        else Column(group) { choices() }
+        val layout: @Composable (Modifier) -> Unit = {
+            if (horizontal) Row(it, horizontalArrangement = Arrangement.spacedBy(20.dp)) { choices() }
+            else Column(it) { choices() }
+        }
+        if (!grouped) {
+            layout(group)
+            return
+        }
+        val selectable = options.filterNot { it.second.disabled }.map { it.first["value"] }.toSet()
+        val missing = selectable - selected.toSet()
+        val state = when {
+            missing.size == selectable.size -> ToggleableState.Off
+            missing.isEmpty() -> ToggleableState.On
+            else -> ToggleableState.Indeterminate
+        }
+        val description = when (state) {
+            ToggleableState.Off -> node["group-off-label"]
+            ToggleableState.On -> node["group-on-label"]
+            ToggleableState.Indeterminate -> node["group-mixed-label"]
+        }
+        val active = enabled && !hasDuplicates && selectable.isNotEmpty() && fits(missing.size)
+        Column(group) {
+            val press = Modifier.triStateToggleable(state, active, Role.Checkbox) {
+                val current = drafts.selection(form, node).toSet()
+                val additions = selectable - current
+                if (fits(additions.size)) {
+                    val next = if (additions.isEmpty()) current - selectable else current + additions
+                    drafts.select(form, node, node.children.filter {
+                        it.tag == "option" && it["value"] in next
+                    }.map { it["value"] })
+                }
+            }.semantics { if (description.isNotBlank()) stateDescription = description }
+            Row(press.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TriStateCheckbox(state, null, enabled = active)
+                Column {
+                    Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    val subtitle = node["group-subtitle"]
+                    if (subtitle.isNotBlank()) {
+                        Text(subtitle, style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            layout(Modifier.padding(start = 28.dp))
+        }
     }
 }
 

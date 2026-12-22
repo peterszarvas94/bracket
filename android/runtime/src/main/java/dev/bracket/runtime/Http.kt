@@ -69,9 +69,13 @@ internal suspend fun Http.checkResponse(connection: HttpURLConnection, expected:
     check(type.equals(expected, ignoreCase = true))
 }
 
-internal suspend fun Http.fetch(url: URL, method: String = "GET", fields: List<Pair<String, String>> = emptyList(),
-                                json: String? = null) = withContext(Dispatchers.IO) {
-    val expected = if (method == "GET") DOCUMENT else FRAGMENT
+internal suspend fun Http.fetch(
+    url: URL,
+    method: String = "GET",
+    fields: List<Pair<String, String>> = emptyList(),
+    json: String? = null,
+    expected: String = if (method == "GET") DOCUMENT else FRAGMENT,
+) = withContext(Dispatchers.IO) {
     val connection = connect(url, expected, method)
     try {
         if (method != "GET") {
@@ -84,12 +88,12 @@ internal suspend fun Http.fetch(url: URL, method: String = "GET", fields: List<P
         }
         checkResponse(connection, expected)
         val result = connection.inputStream.bufferedReader().use { parseDocument(it.readText()) }
-        if (method == "GET") {
+        if (expected == DOCUMENT) {
             val screens = result.children.filter { it.tag == "screen" }
             require(result.tag == "doc" && screens.isNotEmpty() && screens.all { screen ->
                 screen.children.any { it.tag == "body" }
             })
-        }
+        } else require(result.tag != "doc")
         result
     } finally {
         connection.disconnect()

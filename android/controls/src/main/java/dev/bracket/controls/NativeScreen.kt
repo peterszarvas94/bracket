@@ -1,5 +1,6 @@
 package dev.bracket.controls
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.MotionDurationScale
 
 import androidx.compose.foundation.layout.*
@@ -93,7 +94,31 @@ fun NativeScreen(
     }
 
     runtime.presented?.let { child ->
-        Dialog(onDismissRequest = { if (!child.saving) child.back() },
+        if (child.isSheet) key(child) {
+            val sheetState = rememberModalBottomSheetState(
+                skipPartiallyExpanded = true,
+                confirmValueChange = { value ->
+                    when {
+                        value != SheetValue.Hidden -> true
+                        child.saving -> false
+                        child.canGoBack || child.discardForm != null -> {
+                            child.back()
+                            false
+                        }
+                        else -> true
+                    }
+                }
+            )
+            ModalBottomSheet(
+                onDismissRequest = child::back,
+                sheetState = sheetState,
+                sheetGesturesEnabled = !child.saving,
+                properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !child.saving),
+            ) {
+                NativeScreen(child, labels, rootAction, Modifier.fillMaxWidth().fillMaxHeight(0.85f))
+                BackHandler(enabled = child.saving) {}
+            }
+        } else Dialog(onDismissRequest = { if (!child.saving) child.back() },
             properties = DialogProperties(usePlatformDefaultWidth = false)) {
             NativeScreen(child, labels, rootAction, Modifier.fillMaxSize())
         }
