@@ -3,7 +3,7 @@ import Bracket
 import BracketRuntime
 import BracketDatastar
 
-let origin = URL(string: "http://localhost:8792")!
+let origin = URL(string: ProcessInfo.processInfo.environment["BRACKET_ORIGIN"] ?? "http://localhost:8792")!
 
 final class StopRedirects: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask,

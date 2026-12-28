@@ -1,7 +1,27 @@
 import SwiftUI
 import Bracket
 
+private func externalURL(_ href: String, mail: Bool = false, phone: Bool = false) -> URL? {
+    guard href.rangeOfCharacter(from: .controlCharacters) == nil,
+          !href.contains(where: { $0.isWhitespace || $0 == "\\" }),
+          let url = URL(string: href), url.user == nil, url.password == nil else { return nil }
+    switch url.scheme {
+    case "https": return url.host?.isEmpty == false ? url : nil
+    case "mailto" where mail, "tel" where phone:
+        return !url.path.isEmpty && !url.path.hasPrefix("/") && url.host == nil ? url : nil
+    default: return nil
+    }
+}
+
 extension Registry {
+    /// Register only for trusted documents. A custom action name keeps existing markup working.
+    public func installExternalLinks(action: String = "open-external", mail: Bool = false, phone: Bool = false) {
+        behavior(action) { node in
+            guard let url = externalURL(node["href"], mail: mail, phone: phone) else { return }
+            Task { @MainActor in UIApplication.shared.open(url) }
+        }
+    }
+
     func installNavigation() {
         element(controlsNamespace, "bar") { node, context in
             AnyView(HStack {
@@ -33,8 +53,7 @@ extension Registry {
 
     func installLinks() {
         element(controlsNamespace, "link") { node, _ in
-            guard let url = URL(string: node["href"]), url.scheme == "https",
-                  url.host?.isEmpty == false, url.user == nil, url.password == nil else { return AnyView(EmptyView()) }
+            guard let url = externalURL(node["href"]) else { return AnyView(EmptyView()) }
             return AnyView(Link(node["label"], destination: url))
         }
         element(controlsNamespace, "share") { node, context in

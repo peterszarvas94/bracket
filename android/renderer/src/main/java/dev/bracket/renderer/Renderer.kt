@@ -508,7 +508,7 @@ class RenderContext internal constructor(
                     }
                 }
                 "select-single", "select-multiple" -> context.Choices(node, modifier, style["flexDirection"] == "row")
-                "picker-field" -> Picker(node, value, edit, modifier, enabled, style["fieldStyle"], radius)
+                "picker-field" -> context.Picker(node, value, edit, modifier, style["fieldStyle"], radius)
                 "text" -> {
                     val lines = style["numberOfLines"]?.toIntOrNull()?.takeIf { it > 0 }
                     val prominent = action != null && style["buttonStyle"] == "prominent"
@@ -704,7 +704,8 @@ private fun dimension(value: String?): Dp? = value?.toFloatOrNull()?.takeIf { it
     val multiline = !picker && !secure && node["multiline"] == "true"
     val label: @Composable () -> Unit = { Text(node["placeholder"]) }
     val mask = if (secure) PasswordVisualTransformation() else VisualTransformation.None
-    val keyboard = KeyboardOptions(keyboardType = if (secure) KeyboardType.Password else when (node["keyboard-type"]) {
+    val keyboard = KeyboardOptions(keyboardType = if (secure && node["keyboard-type"] == "number-pad") KeyboardType.NumberPassword
+    else if (secure) KeyboardType.Password else when (node["keyboard-type"]) {
         "number-pad" -> KeyboardType.Number
         "decimal-pad" -> KeyboardType.Decimal
         "phone-pad" -> KeyboardType.Phone
@@ -733,10 +734,12 @@ private fun dimension(value: String?): Dp? = value?.toFloatOrNull()?.takeIf { it
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun Picker(node: Element, value: String, edit: (String) -> Unit, modifier: Modifier, enabled: Boolean, style: String?, radius: Dp) {
-    var open by remember { mutableStateOf(false) }
-    ExposedDropdownMenuBox(open, { open = it }, modifier) {
-        val selected = node.children.find { it["value"] == value }?.get("label") ?: value
+@Composable private fun RenderContext.Picker(node: Element, value: String, edit: (String) -> Unit, modifier: Modifier, style: String?, radius: Dp) {
+    var open by remember(node, enabled) { mutableStateOf(false) }
+    val searchable = node["searchable"] == "true"
+    val options = node.children.filter { it.tag == "picker-item" && visible(it) }
+    ExposedDropdownMenuBox(open && !searchable, { open = it }, modifier) {
+        val selected = options.find { it["value"] == value }?.get("label") ?: value
         val anchor = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled).fillMaxWidth()
         if (style == "row") {
             Row(anchor.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
@@ -751,8 +754,11 @@ private fun dimension(value: String?): Dp? = value?.toFloatOrNull()?.takeIf { it
         } else Input(node, selected, {}, anchor, enabled, style == "filled", radius) {
             ExposedDropdownMenuDefaults.TrailingIcon(open)
         }
-        ExposedDropdownMenu(open, { open = false }) {
-            for (option in node.children) DropdownMenuItem(text = { Text(option["label"]) },
+        if (searchable) {
+            if (open) PickerDialog(node, options, value, { open = false }) { edit(it); open = false }
+        } else ExposedDropdownMenu(open, { open = false }) {
+            for (option in options) DropdownMenuItem(text = { Text(option["label"]) },
+                enabled = enabled && !registry.properties(option).disabled,
                 onClick = { edit(option["value"]); open = false })
         }
     }

@@ -59,3 +59,21 @@ Enable [device controls](/plugins/controls#device-controls) to open an HTTPS URL
 <ui:link href="https://example.com/books" label="Online shop"/>
 <ui:share text="A note for your reading group" label="Share"/>
 ```
+
+To open links from existing buttons or menu items, register `installExternalLinks` separately for trusted documents. It accepts HTTPS by default. Opt into `mailto:` with `mail` or `tel:` with `phone`. The system handles composing mail and dialing. Unsupported schemes and HTTPS URLs with credentials are ignored.
+
+```swift
+registry.installExternalLinks(mail: true, phone: true)
+```
+
+```kotlin
+import dev.bracket.controls.installExternalLinks
+
+registry.installExternalLinks(context, mail = true, phone = true)
+```
+
+```xml
+<text action="open-external" href="mailto:desk@example.com">Email the library</text>
+```
+
+Pass `action` to register a different name. The existing `ui:link` remains HTTPS-only.

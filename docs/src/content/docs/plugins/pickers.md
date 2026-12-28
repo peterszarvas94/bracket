@@ -4,7 +4,7 @@ sidebar:
   order: 13
 ---
 
-Install [Controls](/plugins/controls) to use native date, time, date-range and color fields. Edits update the draft and submit as strings.
+For a list of options, use a [searchable picker](/docs/navigation-and-forms#search-a-long-list). Install [Controls](/plugins/controls) to use native date, time, date-range and color fields. Edits update the draft and submit as strings.
 
 ## Fields
 

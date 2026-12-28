@@ -1,5 +1,6 @@
 package dev.bracket.controls
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.horizontalScroll
@@ -102,12 +103,32 @@ internal fun Registry.installNavigation() {
 internal fun Element.shareIntent(): Intent = Intent.createChooser(
     Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, this["text"]), null)
 
+private fun externalIntent(href: String, mail: Boolean = false, phone: Boolean = false): Intent? {
+    val uri = Uri.parse(href)
+    if (href.any { it.isWhitespace() || it.isISOControl() || it == '\\' }) return null
+    return when (uri.scheme) {
+        "https" -> if (!uri.host.isNullOrBlank() && uri.userInfo == null)
+            Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE) else null
+        "mailto" -> if (mail && uri.isOpaque) Intent(Intent.ACTION_SENDTO, uri) else null
+        "tel" -> if (phone && uri.isOpaque) Intent(Intent.ACTION_DIAL, uri) else null
+        else -> null
+    }
+}
+
+/** Register only for trusted documents. A custom action name keeps existing markup working. */
+fun Registry.installExternalLinks(context: Context, action: String = "open-external",
+                                  mail: Boolean = false, phone: Boolean = false) {
+    val app = context.applicationContext
+    behavior(action) { node ->
+        externalIntent(node["href"], mail, phone)?.let { intent ->
+            runCatching { app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+    }
+}
+
 internal fun Registry.installLinks() {
     element(CONTROLS, "link") { node ->
-        val uri = Uri.parse(node["href"])
-        if (uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null) {
-            ExternalAction(node["label"], Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
-        }
+        externalIntent(node["href"])?.let { ExternalAction(node["label"], it) }
     }
     element(CONTROLS, "share") { node ->
         when {

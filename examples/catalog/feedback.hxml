@@ -12,6 +12,8 @@
     <body style="body">
       <text style="title">Feedback</text>
       <text style="muted">The Paper Lantern · bookstore updates</text>
+      <text action="show" target="problem">Check pickup date</text>
+      <ui:notice id="problem" hide="true" tone="error" announce="true">Choose a weekday for pickup.</ui:notice>
       <view style="card spaced">
         <text style="section">Your order</text>
         <ui:rich-text><text>We’re preparing </text><text weight="bold">Small Things Like These</text><text> for pickup.</text></ui:rich-text>

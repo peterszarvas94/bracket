@@ -5,7 +5,10 @@ import BracketDatastar
 
 @main
 struct Bandcash: App {
-    @StateObject private var runtime = Runtime(origin: URL(string: "http://localhost:8787/")!, plugin: Datastar())
+    @StateObject private var runtime = Runtime(
+        origin: URL(string: ProcessInfo.processInfo.environment["BRACKET_ORIGIN"] ?? "http://localhost:8787/")!,
+        plugin: Datastar()
+    )
 
     var body: some Scene {
         WindowGroup {

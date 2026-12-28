@@ -105,7 +105,8 @@ private struct Spotlight: View {
         let omit = ProcessInfo.processInfo.environment["OMIT_PLUGIN"]
         if omit != "controls" { registry.installControls() }
         registry.installClub(omitFeatured: omit == "featured")
-        _runtime = StateObject(wrappedValue: Runtime(origin: URL(string: "http://localhost:8790/")!,
+        let origin = ProcessInfo.processInfo.environment["BRACKET_ORIGIN"] ?? "http://localhost:8790/"
+        _runtime = StateObject(wrappedValue: Runtime(origin: URL(string: origin)!,
                                                      registry: registry))
     }
 

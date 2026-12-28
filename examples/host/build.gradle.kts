@@ -10,8 +10,10 @@ android {
     defaultConfig {
         minSdk = 26
         targetSdk = 36
+        val host = if (providers.gradleProperty("loopback").orNull == "true") "127.0.0.1" else "10.0.2.2"
+        buildConfigField("String", "HOST", "\"$host\"")
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
 }
 kotlin { compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8) }
 

@@ -625,6 +625,26 @@ private struct FilledInput: View {
     }
 }
 
+@ViewBuilder private func pickerLabel(_ label: String, _ value: String, _ style: String?) -> some View {
+    let chevron = Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold))
+    if style == "filled" {
+        FilledField(label: label, raised: !value.isEmpty) {
+            HStack {
+                Text(value.isEmpty ? label : value).multilineTextAlignment(.leading)
+                Spacer()
+                chevron
+            }
+        }
+    } else {
+        LabeledContent(label) {
+            HStack(spacing: 6) { Text(value).multilineTextAlignment(.trailing); chevron }
+                .foregroundStyle(secondaryText)
+        }
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .contentShape(Rectangle())
+    }
+}
+
 private struct Node: View {
     let node: Element
     let context: RenderContext
@@ -724,32 +744,25 @@ private struct Node: View {
             case "select-single", "select-multiple":
                 choices(rule)
             case "picker-field":
+                let options = node.children.filter { $0.tag == "picker-item" && context.visible($0) }
                 let picker = Picker(node["placeholder"], selection: input) {
-                    ForEach(node.children) { option in Text(option["label"]).tag(option["value"]) }
+                    ForEach(options) { option in
+                        Text(option["label"]).tag(option["value"]).disabled(context.registry.properties(option).disabled)
+                    }
                 }
-                if rule["fieldStyle"] == "filled" || rule["fieldStyle"] == "row" {
-                    let label = node["placeholder"]
-                    let value = node.children.first { $0["value"] == input.wrappedValue }?["label"] ?? input.wrappedValue
+                let label = node["placeholder"]
+                let value = options.first { $0["value"] == input.wrappedValue }?["label"] ?? input.wrappedValue
+                if node["searchable"] == "true" {
+                    SearchPicker(node: node, options: options, registry: context.registry, value: input) {
+                        pickerLabel(label, value, rule["fieldStyle"])
+                    }
+                    .accessibilityLabel(label)
+                    .accessibilityValue(value)
+                } else if rule["fieldStyle"] == "filled" || rule["fieldStyle"] == "row" {
                     Menu {
                         picker.pickerStyle(.inline)
                     } label: {
-                        let chevron = Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold))
-                        if rule["fieldStyle"] == "row" {
-                            LabeledContent(label) {
-                                HStack(spacing: 6) { Text(value).multilineTextAlignment(.trailing); chevron }
-                                    .foregroundStyle(secondaryText)
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .contentShape(Rectangle())
-                        } else {
-                            FilledField(label: label, raised: !value.isEmpty) {
-                                HStack {
-                                    Text(value.isEmpty ? label : value).multilineTextAlignment(.leading)
-                                    Spacer()
-                                    chevron
-                                }
-                            }
-                        }
+                        pickerLabel(label, value, rule["fieldStyle"])
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(label)
