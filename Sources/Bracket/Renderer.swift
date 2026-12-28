@@ -95,11 +95,80 @@ public final class Registry {
     }
 }
 
+public struct SelectionSnapshot {
+    fileprivate var choices: [String: [String: [String: String]]] = [:]
+    fileprivate var tabs: [String: [String: String]] = [:]
+}
+
 @Observable public final class Drafts {
     private var edits: [String: [String: [String]]] = [:]
     private var hidden: [String: Bool] = [:]
     public init() {}
-    public func clear(_ id: String) { edits[id] = nil }
+    private var tabs: [String: [String: String]] = [:]
+
+    public func clear(_ id: String) {
+        edits[id] = nil
+        tabs[id] = nil
+    }
+
+    public func activeTab(_ form: Element?, _ node: Element) -> String? {
+        guard let form, form["retain-selection"] == "true" else { return nil }
+        return tabs[form["id"]]?[node["id"]]
+    }
+
+    public func selectTab(_ form: Element?, _ node: Element, item: Element) {
+        guard let form, form["retain-selection"] == "true", !node["id"].isEmpty, !item["id"].isEmpty else { return }
+        tabs[form["id"], default: [:]][node["id"]] = item["id"]
+    }
+
+    private func retainedForms(_ screen: Element?) -> [Element] {
+        screen?.child("body")?.children.filter {
+            $0.tag == "form" && !$0["id"].isEmpty && $0["retain-selection"] == "true"
+        } ?? []
+    }
+
+    public func snapshot(_ screen: Element?, registry: Registry) -> SelectionSnapshot {
+        var saved = SelectionSnapshot()
+        for form in retainedForms(screen) {
+            saved.tabs[form["id"]] = tabs[form["id"]]
+            registry.inputs(in: form) { field in
+                guard field.tag == "select-multiple" else { return }
+                let values = Set(selection(form, field).wrappedValue)
+                var options: [String: String] = [:]
+                for option in field.children where option.tag == "option" && values.contains(option["value"]) {
+                    options[option["value"]] = option["amount"]
+                }
+                saved.choices[form["id"], default: [:]][field["name"]] = options
+            }
+        }
+        return saved
+    }
+
+    public func restore(_ snapshot: SelectionSnapshot, screen: Element?, registry: Registry) {
+        for form in retainedForms(screen) {
+            tabs[form["id"]] = snapshot.tabs[form["id"]]
+            var remaining = Int(form["max-selected"]).flatMap { $0 > 0 ? $0 : nil } ?? Int.max
+            registry.inputs(in: form) { field in
+                guard field.tag == "select-multiple",
+                      let values = snapshot.choices[form["id"]]?[field["name"]] else { return }
+                let matched = field.children.filter {
+                    $0.tag == "option" && !registry.properties($0).disabled && values[$0["value"]] == $0["amount"]
+                }.prefix(remaining)
+                edits[form["id"], default: [:]][field["name"]] = matched.map { $0["value"] }
+                remaining -= matched.count
+            }
+        }
+    }
+
+    private func clearFeedback(_ form: Element?, name: String) {
+        guard let form, form["dismiss-feedback"] == "true" else { return }
+        func visit(_ node: Element) {
+            let target = node["dismiss-on-edit"]
+            if !node["id"].isEmpty && (target == "*" || target == name) { hidden[node["id"]] = true }
+            node.children.forEach(visit)
+        }
+        visit(form)
+    }
 
     /// Whether a form has edits that differ from its current document values.
     public func hasChanges(in form: Element, registry: Registry) -> Bool {
@@ -163,7 +232,12 @@ public final class Registry {
         let name = field["name"]
         guard !name.isEmpty else { return .constant(field["value"]) }
         return Binding(get: { self.edits[key]?[name]?.first ?? field["value"] },
-                       set: { self.edits[key, default: [:]][name] = [$0] })
+                       set: {
+                           if (self.edits[key]?[name]?.first ?? field["value"]) != $0 {
+                               self.clearFeedback(form, name: name)
+                           }
+                           self.edits[key, default: [:]][name] = [$0]
+                       })
     }
 
     // An empty selection is an edit. Return values in document order, even after a patch.
@@ -181,7 +255,10 @@ public final class Registry {
                 option.tag == "option" && (edits?.contains(option["value"]) ?? (option["selected"] == "true"))
             }.map { $0["value"] }
             return field.tag == "select-single" ? Array(selected.prefix(1)) : selected
-        }, set: { self.edits[key, default: [:]][name] = $0 })
+        }, set: {
+            self.clearFeedback(form, name: name)
+            self.edits[key, default: [:]][name] = $0
+        })
     }
 
     public func fields(in form: Element, registry: Registry) -> [URLQueryItem] {
@@ -337,7 +414,7 @@ public struct RenderContext {
         }
     }
 
-    private func childContext(_ node: Element, horizontal: Bool) -> RenderContext {
+    fileprivate func childContext(_ node: Element, horizontal: Bool) -> RenderContext {
         var next = self
         if node.tag == "form" {
             next.form = node
@@ -391,7 +468,21 @@ public struct HXMLView: View {
         if !excludedTopLevel.isEmpty {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    context.children(node, excludingTopLevel: excludedTopLevel)
+                    context.children(node, excludingTopLevel: excludedTopLevel.union(["footer"]))
+                }
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let footer = node.child("footer"),
+                   let owner = node.child("body")?.children.first(where: { $0.tag == "form" && $0["id"] == footer["form"] }),
+                   context.visible(owner), context.visible(footer) {
+                    VStack { context.childContext(owner, horizontal: false).children(footer) }
+                        .background(Color(uiColor: .systemBackground))
+                }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if !node["keyboard-dismiss-label"].isEmpty {
+                    KeyboardDismissBar(label: node["keyboard-dismiss-label"])
                 }
             }
         } else if !scrollable || node.containsBottomBar {
@@ -413,6 +504,35 @@ public struct HXMLView: View {
             }
         } else {
             ScrollView { Node(node: node, context: context) }
+        }
+    }
+}
+
+private struct KeyboardDismissBar: View {
+    let label: String
+    @State private var visible = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if visible {
+                Divider()
+                HStack {
+                    Spacer()
+                    Button(label) {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    }
+                    .font(.body.weight(.semibold))
+                    .frame(minHeight: 44)
+                }
+                .padding(.horizontal)
+                .background(.bar)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            visible = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            visible = false
         }
     }
 }
@@ -544,7 +664,7 @@ private struct Node: View {
         let radius = dimension(rule["cornerRadius"]) ?? 0
         if props.visible && !context.drafts.isHidden(node) && context.total(node) != "" {
             content(props, rule, fieldContext(rule))
-                .disabled(props.disabled)
+                .disabled(props.disabled || (node["requires-selection"] == "true" && selectionCount() == 0))
                 .padding(.horizontal, dimension(rule["paddingHorizontal"]) ?? padding)
                 .padding(.vertical, dimension(rule["paddingVertical"]) ?? padding)
                 .background(color(rule["backgroundColor"]) ?? .clear)
@@ -826,6 +946,8 @@ private struct Node: View {
             case "largeTitle": .largeTitle
             case "title": .title
             case "headline": .headline
+            case "subheadline": .subheadline
+            case "footnote": .footnote
             case "caption": .caption
             default: nil
             }
@@ -845,9 +967,10 @@ private struct Node: View {
             Text(context.total(node) ?? context.binding(node["bind"])?.wrappedValue ?? label)
                 .font(role ?? size.map { .system(size: CGFloat($0)) } ?? .body)
                 .fontWeight(weight)
-                .foregroundColor(color(rule["color"]))
+                .foregroundColor(node["requires-selection"] == "true" && selectionCount() == 0 ? .primary : color(rule["color"]))
                 .multilineTextAlignment(textAlignment(rule["textAlign"]))
                 .lineLimit(positiveLineCount(rule["numberOfLines"]))
+                .minimumScaleFactor(rule["numberOfLines"] == "1" ? 0.75 : 1)
                 .fontDesign(design)
                 .frame(minWidth: dimension(rule["minWidth"]))
                 .accessibilityAddTraits(context.inSectionTitle && node.press == nil ? .isHeader : [])

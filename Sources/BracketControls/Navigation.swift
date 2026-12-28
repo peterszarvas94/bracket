@@ -10,6 +10,9 @@ extension Registry {
                 context.children(node)
             })
         }
+        container(controlsNamespace, "form-tabs") { node, context in
+            AnyView(NavigationItems(kind: .tabs, node: node, context: context))
+        }
         for kind in NavigationItems.Kind.allCases {
             element(controlsNamespace, kind.rawValue) { node, context in
                 AnyView(NavigationItems(kind: kind, node: node, context: context))
@@ -61,6 +64,7 @@ private struct NavigationItems: View {
         let item = items[index]
         guard !context.registry.properties(item).disabled else { return }
         selected = index
+        if kind == .tabs { context.drafts.selectTab(context.form, node, item: item) }
         open = false
         if let action = item.press { context.send(action) }
     }
@@ -68,7 +72,9 @@ private struct NavigationItems: View {
     var body: some View {
         let items = node.children.filter { $0.tag == "item" && context.visible($0) }
         let initial = items.firstIndex { $0["selected"] == "true" } ?? 0
-        let current = selected.flatMap { items.indices.contains($0) ? $0 : nil } ?? initial
+        let saved = kind == .tabs ? context.drafts.activeTab(context.form, node) : nil
+        let restored = items.firstIndex { $0["id"] == saved && !context.registry.properties($0).disabled }
+        let current = restored ?? selected.flatMap { items.indices.contains($0) ? $0 : nil } ?? initial
         switch kind {
         case .drawer:
             Button(node["label"]) { open = true }

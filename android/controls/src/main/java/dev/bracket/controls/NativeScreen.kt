@@ -6,6 +6,8 @@ import androidx.compose.ui.MotionDurationScale
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
@@ -20,12 +22,17 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import dev.bracket.renderer.Element
 import dev.bracket.renderer.qualified
 import dev.bracket.runtime.RemoteScreen
@@ -119,7 +126,16 @@ fun NativeScreen(
                 BackHandler(enabled = child.saving) {}
             }
         } else Dialog(onDismissRequest = { if (!child.saving) child.back() },
-            properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+            val view = LocalView.current
+            val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+            SideEffect {
+                (view.parent as? DialogWindowProvider)?.window?.let { window ->
+                    val controller = WindowCompat.getInsetsController(window, view)
+                    controller.isAppearanceLightStatusBars = light
+                    controller.isAppearanceLightNavigationBars = light
+                }
+            }
             NativeScreen(child, labels, rootAction, Modifier.fillMaxSize())
         }
     }
@@ -300,7 +316,11 @@ fun NativeScreen(
                                     !runtime.registry.properties(item).disabled,
                                 onClick = { dispatch(item, isTab = true) },
                                 icon = { Icon(item.icon(), contentDescription = null) },
-                                label = { Text(item["label"], maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                label = {
+                                    BasicText(item["label"], maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        style = LocalTextStyle.current.copy(color = LocalContentColor.current),
+                                        autoSize = TextAutoSize.StepBased(8.sp, LocalTextStyle.current.fontSize))
+                                }
                             )
                         }
                     }
@@ -338,6 +358,7 @@ internal fun symbol(name: String): ImageVector? = when (name) {
     "business" -> Icons.Outlined.Business
     "settings" -> Icons.Outlined.Settings
     "privacy" -> Icons.Outlined.Lock
+    "key" -> Icons.Outlined.Key
     "help" -> Icons.AutoMirrored.Outlined.HelpOutline
     "music" -> Icons.Outlined.MusicNote
     "next" -> Icons.AutoMirrored.Outlined.KeyboardArrowRight

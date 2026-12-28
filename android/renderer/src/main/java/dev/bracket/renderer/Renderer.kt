@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -117,10 +118,69 @@ class Registry {
     }
 }
 
+class SelectionSnapshot internal constructor(
+    internal val choices: Map<Pair<String, String>, Map<String, String>>,
+    internal val tabs: Map<Pair<String, String>, String>
+)
+
 class Drafts {
     private val edits = mutableStateMapOf<Pair<String, String>, List<String>>()
     private val hidden = mutableStateMapOf<String, Boolean>()
-    fun clear(id: String) { edits.keys.removeAll { it.first == id } }
+    private val tabs = mutableStateMapOf<Pair<String, String>, String>()
+    fun clear(id: String) {
+        edits.keys.removeAll { it.first == id }
+        tabs.keys.removeAll { it.first == id }
+    }
+
+    fun activeTab(form: Element?, node: Element): String? =
+        if (form?.get("retain-selection") == "true") tabs[form["id"] to node["id"]] else null
+
+    fun selectTab(form: Element?, node: Element, item: Element) {
+        if (form?.get("retain-selection") == "true" && node["id"].isNotEmpty() && item["id"].isNotEmpty()) {
+            tabs[form["id"] to node["id"]] = item["id"]
+        }
+    }
+
+    fun snapshot(screen: Element?, registry: Registry): SelectionSnapshot {
+        val saved = mutableMapOf<Pair<String, String>, Map<String, String>>()
+        retainedForms(screen).forEach { form ->
+            registry.inputs(form) { field ->
+                if (field.tag == "select-multiple") {
+                    val values = selection(form, field)
+                    saved[key(form, field)] = field.children.filter { it.tag == "option" && it["value"] in values }
+                        .associate { it["value"] to it["amount"] }
+                }
+            }
+        }
+        return SelectionSnapshot(saved, tabs.toMap())
+    }
+
+    fun restore(snapshot: SelectionSnapshot, screen: Element?, registry: Registry) {
+        retainedForms(screen).forEach { form ->
+            tabs.putAll(snapshot.tabs.filterKeys { it.first == form["id"] })
+            var remaining = form["max-selected"].toIntOrNull()?.takeIf { it > 0 } ?: Int.MAX_VALUE
+            registry.inputs(form) { field ->
+                if (field.tag != "select-multiple") return@inputs
+                val values = snapshot.choices[key(form, field)] ?: return@inputs
+                val matched = field.children.filter { it.tag == "option" && !registry.properties(it).disabled &&
+                    values[it["value"]] == it["amount"] }.take(remaining)
+                edits[key(form, field)] = matched.map { it["value"] }
+                remaining -= matched.size
+            }
+        }
+    }
+
+    private fun retainedForms(screen: Element?) = screen?.children?.firstOrNull { it.tag == "body" }
+        ?.children.orEmpty().filter { it.tag == "form" && it["id"].isNotEmpty() && it["retain-selection"] == "true" }
+
+    private fun clearFeedback(form: Element?, field: Element) {
+        fun visit(node: Element) {
+            val name = node["dismiss-on-edit"]
+            if (node["id"].isNotEmpty() && (name == "*" || name == field["name"])) hidden[node["id"]] = true
+            node.children.forEach(::visit)
+        }
+        if (form != null && form["dismiss-feedback"] == "true") visit(form)
+    }
 
     fun hasChanges(form: Element, registry: Registry): Boolean {
         if (form["dirty"] == "true") return true
@@ -170,6 +230,7 @@ class Drafts {
         else edits[key(form, field)]?.firstOrNull() ?: field["value"]
     fun edit(form: Element?, field: Element, value: String) {
         if (field["name"].isEmpty()) return
+        if (value != value(form, field)) clearFeedback(form, field)
         edits[key(form, field)] = listOf(value)
     }
 
@@ -186,6 +247,7 @@ class Drafts {
 
     internal fun select(form: Element?, field: Element, values: List<String>) {
         if (field["name"].isEmpty()) return
+        if (values != selection(form, field)) clearFeedback(form, field)
         edits[key(form, field)] = values
     }
 
@@ -313,21 +375,23 @@ class RenderContext internal constructor(
             }
             return
         }
-        val next = if (node.tag == "form") {
-            val fields = remember(node, registry) {
-                buildMap {
-                    registry.inputs(node) { field ->
-                        if (registry.isField(field.tag)) put(field["name"], field)
-                    }
-                }
-            }
-            RenderContext(registry, drafts, node, root, styles, follow, enabled, fields, uploadFile, shareFile, previewFile)
-        } else this
+        val next = if (node.tag == "form") formContext(node) else this
         for ((i, child) in node.children.withIndex()) {
             key(child.attributes["id"] ?: child.attributes["key"] ?: i) {
                 next.render(node = child, rowSpacer = rowSpacer)
             }
         }
+    }
+
+    @Composable internal fun formContext(node: Element): RenderContext {
+        val fields = remember(node, registry) {
+            buildMap {
+                registry.inputs(node) { field ->
+                    if (registry.isField(field.tag)) put(field["name"], field)
+                }
+            }
+        }
+        return RenderContext(registry, drafts, node, root, styles, follow, enabled, fields, uploadFile, shareFile, previewFile)
     }
 
     @Composable fun Render(node: Element) = render(node, null)
@@ -353,7 +417,11 @@ class RenderContext internal constructor(
         if (!visible(node, props)) return
         val total = total(node)
         if (total == "") return
-        val enabled = this.enabled && !props.disabled
+        var requiresChoice = node["requires-selection"] == "true"
+        if (requiresChoice && form != null) registry.inputs(form) {
+            if (it.tag == "select-multiple" && drafts.selection(form, it).isNotEmpty()) requiresChoice = false
+        }
+        val enabled = this.enabled && !props.disabled && !requiresChoice
         val context = if (enabled == this.enabled) this else RenderContext(registry, drafts, form, root, styles, follow, enabled, formFields, uploadFile, shareFile, previewFile)
         val style = styleFor(node)
         val padding = dimension(style["padding"]) ?: 0.dp
@@ -690,6 +758,8 @@ private fun dimension(value: String?): Dp? = value?.toFloatOrNull()?.takeIf { it
     }
 }
 
+val LocalPageScroll = compositionLocalOf<ScrollState?> { null }
+
 @Composable fun HXMLView(
     root: Element,
     registry: Registry = remember { Registry() },
@@ -707,9 +777,17 @@ private fun dimension(value: String?): Dp? = value?.toFloatOrNull()?.takeIf { it
     val context = RenderContext(registry, drafts, null, screen, styles, follow, enabled, uploadFile = uploadFile, shareFile = shareFile, previewFile = previewFile)
     val body = screen.children.firstOrNull { it.tag == "body" }
     if (excludingTopLevel.isNotEmpty()) {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
-            screen.children.forEachIndexed { index, child ->
-                if (child.tag !in excludingTopLevel) key(index) { context.Render(child) }
+        val footer = screen.children.firstOrNull { it.tag == "footer" }
+        val owner = body?.children?.firstOrNull { it.tag == "form" && it["id"] == footer?.get("form") }
+        val scroll = LocalPageScroll.current ?: rememberScrollState()
+        Column {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(scroll)) {
+                screen.children.forEachIndexed { index, child ->
+                    if (child.tag !in excludingTopLevel && child.tag != "footer") key(index) { context.Render(child) }
+                }
+            }
+            if (footer != null && owner != null && context.visible(owner) && context.visible(footer)) {
+                context.formContext(owner).Children(footer)
             }
         }
     } else if (!scrollable) context.Render(screen)

@@ -1,6 +1,7 @@
 package dev.bracket.runtime
 
 import android.util.Log
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.ui.Modifier
@@ -70,9 +71,12 @@ open class Runtime private constructor(
         data object Reset : Move
         class Tab(val entries: List<Visit>) : Move
     }
-    // Retain routes, never documents or drafts, for inactive stacks.
-    private data class Visit(val id: String, val url: URL, val screen: String? = null, val visitId: String = id)
+    private class Visit(val id: String, val url: URL, val screen: String? = null, val visitId: String = id) {
+        val scroll = ScrollState(0)
+        var choices: SelectionSnapshot? = null
+    }
     private val visits = mutableListOf(Visit("root", initial))
+    internal fun scrollFor(id: String) = visits.lastOrNull { it.visitId == id }?.scroll
     private val stacks = mutableMapOf<String, List<Visit>>()
     private var restoring = false
     var presented by mutableStateOf<Runtime?>(null)
@@ -432,7 +436,10 @@ open class Runtime private constructor(
                 if (direction == Move.Reset || direction is Move.Tab) {
                     if (direction == Move.Reset) stacks.clear()
                     visits.clear()
-                    if (direction is Move.Tab) visits.addAll(direction.entries)
+                    if (direction is Move.Tab) {
+                        visits.addAll(direction.entries)
+                        visits.lastOrNull()?.choices?.let { drafts.restore(it, screenFor(local), registry) }
+                    }
                     if (visits.isEmpty()) visits.add(Visit(UUID.randomUUID().toString(), url))
                     documentId = visits.last().id
                     localScreen = visits.last().screen
@@ -524,7 +531,10 @@ open class Runtime private constructor(
                     }
                     else -> {
                         val current = screen?.children?.find { it.tag == "header" }?.get("stack").orEmpty()
-                        if (current.isNotEmpty()) stacks[current] = visits.toList()
+                        if (current.isNotEmpty()) {
+                            visits.lastOrNull()?.choices = drafts.snapshot(screen, registry)
+                            stacks[current] = visits.toList()
+                        }
                         val stack = if (key == current || link["root"] == "true") emptyList() else stacks[key].orEmpty()
                         startNavigation(stack.lastOrNull()?.url ?: target, Move.Tab(stack))
                     }
@@ -673,8 +683,10 @@ class RuntimeLabels(
                     LinearProgressIndicator()
                 }
                 RuntimeNotice(runtime, labels)
-                screen?.let {
-                    RuntimeContent(it, runtime, scrollable = true, excludingTopLevel = excludingTopLevel)
+                if (screen != null) CompositionLocalProvider(
+                    LocalPageScroll provides runtime.scrollFor(args.getString("visit") ?: runtime.documentId)
+                ) {
+                    RuntimeContent(screen, runtime, scrollable = true, excludingTopLevel = excludingTopLevel)
                 }
             }
         }
