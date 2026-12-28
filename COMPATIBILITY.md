@@ -115,7 +115,9 @@ installs its plugin there.
   `dismiss-on-edit="fieldName"` or `dismiss-on-edit="*"` on a child with
   an ID. Replacing the error makes it visible again. On iOS, set
   `keyboard-dismiss-label` on the screen to add a keyboard dismissal button.
-  On Android, a `ui:snackbar` with `reveal="end"` scrolls the page to the end.
+  In `NativeScreen`, a `ui:snackbar` with `popup="true"` floats above the
+  bottom edge and dismisses automatically. Give each message a fresh ID
+  so that submitting the same invalid value shows it again.
   See the [Book club form](examples/plain/shelf.templ).
 - A press uses the element's `action` or its first matching `behavior` child.
   The default trigger is `press`. The alert namespace is

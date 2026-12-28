@@ -79,6 +79,7 @@ fun NativeScreen(
         ?: tabs.firstOrNull()?.get("name").orEmpty()
     var menuOpen by remember { mutableStateOf(false) }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val notifications = remember(runtime) { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
@@ -214,6 +215,20 @@ fun NativeScreen(
         }
     ) {
         Scaffold(
+            snackbarHost = {
+                SnackbarHost(notifications, Modifier.imePadding().padding(horizontal = 24.dp).padding(bottom = 76.dp)) { data ->
+                    Surface(
+                        onClick = data::dismiss,
+                        shape = MaterialTheme.shapes.extraLarge,
+                        color = MaterialTheme.colorScheme.inverseSurface,
+                        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                        shadowElevation = 6.dp
+                    ) {
+                        Text(data.visuals.message, Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                            style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            },
             topBar = {
                 if (header != null || runtime.isPresented || runtime.canGoBack) {
                     TopAppBar(
@@ -327,12 +342,14 @@ fun NativeScreen(
                 }
             }
         ) { insets ->
-            RemoteScreen(
-                runtime,
-                modifier = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding(),
-                labels = labels,
-                excludingTopLevel = setOf("header")
-            )
+            CompositionLocalProvider(LocalSnackbarHost provides notifications) {
+                RemoteScreen(
+                    runtime,
+                    modifier = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding(),
+                    labels = labels,
+                    excludingTopLevel = setOf("header")
+                )
+            }
         }
     }
 }

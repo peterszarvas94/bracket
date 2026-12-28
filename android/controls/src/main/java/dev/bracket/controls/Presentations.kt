@@ -11,8 +11,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import dev.bracket.renderer.Registry
 import dev.bracket.renderer.Element
-import dev.bracket.renderer.LocalPageScroll
 import dev.bracket.renderer.qualified
+
+internal val LocalSnackbarHost = compositionLocalOf<SnackbarHostState?> { null }
 
 @Composable
 internal fun Submenu(
@@ -104,14 +105,15 @@ internal fun Registry.installPresentations() {
         }
     }
     element(CONTROLS, "snackbar") { node ->
-        var shown by remember(node) { mutableStateOf(true) }
-        val scroll = LocalPageScroll.current
-        if (shown && scroll != null && node["reveal"] == "end") {
+        val host = LocalSnackbarHost.current
+        if (node["popup"] == "true" && host != null) {
             LaunchedEffect(node) {
-                withFrameNanos { }
-                scroll.scrollTo(Int.MAX_VALUE)
+                host.currentSnackbarData?.dismiss()
+                host.showSnackbar(node["message"], duration = SnackbarDuration.Short)
             }
+            return@element
         }
+        var shown by remember(node) { mutableStateOf(true) }
         if (shown) Snackbar(action = {
             TextButton(onClick = {
                 node.children.firstOrNull { visible(it) && !registry.properties(it).disabled }?.let { send(it) }
