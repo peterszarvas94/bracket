@@ -7,6 +7,11 @@ import androidx.compose.material3.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.error
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.bracket.renderer.Registry
@@ -64,8 +69,17 @@ internal fun Registry.installFeedback() {
         }
     }
     element(CONTROLS, "notice") { node ->
-        Text(node.text, modifier = Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.secondaryContainer).padding(12.dp))
+        val colors = MaterialTheme.colorScheme
+        val problem = node["tone"] == "error"
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .background(if (problem) colors.errorContainer else colors.secondaryContainer)
+            .semantics(mergeDescendants = true) {
+                if (problem) error(node.text)
+                if (node["announce"] == "true") liveRegion = LiveRegionMode.Polite
+            }.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (problem) Icon(Icons.Outlined.ErrorOutline, null, tint = colors.onErrorContainer)
+            Text(node.text, color = if (problem) colors.onErrorContainer else colors.onSecondaryContainer)
+        }
     }
     element(CONTROLS, "chart") { node ->
         val bars = node.children.filter { visible(it) }

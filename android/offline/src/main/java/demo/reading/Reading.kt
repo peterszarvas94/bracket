@@ -3,6 +3,7 @@ package demo.reading
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -99,6 +100,7 @@ class Reading : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val document = parseDocument(assets.open("reading.hxml").bufferedReader().use { it.readText() })
         val registry = Registry().apply { installReader() }
+        enableEdgeToEdge()
         setContent {
             val colors = if (isSystemInDarkTheme()) darkColorScheme(primary = seafoam, onPrimary = Color(0xFF003833),
                 surface = Color(0xFF101A1E), surfaceContainer = Color(0xFF1E2C31))

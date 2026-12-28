@@ -42,9 +42,17 @@ extension Registry {
                 description: Text(node["message"])))
         }
         element(controlsNamespace, "notice") { node, _ in
-            AnyView(Label(node.text, systemImage: node["icon"].isEmpty ? "info.circle" : node["icon"])
+            let problem = node["tone"] == "error"
+            let symbol = problem ? "exclamationmark.circle" : "info.circle"
+            return AnyView(Label(node.text, systemImage: node["icon"].isEmpty ? symbol : node["icon"])
+                .tint(problem ? .red : .accentColor)
                 .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 12)))
+                .background((problem ? Color.red : Color.accentColor).opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                .task(id: node.text) { @MainActor in
+                    if node["announce"] == "true" {
+                        UIAccessibility.post(notification: .announcement, argument: node.text)
+                    }
+                })
         }
         element(controlsNamespace, "chart") { node, context in
             let bars = node.children.filter { context.visible($0) }

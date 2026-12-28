@@ -78,7 +78,7 @@ The host scripts copy the chosen example into a temporary project. Use
 
 **SwiftPM:** use Swift 5.9+, Xcode 15+ and an Apple silicon Mac. In Xcode,
 add `https://github.com/peterszarvas94/bracket.git` with the
-**Exact Version** `0.2.2` dependency rule and choose the products above.
+**Exact Version** `0.2.3` dependency rule and choose the products above.
 From a checkout, resolve a committed revision through Git with:
 
 ```sh
@@ -90,6 +90,11 @@ xcrun simctl launch booted demo.reading
 Omit `BRACKET_REVISION` to include uncommitted changes via a path dependency.
 For `plain` use `Club.app` and `demo.club`.
 The [host manifest](ios/Host.swift) selects products explicitly.
+
+For a forwarded server, set `BRACKET_ORIGIN` to its base URL when launching
+Book club or Live books on iOS. On Android, build with `-Ploopback=true`
+(`ORG_GRADLE_PROJECT_loopback=true` for `android/host.sh`) and use
+`adb reverse tcp:8790 tcp:8790` for Book club or port 8791 for Live books.
 
 **Maven:** install Android SDK 36. The build uses Gradle 8.13, AGP 8.13.2,
 JDK 21 (17 minimum), Kotlin and the Compose compiler plugin 2.2.21.
@@ -105,7 +110,7 @@ For `plain` use `club.apk` and `demo.club/.Club`.
 The script prints the resolved Bracket dependencies.
 In your own app, add `android/build/repository` from this checkout as a
 [Maven repository](examples/host/settings.gradle.kts) and depend on
-`dev.bracket:renderer:0.2.2` or the [optional artifacts](examples/host/build.gradle.kts).
+`dev.bracket:renderer:0.2.3` or the [optional artifacts](examples/host/build.gradle.kts).
 To upgrade, check out the new tag, run `make publish-android` and update
 the app’s coordinates. For a custom build, set `ORG_GRADLE_PROJECT_bracketVersion`
 when publishing and `BRACKET_VERSION` when running `android/host.sh`.

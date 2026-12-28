@@ -13,7 +13,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-internal const val ORIGIN = "http://10.0.2.2:8792"
+internal const val ORIGIN = "http://${BuildConfig.HOST}:8792"
 
 // This host has one origin and Bandcash sets one persistent, root-scoped
 // session cookie at login. Let the server issue fresh CSRF cookies on GET.

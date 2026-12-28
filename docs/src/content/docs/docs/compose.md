@@ -19,7 +19,7 @@ In the app’s `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("dev.bracket:renderer:0.2.2")
+    implementation("dev.bracket:renderer:0.2.3")
 }
 ```
 
@@ -45,3 +45,19 @@ setContent {
 For HTTP, use `runtime` in place of `renderer`. Gradle includes the renderer automatically. See [Reading.kt](/source/android/offline/src/main/java/demo/reading/Reading.kt) for a complete activity.
 
 To upgrade, check out the new Git tag, run `make publish-android` and update the app’s coordinates.
+
+## Host preferences
+
+`dev.bracket.runtime.DeviceFormats(context)` reads `dateOrder` (`MonthFirst`, `DayFirst` or `YearFirst`), `uses24HourClock`, `groupingSeparator` and `decimalSeparator`. Read a new snapshot when preferences change. The runtime sends none of these automatically.
+
+With [Controls](/plugins/controls), call `setNativeContent` once in `ComponentActivity.onCreate` to enable edge-to-edge layout and let `NativeScreen` honor `<screen reduce-motion="true">`. The default follows the system animation scale.
+
+```kotlin
+import dev.bracket.controls.NativeScreen
+import dev.bracket.controls.setNativeContent
+
+// Inside onCreate, after super.onCreate:
+setNativeContent {
+    AppTheme { NativeScreen(runtime) }
+}
+```

@@ -1,6 +1,10 @@
 package dev.bracket.controls
 
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
 import androidx.compose.ui.MotionDurationScale
 
 import androidx.compose.foundation.layout.*
@@ -51,6 +55,16 @@ class ScreenMotion(private val context: android.content.Context) : MotionDuratio
 }
 
 val LocalScreenMotion = staticCompositionLocalOf<ScreenMotion?> { null }
+
+/** Use in onCreate to let NativeScreen honor reduce-motion and system bar appearance. */
+fun ComponentActivity.setNativeContent(content: @Composable () -> Unit) {
+    enableEdgeToEdge()
+    val motion = ScreenMotion(applicationContext)
+    val recomposer = window.decorView.createLifecycleAwareWindowRecomposer(motion, lifecycle)
+    setContent(parent = recomposer) {
+        CompositionLocalProvider(LocalScreenMotion provides motion, content = content)
+    }
+}
 
 /**
  * Renders the direct screen header as native app chrome and its body as

@@ -6,6 +6,7 @@
     <style id="note" color="secondary"/>
     <style id="form" gap="12" backgroundColor="surfaceVariant" padding="16" cornerRadius="16"/>
     <style id="label" color="accent" fontRole="headline"/>
+    <style id="choice" fieldStyle="row"/>
   </styles>
   <body style="body">
     <view style="body">
@@ -13,12 +14,21 @@
       <text style="note">Set the details for your next bookstore visit.</text>
       <form id="visit" style="form">
         <text style="label">Book club visit</text>
+        <picker-field name="branch" placeholder="Bookstore" style="choice" value="harbor"
+                      searchable="true" search-label="Find a bookstore" empty-label="No matching bookstores">
+          <picker-item value="harbor" label="Harbor Books"/>
+          <picker-item value="cafe" label="Café Central"/>
+          <picker-item value="lantern" label="The Paper Lantern"/>
+          <picker-item value="west" label="West End (closed)" disabled="true"/>
+          <picker-item value="archive" label="Archive" hide="true"/>
+        </picker-field>
         <ui:date name="visit-date" label="Visit date" value="2026-12-20"/>
         <ui:time name="visit-time" label="Arrival" value="14:30"/>
         <ui:date-range name="reading-window" label="Reading window" value="2026-12-20/2026-12-27"/>
         <ui:color name="bookmark-color" label="Bookmark color" value="#356859"/>
         <divider/>
         <text style="label">Form values</text>
+        <text bind="branch"/>
         <text bind="visit-date"/>
         <text bind="visit-time"/>
         <text bind="reading-window"/>

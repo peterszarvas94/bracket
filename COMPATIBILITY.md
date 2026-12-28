@@ -22,7 +22,7 @@ installs its plugin there.
 | `section-list`, `section-title` | Inline headings and keyed rows | Inline headings and keyed rows | Renderer |
 | `styles`, `style`, `style="a b"` | Named rules | Named rules | Renderer |
 | `form`, `text-field` | TextField or SecureField | OutlinedTextField or TextField with optional masking | Renderer |
-| `picker-field`, `picker-item` | Picker | Dropdown | Renderer |
+| `picker-field`, `picker-item` | Picker or searchable sheet | Dropdown or searchable dialog | Renderer |
 | `switch` | Toggle | Switch | Renderer |
 | `select-single`, `option` | Segmented picker or toggles | Radio buttons | Renderer |
 | `select-multiple`, `option` | Toggles | Checkboxes | Renderer |
@@ -93,6 +93,11 @@ installs its plugin there.
   start at three lines. Secure fields stay single-line.
 - A `picker-field` with `fieldStyle="row"` shows a label and trailing selection.
   Add `label` to a `switch` to display a full-width labeled toggle.
+- `searchable="true"` opens a local search over visible `picker-item` labels.
+  Supply distinct values. Disabled items cannot be picked. Only choosing an
+  item edits the field. Customize `search-label`, `cancel-label`, `empty-label`
+  and Android’s `clear-label`. A secure `text-field` with `keyboard-type="number-pad"`
+  requests a masked numeric keyboard. Validate submitted values on the server.
 - A switch sends `on` or `off` (default). Use direct `option` children with
   distinct `value` attributes and a `text` label. `selected="true"` sets the
   initial selection. To clear a single choice by tapping it again, set

@@ -54,6 +54,27 @@ Set `fieldStyle="filled"` on a shared style for text fields and pickers. Use `pl
 </body>
 ```
 
+## Search a long list
+
+Set `searchable="true"` on a `picker-field` to open a sheet on iOS or a dialog on Android. This works offline with just the renderer.
+
+```xml
+<form id="visit">
+  <picker-field name="branch" placeholder="Bookstore" value="harbor"
+                searchable="true" search-label="Find a bookstore"
+                empty-label="No matching bookstores" cancel-label="Cancel" clear-label="Clear">
+    <picker-item value="harbor" label="Harbor Books"/>
+    <picker-item value="central" label="Café Central"/>
+    <picker-item value="west" label="West End (closed)" disabled="true"/>
+  </picker-field>
+  <text bind="branch"/>
+</form>
+```
+
+Typing **cafe** finds **Café Central**. Picking it sets `branch` to `central`. Clearing the search or dismissing the picker leaves the draft alone. Use distinct values, including an empty value for an explicit “None” option. Hidden items stay out of the list. Android uses `clear-label`; iOS supplies its own search controls.
+
+For free text and remote queries, see [Search over HTTP](/plugins/inputs#search-over-http).
+
 ## Tint a switch
 
 Use the same style for a switch and the switches on optional date and time fields. `switchTintColor` sets the track when on, without changing text or picker colors. Android also accepts `switchThumbColor` for the on-state thumb. iOS uses its native thumb.

@@ -3,6 +3,7 @@ package demo.club
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -107,7 +108,7 @@ private fun RenderContext.Spotlight(node: Element) {
     }
 }
 
-class ClubRuntime(omit: String?) : Runtime("http://10.0.2.2:8790/", Registry().apply {
+class ClubRuntime(omit: String?) : Runtime("http://${BuildConfig.HOST}:8790/", Registry().apply {
     installDateField()
     if (omit != "controls") installControls()
     installClub(omit == "featured")
@@ -120,6 +121,7 @@ class Club : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         setContent {
             val colors = if (isSystemInDarkTheme()) darkColorScheme(primary = Color(0xFFBDBBFF),
                 onPrimary = Color(0xFF231E60), surface = Color(0xFF13121B), surfaceContainer = Color(0xFF211F2D))

@@ -4,7 +4,8 @@ import BracketDatastar
 
 @main struct Live: App {
     @StateObject private var runtime = Runtime(
-        origin: URL(string: "http://localhost:8791/books/a")!, plugin: Datastar()
+        origin: URL(string: ProcessInfo.processInfo.environment["BRACKET_ORIGIN"] ?? "http://localhost:8791")!
+            .appending(path: "books/a"), plugin: Datastar()
     )
 
     var body: some Scene {
