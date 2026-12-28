@@ -22,6 +22,7 @@ internal fun Registry.installNavigation() {
     element(CONTROLS, "bar") { node ->
         TopAppBar(title = { Text(node["title"]) }, actions = { Children(node) }, windowInsets = WindowInsets(0))
     }
+    container(CONTROLS, "form-tabs") { node -> NavigationItems(node, "tabs") }
     for (kind in listOf("tabs", "rail", "breadcrumbs", "bottom-bar", "drawer")) {
         element(CONTROLS, kind) { node -> NavigationItems(node, kind) }
     }
@@ -40,11 +41,14 @@ internal fun Registry.installNavigation() {
     if (items.isEmpty()) return
     var selected by remember(node) { mutableIntStateOf(items.indexOfFirst { it["selected"] == "true" }.coerceAtLeast(0)) }
     var open by remember(node) { mutableStateOf(false) }
-    val current = selected.coerceAtMost(items.lastIndex)
+    val saved = if (kind == "tabs") drafts.activeTab(form, node) else null
+    val current = items.indexOfFirst { it["id"] == saved && !registry.properties(it).disabled }
+        .takeIf { it >= 0 } ?: selected.coerceAtMost(items.lastIndex)
     fun active(item: Element) = enabled && !registry.properties(item).disabled
     fun select(i: Int) {
         if (!active(items[i])) return
         selected = i
+        if (kind == "tabs") drafts.selectTab(form, node, items[i])
         open = false
         items[i].press?.let(::send)
     }

@@ -118,12 +118,59 @@ private struct Inspector: View {
     }
 }
 
+private struct PopupMessage: Equatable {
+    let id: String
+    let text: String
+}
+
+private struct PopupPreference: PreferenceKey {
+    static var defaultValue: PopupMessage? { nil }
+    static func reduce(value: inout PopupMessage?, nextValue: () -> PopupMessage?) {
+        value = nextValue() ?? value
+    }
+}
+
+struct PopupHost: ViewModifier {
+    @State private var message: PopupMessage?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
+    func body(content: Content) -> some View {
+        content
+            .onPreferenceChange(PopupPreference.self) { message = $0 }
+            .overlay(alignment: .bottom) {
+                if let message {
+                    Text(message.text)
+                        .font(.subheadline.weight(.medium))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 14)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24))
+                        .shadow(color: .black.opacity(0.16), radius: 8, y: 3)
+                        .onTapGesture { self.message = nil }
+                        .padding(.horizontal, 24)
+                        .padding(.bottom, 76)
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                        .task(id: message) {
+                            UIAccessibility.post(notification: .announcement, argument: message.text)
+                            try? await Task.sleep(for: .seconds(voiceOver ? 8 : 4))
+                            if !Task.isCancelled && self.message == message { self.message = nil }
+                        }
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: message)
+    }
+}
+
 private struct Snackbar: View {
     let node: Element
     let context: RenderContext
     @State private var shown = true
     var body: some View {
-        if shown {
+        if node["popup"] == "true" {
+            Color.clear.frame(width: 0, height: 0)
+                .preference(key: PopupPreference.self, value: PopupMessage(id: node.id, text: node["message"]))
+        } else if shown {
             HStack {
                 Text(node["message"])
                 Spacer()

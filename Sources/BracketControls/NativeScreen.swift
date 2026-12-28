@@ -104,6 +104,7 @@ public struct NativeScreen: View {
                 return AnyView(toolbar(actions, drawer: drawer))
             }
         )
+            .modifier(PopupHost())
             .sheet(isPresented: $drawerPresented) { drawerSheet }
     }
 

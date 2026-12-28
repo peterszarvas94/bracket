@@ -100,6 +100,24 @@ installs its plugin there.
 - Each selected option sends one entry under the field name, in document order.
   An empty selection sends no entry. Without the runtime, edits stay local.
   Input change triggers and selected style modifiers are unsupported.
+- In `NativeScreen`, a screen-level `footer form="choices"` stays in view
+  and shares the named form's fields, totals and actions. Put that form
+  directly inside `body`. A button with `requires-selection="true"` stays
+  disabled until a `select-multiple` in the form has a selection.
+- With Controls, `ui:form-tabs` renders one `item` at a time. Fields in
+  every item belong to the same form. Give them distinct names.
+- A direct child form of `body` can opt in to `retain-selection="true"`.
+  When returning to a saved tab, the runtime matches multi-select choices
+  by form ID, field name, option value and amount against the new GET.
+  Give `ui:form-tabs` and its items stable IDs to restore the active tab.
+  Disabled or missing options are skipped. A reset clears saved selections.
+- For inline errors, set `dismiss-feedback="true"` on the form and
+  `dismiss-on-edit="fieldName"` or `dismiss-on-edit="*"` on a child with
+  an ID. Replacing the error makes it visible again. On iOS, set
+  `keyboard-dismiss-label` on the screen to add a keyboard dismissal button.
+  In `NativeScreen`, a `ui:snackbar` with `popup="true"` floats above the
+  bottom edge and dismisses automatically. Give each message a fresh ID
+  so that submitting the same invalid value shows it again.
   See the [Book club form](examples/plain/shelf.templ).
 - A press uses the element's `action` or its first matching `behavior` child.
   The default trigger is `press`. The alert namespace is

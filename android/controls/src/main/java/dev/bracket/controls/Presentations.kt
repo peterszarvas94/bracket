@@ -13,6 +13,8 @@ import dev.bracket.renderer.Registry
 import dev.bracket.renderer.Element
 import dev.bracket.renderer.qualified
 
+internal val LocalSnackbarHost = compositionLocalOf<SnackbarHostState?> { null }
+
 @Composable
 internal fun Submenu(
     label: String,
@@ -103,12 +105,22 @@ internal fun Registry.installPresentations() {
         }
     }
     element(CONTROLS, "snackbar") { node ->
-        var shown by remember { mutableStateOf(true) }
+        val host = LocalSnackbarHost.current
+        if (node["popup"] == "true" && host != null) {
+            LaunchedEffect(node) {
+                host.currentSnackbarData?.dismiss()
+                host.showSnackbar(node["message"], duration = SnackbarDuration.Short)
+            }
+            return@element
+        }
+        var shown by remember(node) { mutableStateOf(true) }
         if (shown) Snackbar(action = {
             TextButton(onClick = {
                 node.children.firstOrNull { visible(it) && !registry.properties(it).disabled }?.let { send(it) }
                 shown = false
-            }, enabled = enabled) { Text(node["action-label"].ifEmpty { "Dismiss" }) }
+            }, enabled = enabled, colors = ButtonDefaults.textButtonColors(
+                contentColor = MaterialTheme.colorScheme.inverseOnSurface
+            )) { Text(node["action-label"].ifEmpty { "Dismiss" }) }
         }) { Text(node["message"]) }
     }
 }

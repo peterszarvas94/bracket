@@ -85,8 +85,8 @@ private struct Visit: Hashable {
     @Published fileprivate var root: Visit
     @Published private var path: [Visit] = []
     private var visit: Visit { path.last ?? root }
-    // Keep addresses, not documents or form drafts. A restored tab performs a GET.
     private var stacks: [String: [Visit]] = [:]
+    private var selections: [String: SelectionSnapshot] = [:]
     @Published public private(set) var presented: Runtime?
     @Published public private(set) var discardConfirmation: Element?
     @Published var sharedFile: RuntimeSharedFile?
@@ -129,6 +129,7 @@ private struct Visit: Hashable {
         closed = true
         dismissPresented()
         stacks.removeAll()
+        selections.removeAll()
         move = .replace
         revision = UUID()
         session.invalidateAndCancel()
@@ -343,8 +344,12 @@ private struct Visit: Hashable {
             }
             let key = action["href"]
             let current = screen?.child("header")?["stack"] ?? ""
-            if !current.isEmpty { stacks[current] = [root] + path }
+            if !current.isEmpty {
+                stacks[current] = [root] + path
+                selections[current] = drafts.snapshot(screen, registry: registry)
+            }
             let saved = key == current || action["root"] == "true" ? nil : stacks[key]
+            if saved == nil { selections[key] = nil }
             destination = saved?.last?.url ?? target
             move = .tab(saved ?? [Visit(target)])
             startNavigation()
@@ -522,6 +527,7 @@ private struct Visit: Hashable {
                 switch move {
                 case .reset:
                     stacks.removeAll()
+                    selections.removeAll()
                     root = Visit(target)
                     path = []
                 case .tab(let visits):
@@ -536,6 +542,10 @@ private struct Visit: Hashable {
                 updateIssue = nil
                 drafts = Drafts()
                 document = doc
+                if case .tab = move, let key = screen?.child("header")?["stack"],
+                   let saved = selections.removeValue(forKey: key) {
+                    drafts.restore(saved, screen: screen, registry: registry)
+                }
                 reconnecting = false
                 stream = nil
                 if let path = live, !path.isEmpty {
